@@ -1,0 +1,38 @@
+// Etat persistant : reglages, coupon en cours, historique des paris.
+const K = { settings: 'bs_settings', coupon: 'bs_coupon', bets: 'bs_bets' };
+
+export const DEFAULT_SETTINGS = {
+  bankroll: 100,
+  kellyFraction: 0.25,
+  halfLife: 180,
+  eloWeight: 0.2,
+  marketWeight: 0.3,
+  valueEdge: 0.05,
+  favorites: ['F1', 'E0', 'SP1', 'I1', 'D1', 'F2', 'N1', 'P1', 'B1', 'T1', 'E1'],
+  currency: '€',
+};
+
+function read(key, def) {
+  try { const v = localStorage.getItem(key); return v ? JSON.parse(v) : def; } catch { return def; }
+}
+function write(key, v) {
+  try { localStorage.setItem(key, JSON.stringify(v)); } catch { /* stockage plein */ }
+}
+
+export const store = {
+  get settings() { return { ...DEFAULT_SETTINGS, ...read(K.settings, {}) }; },
+  saveSettings(s) { write(K.settings, s); },
+
+  get coupon() { return read(K.coupon, []); },
+  saveCoupon(c) { write(K.coupon, c); },
+  addToCoupon(sel) {
+    const c = this.coupon.filter(x => x.matchKey !== sel.matchKey); // 1 selection par match
+    c.push(sel); this.saveCoupon(c); return c;
+  },
+  removeFromCoupon(matchKey) { const c = this.coupon.filter(x => x.matchKey !== matchKey); this.saveCoupon(c); return c; },
+
+  get bets() { return read(K.bets, []); },
+  saveBets(b) { write(K.bets, b); },
+};
+
+export const matchKey = (league, m) => `${league}|${m.home}|${m.away}|${new Date(m.date).toISOString().slice(0, 10)}`;

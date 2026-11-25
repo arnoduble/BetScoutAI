@@ -1,0 +1,282 @@
+// Sources de donnees :
+//  1. football-data.co.uk (resultats + cotes + matchs a venir, mis a jour 2x/semaine)
+//  2. openfootball (GitHub) en secours pour les grands championnats
+// Dans l'APK, CapacitorHttp remplace fetch() par une requete native (pas de CORS).
+
+const FD = 'https://www.football-data.co.uk';
+const OF = 'https://raw.githubusercontent.com/openfootball/football.json/master';
+const DAY = 86400000;
+
+export const LEAGUES = [
+  { code: 'F1', name: 'Ligue 1', country: 'France', flag: '🇫🇷', of: 'fr.1' },
+  { code: 'F2', name: 'Ligue 2', country: 'France', flag: '🇫🇷' },
+  { code: 'E0', name: 'Premier League', country: 'Angleterre', flag: '🏴󠁧󠁢󠁥󠁮󠁧󠁿', of: 'en.1' },
+  { code: 'E1', name: 'Championship', country: 'Angleterre', flag: '🏴󠁧󠁢󠁥󠁮󠁧󠁿', of: 'en.2' },
+  { code: 'E2', name: 'League One', country: 'Angleterre', flag: '🏴󠁧󠁢󠁥󠁮󠁧󠁿' },
+  { code: 'E3', name: 'League Two', country: 'Angleterre', flag: '🏴󠁧󠁢󠁥󠁮󠁧󠁿' },
+  { code: 'SP1', name: 'LaLiga', country: 'Espagne', flag: '🇪🇸', of: 'es.1' },
+  { code: 'SP2', name: 'LaLiga 2', country: 'Espagne', flag: '🇪🇸' },
+  { code: 'I1', name: 'Serie A', country: 'Italie', flag: '🇮🇹', of: 'it.1' },
+  { code: 'I2', name: 'Serie B', country: 'Italie', flag: '🇮🇹' },
+  { code: 'D1', name: 'Bundesliga', country: 'Allemagne', flag: '🇩🇪', of: 'de.1' },
+  { code: 'D2', name: '2. Bundesliga', country: 'Allemagne', flag: '🇩🇪' },
+  { code: 'N1', name: 'Eredivisie', country: 'Pays-Bas', flag: '🇳🇱', of: 'nl.1' },
+  { code: 'B1', name: 'Pro League', country: 'Belgique', flag: '🇧🇪' },
+  { code: 'P1', name: 'Liga Portugal', country: 'Portugal', flag: '🇵🇹', of: 'pt.1' },
+  { code: 'T1', name: 'Super Lig', country: 'Turquie', flag: '🇹🇷' },
+  { code: 'G1', name: 'Super League', country: 'Grece', flag: '🇬🇷' },
+  { code: 'SC0', name: 'Premiership', country: 'Ecosse', flag: '🏴󠁧󠁢󠁳󠁣󠁴󠁿' },
+  { code: 'SC1', name: 'Championship', country: 'Ecosse', flag: '🏴󠁧󠁢󠁳󠁣󠁴󠁿' },
+  // ligues "extra" (format different, fichier unique toutes saisons)
+  { code: 'AUT', name: 'Bundesliga', country: 'Autriche', flag: '🇦🇹', extra: true },
+  { code: 'SWZ', name: 'Super League', country: 'Suisse', flag: '🇨🇭', extra: true },
+  { code: 'DNK', name: 'Superliga', country: 'Danemark', flag: '🇩🇰', extra: true },
+  { code: 'POL', name: 'Ekstraklasa', country: 'Pologne', flag: '🇵🇱', extra: true },
+  { code: 'ROU', name: 'Liga 1', country: 'Roumanie', flag: '🇷🇴', extra: true },
+  { code: 'NOR', name: 'Eliteserien', country: 'Norvege', flag: '🇳🇴', extra: true },
+  { code: 'SWE', name: 'Allsvenskan', country: 'Suede', flag: '🇸🇪', extra: true },
+  { code: 'BRA', name: 'Serie A', country: 'Bresil', flag: '🇧🇷', extra: true },
+  { code: 'ARG', name: 'Liga Profesional', country: 'Argentine', flag: '🇦🇷', extra: true },
+  { code: 'MEX', name: 'Liga MX', country: 'Mexique', flag: '🇲🇽', extra: true },
+  { code: 'USA', name: 'MLS', country: 'Etats-Unis', flag: '🇺🇸', extra: true },
+  { code: 'JPN', name: 'J1 League', country: 'Japon', flag: '🇯🇵', extra: true },
+];
+export const leagueByCode = (c) => LEAGUES.find(l => l.code === c);
+
+// ---------- CSV ----------
+export function parseCSV(text) {
+  text = text.replace(/^﻿/, '').replace(/\r/g, '');
+  const lines = text.split('\n').filter(l => l.trim().length);
+  if (!lines.length) return [];
+  const split = (line) => {
+    const out = []; let cur = '', q = false;
+    for (const ch of line) {
+      if (ch === '"') q = !q;
+      else if (ch === ',' && !q) { out.push(cur); cur = ''; }
+      else cur += ch;
+    }
+    out.push(cur); return out;
+  };
+  const head = split(lines[0]).map(h => h.trim());
+  return lines.slice(1).map(l => {
+    const v = split(l); const o = {};
+    head.forEach((h, i) => { if (h) o[h] = (v[i] ?? '').trim(); });
+    return o;
+  });
+}
+
+export function parseDate(d, t) {
+  if (!d) return NaN;
+  const m = d.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})$/);
+  let y, mo, da;
+  if (m) { da = +m[1]; mo = +m[2]; y = +m[3]; if (y < 100) y += 2000; }
+  else {
+    const m2 = d.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (!m2) return NaN;
+    y = +m2[1]; mo = +m2[2]; da = +m2[3];
+  }
+  let hh = 12, mm = 0;
+  const tm = (t || '').match(/^(\d{1,2}):(\d{2})/);
+  if (tm) { hh = +tm[1]; mm = +tm[2]; }
+  return Date.UTC(y, mo - 1, da, hh, mm);
+}
+
+const num = (x) => { const n = parseFloat(x); return Number.isFinite(n) ? n : null; };
+const first = (r, keys) => { for (const k of keys) { const n = num(r[k]); if (n && n > 1) return n; } return null; };
+
+/** Ligne CSV football-data -> match normalise. */
+export function normalizeRow(r) {
+  const home = r.HomeTeam ?? r.Home, away = r.AwayTeam ?? r.Away;
+  if (!home || !away) return null;
+  const hg = num(r.FTHG ?? r.HG), ag = num(r.FTAG ?? r.AG);
+  return {
+    div: r.Div ?? null,
+    date: parseDate(r.Date, r.Time),
+    home, away,
+    hg: hg, ag: ag,
+    hthg: num(r.HTHG), htag: num(r.HTAG),
+    odds: {
+      h: first(r, ['AvgH', 'B365H', 'PSH', 'AvgCH', 'PSCH', 'BbAvH']),
+      d: first(r, ['AvgD', 'B365D', 'PSD', 'AvgCD', 'PSCD', 'BbAvD']),
+      a: first(r, ['AvgA', 'B365A', 'PSA', 'AvgCA', 'PSCA', 'BbAvA']),
+      o25: first(r, ['Avg>2.5', 'B365>2.5', 'P>2.5', 'BbAv>2.5']),
+      u25: first(r, ['Avg<2.5', 'B365<2.5', 'P<2.5', 'BbAv<2.5']),
+      // cotes de cloture (pour le backtest)
+      ch: first(r, ['AvgCH', 'PSCH', 'B365CH']), cd: first(r, ['AvgCD', 'PSCD', 'B365CD']), ca: first(r, ['AvgCA', 'PSCA', 'B365CA']),
+    },
+  };
+}
+
+// ---------- saisons ----------
+export function seasonCode(date = new Date(), offset = 0) {
+  let y = date.getUTCFullYear();
+  if (date.getUTCMonth() < 6) y -= 1; // avant juillet -> saison commencee l'annee d'avant
+  y += offset;
+  const a = String(y % 100).padStart(2, '0'), b = String((y + 1) % 100).padStart(2, '0');
+  return { fd: a + b, of: `${y}-${String(y + 1).slice(2)}` };
+}
+
+// ---------- cache ----------
+const CACHE_PREFIX = 'bs_c_';
+const TTL = 4 * 3600 * 1000;
+
+function cacheGet(key) {
+  try { const v = localStorage.getItem(CACHE_PREFIX + key); return v ? JSON.parse(v) : null; } catch { return null; }
+}
+function cacheSet(key, data) {
+  const val = JSON.stringify({ t: Date.now(), data });
+  for (let tries = 0; tries < 8; tries++) {
+    try { localStorage.setItem(CACHE_PREFIX + key, val); return; } catch {
+      // quota depasse : on supprime l'entree la plus ancienne
+      let oldest = null, ot = Infinity;
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (!k.startsWith(CACHE_PREFIX) || k === CACHE_PREFIX + key) continue;
+        try { const t = JSON.parse(localStorage.getItem(k)).t; if (t < ot) { ot = t; oldest = k; } } catch { oldest = k; break; }
+      }
+      if (!oldest) return;
+      localStorage.removeItem(oldest);
+    }
+  }
+}
+export function clearCache() {
+  try {
+    Object.keys(localStorage).filter(k => k.startsWith(CACHE_PREFIX)).forEach(k => localStorage.removeItem(k));
+  } catch { /* ignore */ }
+}
+
+// compacte un match pour le cache
+const pack = (m) => [m.date, m.home, m.away, m.hg, m.ag, m.hthg, m.htag, m.odds.h, m.odds.d, m.odds.a, m.odds.o25, m.odds.u25, m.odds.ch, m.odds.cd, m.odds.ca, m.div];
+const unpack = (a) => ({ date: a[0], home: a[1], away: a[2], hg: a[3], ag: a[4], hthg: a[5], htag: a[6], odds: { h: a[7], d: a[8], a: a[9], o25: a[10], u25: a[11], ch: a[12], cd: a[13], ca: a[14] }, div: a[15] });
+
+async function fetchText(url, timeout = 20000) {
+  const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timer = ctrl ? setTimeout(() => ctrl.abort(), timeout) : null;
+  try {
+    const res = await fetch(url, { signal: ctrl?.signal, cache: 'no-store' });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return await res.text();
+  } finally { if (timer) clearTimeout(timer); }
+}
+
+/** Telecharge (avec cache) une liste de matchs. loader() -> Promise<match[]> */
+async function cached(key, loader, force = false) {
+  const c = cacheGet(key);
+  if (c && !force && Date.now() - c.t < TTL) return { matches: c.data.map(unpack), t: c.t, fromCache: true };
+  try {
+    const matches = await loader();
+    cacheSet(key, matches.map(pack));
+    return { matches, t: Date.now(), fromCache: false };
+  } catch (e) {
+    if (c) return { matches: c.data.map(unpack), t: c.t, fromCache: true, stale: true, error: e.message };
+    throw e;
+  }
+}
+
+async function loadFDSeason(code, season) {
+  const text = await fetchText(`${FD}/mmz4281/${season}/${code}.csv`);
+  return parseCSV(text).map(normalizeRow).filter(m => m && Number.isFinite(m.date));
+}
+
+async function loadExtra(code) {
+  const text = await fetchText(`${FD}/new/${code}.csv`);
+  const since = Date.now() - 500 * DAY;
+  return parseCSV(text).map(normalizeRow).filter(m => m && m.date >= since);
+}
+
+async function loadOpenFootball(ofCode, season) {
+  const json = JSON.parse(await fetchText(`${OF}/${season}/${ofCode}.json`));
+  return (json.matches || []).map(m => {
+    const ft = m.score?.ft;
+    return {
+      date: parseDate(m.date, m.time), home: m.team1, away: m.team2,
+      hg: ft ? ft[0] : null, ag: ft ? ft[1] : null,
+      hthg: m.score?.ht?.[0] ?? null, htag: m.score?.ht?.[1] ?? null,
+      odds: {},
+    };
+  });
+}
+
+/**
+ * Charge un championnat : resultats (saison en cours + precedente) et matchs a venir.
+ * Renvoie { results, fixtures, source, updated, stale }
+ */
+export async function loadLeague(code, { force = false } = {}) {
+  const lg = leagueByCode(code);
+  if (!lg) throw new Error('Championnat inconnu');
+  const cur = seasonCode(), prev = seasonCode(new Date(), -1);
+  let all = [], source = 'football-data.co.uk', updated = 0, stale = false;
+
+  try {
+    if (lg.extra) {
+      const r = await cached(`x_${code}`, () => loadExtra(code), force);
+      all = r.matches; updated = r.t; stale = !!r.stale;
+    } else {
+      const [a, b] = await Promise.allSettled([
+        cached(`fd_${code}_${cur.fd}`, () => loadFDSeason(code, cur.fd), force),
+        cached(`fd_${code}_${prev.fd}`, () => loadFDSeason(code, prev.fd), false),
+      ]);
+      if (a.status === 'rejected' && b.status === 'rejected') throw a.reason;
+      if (a.status === 'fulfilled') { all.push(...a.value.matches); updated = a.value.t; stale = !!a.value.stale; }
+      if (b.status === 'fulfilled') all.push(...b.value.matches);
+      if (a.status === 'rejected') stale = true;
+    }
+  } catch (e) {
+    if (!lg.of) throw new Error(`Donnees indisponibles (${e.message}). Verifie ta connexion.`);
+    // secours openfootball
+    const [a, b] = await Promise.allSettled([
+      cached(`of_${lg.of}_${cur.of}`, () => loadOpenFootball(lg.of, cur.of), force),
+      cached(`of_${lg.of}_${prev.of}`, () => loadOpenFootball(lg.of, prev.of), false),
+    ]);
+    if (a.status === 'rejected' && b.status === 'rejected') throw new Error(`Donnees indisponibles (${e.message}). Verifie ta connexion.`);
+    if (a.status === 'fulfilled') { all.push(...a.value.matches); updated = a.value.t; }
+    if (b.status === 'fulfilled') all.push(...b.value.matches);
+    source = 'openfootball';
+  }
+
+  const now = Date.now();
+  const results = all.filter(m => Number.isFinite(m.hg) && Number.isFinite(m.ag)).sort((a, b) => a.date - b.date);
+  let fixtures = all.filter(m => !Number.isFinite(m.hg) && m.date > now - 3 * 3600 * 1000 && m.date < now + 14 * DAY);
+
+  // matchs a venir + cotes du fichier fixtures de football-data
+  try {
+    const fx = await loadFixtures(force);
+    const mine = fx.filter(m => m.div === code);
+    if (mine.length) {
+      const key = (m) => `${m.home}|${m.away}`;
+      const seen = new Set(mine.map(key));
+      fixtures = [...mine, ...fixtures.filter(m => !seen.has(key(m)))];
+    }
+  } catch { /* pas bloquant */ }
+
+  // ne garde pas les matchs deja joues
+  const done = new Set(results.filter(r => r.date > now - 10 * DAY).map(r => `${r.home}|${r.away}`));
+  fixtures = fixtures.filter(f => !done.has(`${f.home}|${f.away}`)).sort((a, b) => a.date - b.date);
+  return { league: lg, results, fixtures, source, updated, stale };
+}
+
+let fixturesMemo = null;
+/** Fichier des matchs a venir (toutes ligues) avec cotes. */
+export async function loadFixtures(force = false) {
+  if (fixturesMemo && !force && Date.now() - fixturesMemo.t < 600000) return fixturesMemo.list;
+  const [main, extra] = await Promise.allSettled([
+    cached('fixtures', async () => parseCSV(await fetchText(`${FD}/fixtures.csv`)).map(normalizeRow).filter(Boolean), force),
+    cached('fixtures_x', async () => parseCSV(await fetchText(`${FD}/new_league_fixtures.csv`)).map(r => {
+      const m = normalizeRow(r); if (m) m.div = extraCode(r.Country, r.League); return m;
+    }).filter(Boolean), force),
+  ]);
+  const list = [];
+  if (main.status === 'fulfilled') list.push(...main.value.matches);
+  if (extra.status === 'fulfilled') list.push(...extra.value.matches);
+  if (!list.length && main.status === 'rejected') throw main.reason;
+  const now = Date.now();
+  const res = list.filter(m => Number.isFinite(m.date) && m.date > now - 3 * 3600 * 1000);
+  fixturesMemo = { t: Date.now(), list: res };
+  return res;
+}
+
+const EXTRA_MAP = {
+  Austria: 'AUT', Switzerland: 'SWZ', Denmark: 'DNK', Poland: 'POL', Romania: 'ROU', Norway: 'NOR',
+  Sweden: 'SWE', Brazil: 'BRA', Argentina: 'ARG', Mexico: 'MEX', USA: 'USA', Japan: 'JPN',
+};
+function extraCode(country) { return EXTRA_MAP[country] ?? null; }

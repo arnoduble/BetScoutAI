@@ -1,0 +1,20 @@
+{
+  "name": "betscoutai",
+  "version": "1.0.0",
+  "private": true,
+  "description": "BetScout AI - application Android de pronostics football (modele Poisson Dixon-Coles + Elo)",
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "sync": "cap sync android",
+    "build:apk": "cap sync android && cd android && ./gradlew assembleDebug"
+  },
+  "dependencies": {
+    "@capacitor/android": "8.6.0",
+    "@capacitor/core": "8.6.0"
+  },
+  "devDependencies": {
+    "@capacitor/assets": "^4.0.0",
+    "@capacitor/cli": "8.6.0"
+  },
+  "type": "module"
+}

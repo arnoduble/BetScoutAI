@@ -1,1 +1,45 @@
-# BetScoutAI
+# BetScout AI ⚽
+
+Application Android de pronostics football. Elle calcule la probabilité de chaque issue d'un match à partir de données réelles (résultats et cotes) sur plus de 30 championnats.
+
+## Télécharger l'APK
+
+Chaque push déclenche la compilation dans GitHub Actions (workflow `Build APK`).
+L'APK est publié dans la release **apk-latest** du dépôt (onglet *Releases*), fichier `BetScoutAI.apk`.
+Sur le téléphone : télécharger le fichier, l'ouvrir, autoriser « Installer des applis inconnues ». Les versions suivantes s'installent par-dessus (même clé de signature).
+
+## Fonctionnalités
+
+- **Matchs** : matchs à venir par championnat avec probabilités 1/N/2, buts attendus, pronostic principal et indice de confiance.
+- **Fiche match** : plus de 50 marchés (1X2, double chance, remboursé si nul, over/under 0.5 à 5.5, les deux marquent, combinés, buts par équipe, clean sheet, handicaps, mi-temps), scores exacts et carte de chaleur, value bets, forme, tendances, confrontations directes, comparaison modèle / Elo / bookmaker.
+- **Top IA** : coupons automatiques Safe, Standard, Ambitieux et Millionnaire, liste des paris les plus sûrs, value bets triés par espérance de gain.
+- **Analyse** : n'importe quelle affiche d'un championnat, avec tes propres cotes et option terrain neutre.
+- **Coupon** : cote totale, probabilité réelle, espérance, mise conseillée par le critère de Kelly.
+- **Suivi** : historique des paris, vérification automatique des résultats, bankroll, profit, ROI et courbe.
+- **Fiabilité IA** : backtest « walk-forward » par championnat (précision, score de Brier comparé au bookmaker, calibration, ROI simulé des value bets).
+- **Réglages** : bankroll, devise (€, FCFA, ...), fraction de Kelly, mémoire du modèle, poids Elo et marché, championnats favoris.
+
+## Le modèle
+
+1. **Poisson Dixon-Coles** : force d'attaque et de défense de chaque équipe, avantage du terrain, correction des petits scores (rho estimé). Les matchs sont pondérés par leur ancienneté (demi-vie réglable, 180 jours par défaut) sur la saison en cours et la précédente, avec une régularisation qui évite les extrêmes en début de saison.
+2. **Elo** avec bonus d'écart de buts, mélangé au modèle (20 % par défaut).
+3. **Cotes du marché** sans marge, mélangées (30 % par défaut) quand elles existent.
+4. La matrice des scores est recalibrée sur ces probabilités, puis tous les marchés en découlent de façon cohérente.
+
+Sources : [football-data.co.uk](https://www.football-data.co.uk) (résultats, cotes, calendrier) et [openfootball](https://github.com/openfootball/football.json) en secours. Les données sont mises en cache pour un usage hors ligne.
+
+## Développement
+
+```bash
+npm install
+npm test                 # tests du moteur
+npx cap sync android     # copie www/ dans le projet Android
+cd android && ./gradlew assembleDebug   # nécessite le SDK Android
+```
+
+Le code de l'application est dans `www/` (HTML/CSS/JS sans framework) :
+`model.js` (Poisson, Dixon-Coles, Elo), `markets.js` (marchés, Kelly, règlement des paris), `data.js` (téléchargement et cache), `stats.js` (classement, forme, backtest), `picks.js` (coupons IA), `app.js` (interface).
+
+## Avertissement
+
+Les pronostics sont des probabilités, pas des certitudes. Application réservée aux majeurs. Ne mise que ce que tu peux te permettre de perdre.
