@@ -8,7 +8,7 @@ export const DEFAULT_SETTINGS = {
   eloWeight: 0.2,
   marketWeight: 0.3,
   valueEdge: 0.05,
-  favorites: ['F1', 'E0', 'SP1', 'I1', 'D1', 'F2', 'N1', 'P1', 'B1', 'T1', 'E1'],
+  favorites: ['UCL', 'UEL', 'UECL', 'F1', 'E0', 'SP1', 'I1', 'D1', 'F2', 'N1', 'P1', 'B1', 'T1', 'E1'],
   currency: '€',
 };
 
@@ -20,7 +20,16 @@ function write(key, v) {
 }
 
 export const store = {
-  get settings() { return { ...DEFAULT_SETTINGS, ...read(K.settings, {}) }; },
+  get settings() {
+    const s = { ...DEFAULT_SETTINGS, ...read(K.settings, {}) };
+    // migration : ajoute les coupes d'Europe aux favoris existants (une seule fois)
+    if (!s.cupsAdded) {
+      s.favorites = ['UCL', 'UEL', 'UECL', ...s.favorites.filter(c => !['UCL', 'UEL', 'UECL'].includes(c))];
+      s.cupsAdded = true;
+      write(K.settings, s);
+    }
+    return s;
+  },
   saveSettings(s) { write(K.settings, s); },
 
   get coupon() { return read(K.coupon, []); },

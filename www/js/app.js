@@ -4,6 +4,7 @@ import { computeMarkets, topScores, confidence, mainTip, kelly, settle, fairOdds
 import { standings, seasonStart, teamForm, teamTrends, headToHead, backtest } from './stats.js';
 import { candidates, safest, valueBets, PROFILES, buildCoupon, bookOdds } from './picks.js';
 import { store, matchKey, DEFAULT_SETTINGS } from './store.js';
+import { euroPriors, DOMESTIC_FOR_CUPS } from './euro.js';
 
 const DAY = 86400000;
 const $view = document.getElementById('view');
@@ -55,11 +56,36 @@ async function getLeague(code, force = false) {
   const cached = state.leagues[code];
   if (cached && !force) return cached;
   const data = await loadLeague(code, { force });
-  const s = store.settings;
-  const model = fitModel(data.results, { halfLife: s.halfLife, refDate: Date.now() });
-  const L = { code, data, model };
+  const L = { code, data, fitExtra: {} };
+  if (data.league.cup) {
+    // coupes d'Europe : niveau de depart = niveau national x force du championnat
+    const dom = await domesticModels();
+    const teams = [...new Set([...data.results, ...data.fixtures].flatMap(m => [m.home, m.away]))];
+    const pr = euroPriors(teams, dom);
+    L.links = pr.links;
+    L.fitExtra = { prior: 6, priorRatings: pr.priorRatings, eloInit: pr.eloInit };
+  }
+  L.model = fitModel(data.results, { halfLife: store.settings.halfLife, refDate: Date.now(), ...L.fitExtra });
   state.leagues[code] = L;
   return L;
+}
+
+let domesticPromise = null;
+async function domesticModels() {
+  domesticPromise ||= (async () => {
+    const codes = [...DOMESTIC_FOR_CUPS], out = {};
+    const worker = async () => {
+      while (codes.length) {
+        const c = codes.shift();
+        try { out[c] = (await getLeague(c)).model; } catch { /* championnat indisponible */ }
+      }
+    };
+    await Promise.all([worker(), worker(), worker(), worker()]);
+    return out;
+  })();
+  const res = await domesticPromise;
+  if (!Object.keys(res).length) domesticPromise = null; // reessayer plus tard
+  return res;
 }
 
 function predictFixture(L, f) {
@@ -70,7 +96,7 @@ function predictFixture(L, f) {
 
 function refitAll() {
   const s = store.settings;
-  Object.values(state.leagues).forEach(L => { L.model = fitModel(L.data.results, { halfLife: s.halfLife, refDate: Date.now() }); });
+  Object.values(state.leagues).forEach(L => { L.model = fitModel(L.data.results, { halfLife: s.halfLife, refDate: Date.now(), ...L.fitExtra }); });
   state.top = null;
 }
 
@@ -104,7 +130,7 @@ function leagueChips(active, onAttr = 'data-league') {
 async function viewMatchs() {
   const code = state.league ||= store.settings.favorites[0] || 'F1';
   const lg = leagueByCode(code);
-  $view.innerHTML = leagueChips(code) + `<div class="seg">${['matchs', 'classement', 'performance'].map(t => `<button data-sub="${t}" class="${state.sub === t ? 'on' : ''}">${{ matchs: 'Matchs', classement: 'Classement', performance: 'Fiabilité IA' }[t]}</button>`).join('')}</div><div id="sub">${loader(`Chargement ${lg.name}...`)}</div>`;
+  $view.innerHTML = leagueChips(code) + `<div class="seg">${['matchs', 'classement', 'performance'].map(t => `<button data-sub="${t}" class="${state.sub === t ? 'on' : ''}">${{ matchs: 'Matchs', classement: 'Classement', performance: 'Fiabilité IA' }[t]}</button>`).join('')}</div><div id="sub">${loader(lg.cup && !state.leagues[code] ? `Chargement ${lg.name} et calibrage avec les championnats nationaux (1re fois : jusqu'à 30 s)...` : `Chargement ${lg.name}...`)}</div>`;
   $view.querySelector('.chip.on')?.scrollIntoView({ inline: 'center', block: 'nearest' });
   $view.querySelectorAll('[data-league]').forEach(b => b.onclick = () => { state.league = b.dataset.league; viewMatchs(); });
   $view.querySelectorAll('[data-sub]').forEach(b => b.onclick = () => { state.sub = b.dataset.sub; viewMatchs(); });
@@ -166,7 +192,7 @@ function renderStandings(L) {
 let curveData = [];
 function renderPerformance(L) {
   const s = store.settings;
-  const bt = backtest(L.data.results, s, { valueEdge: s.valueEdge });
+  const bt = backtest(L.data.results, s, { valueEdge: s.valueEdge, fitExtra: L.fitExtra });
   if (!bt) return '<div class="empty">Pas assez de matchs pour evaluer le modèle.</div>';
   curveData = bt.curve;
   const calib = bt.calib.filter(b => b.n >= 5).map(b => `<tr><td>${pct(b.p / b.n)}</td><td>${pct(b.hit / b.n)}</td><td class="muted">${b.n}</td></tr>`).join('');
@@ -230,7 +256,10 @@ function renderDetail(L, f) {
   const th = teamTrends(res, f.home, 10), ta = teamTrends(res, f.away, 10);
   const h2h = headToHead(res, f.home, f.away, 6);
   const table = standings(res, seasonStart(res));
-  const pos = (t) => { const i = table.findIndex(r => r.team === t); return i >= 0 ? `${i + 1}e` : '-'; };
+  const pos = (t) => {
+    if (L.links) { const l = L.links[t]; return l ? `${leagueByCode(l.code)?.flag ?? ''} ${esc(leagueByCode(l.code)?.name ?? '')}` : 'Hors base'; }
+    const i = table.findIndex(r => r.team === t); return i >= 0 ? `${i + 1}e` : '-';
+  };
 
   // value bets du match
   const values = mks.filter(m => m.odds && m.p * m.odds - 1 >= s.valueEdge);
@@ -599,7 +628,7 @@ function openSettings() {
     <button class="btn block mt" id="s-save">Enregistrer</button>
     <div class="grid2 mt"><button class="btn secondary" id="s-cache">Vider le cache</button><button class="btn secondary" id="s-reset">Réglages par défaut</button></div>
     <h3>À propos</h3>
-    <p class="small muted">BetScout AI combine un modèle de Poisson corrigé (Dixon-Coles) entraîné sur 2 saisons avec pondération temporelle, un classement Elo et les cotes du marché. Données : football-data.co.uk et openfootball. Les pronostics sont des probabilités, jamais des certitudes. Interdit aux mineurs. Joue de manière responsable.</p>`;
+    <p class="small muted">BetScout AI combine un modèle de Poisson corrigé (Dixon-Coles) entraîné sur 2 saisons avec pondération temporelle, un classement Elo et les cotes du marché. Données : football-data.co.uk, ESPN (coupes d'Europe) et openfootball. Les pronostics sont des probabilités, jamais des certitudes. Interdit aux mineurs. Joue de manière responsable.</p>`;
   document.getElementById('sheet').hidden = false;
   const favs = new Set(s.favorites);
   body.querySelectorAll('[data-fmt]').forEach(i => i.oninput = () => { document.getElementById(i.id + '-v').textContent = fmts[i.id](i.value); });
@@ -636,7 +665,7 @@ document.addEventListener('backbutton', () => {
 try {
   if (!localStorage.getItem('bs_ok')) {
     document.getElementById('sheet-body').innerHTML = `<h2>⚽ Bienvenue sur BetScout AI</h2>
-      <p>L'application analyse plus de 30 championnats avec un modèle statistique (Poisson Dixon-Coles + Elo + cotes du marche) pour calculer la probabilite de chaque issue.</p>
+      <p>L'application analyse plus de 30 championnats et les 3 coupes d'Europe avec un modèle statistique (Poisson Dixon-Coles + Elo + cotes du marche) pour calculer la probabilite de chaque issue.</p>
       <ul class="small muted"><li>Matchs : pronostics de chaque rencontre</li><li>Top IA : coupons automatiques, paris les plus sûrs et value bets</li><li>Analyse : n'importe quelle affiche</li><li>Suivi : bankroll et vérification auto des résultats</li></ul>
       <div class="warn">Aucun pronostic n'est garanti. Réservé aux majeurs. Ne mise que ce que tu peux te permettre de perdre.</div>
       <button class="btn block" id="ok">J'ai compris</button>`;

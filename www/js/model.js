@@ -96,12 +96,12 @@ export function fitModel(matches, opts = {}) {
   list.forEach(t => { games[t] = 0; });
   played.forEach(m => { games[m.home]++; games[m.away]++; });
 
-  return { att, def, base, home, rho, teams: list, games, n: played.length, refDate, elo: computeElo(played) };
+  return { att, def, base, home, rho, teams: list, games, n: played.length, refDate, elo: computeElo(played, 22, 60, opts.eloInit) };
 }
 
 /** Classement Elo chronologique avec multiplicateur d'ecart de buts. */
-export function computeElo(matches, K = 22, hfa = 60) {
-  const r = {};
+export function computeElo(matches, K = 22, hfa = 60, init = {}) {
+  const r = { ...init };
   const sorted = [...matches].sort((a, b) => a.date - b.date);
   sorted.forEach(m => {
     const rh = r[m.home] ?? 1500, ra = r[m.away] ?? 1500;

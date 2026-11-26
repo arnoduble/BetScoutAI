@@ -70,7 +70,7 @@ export function headToHead(results, a, b, n = 8) {
  * Backtest "walk-forward" : pour chaque semaine de la saison, le modele est
  * reajuste uniquement avec les matchs anterieurs, puis on predit la semaine.
  */
-export function backtest(results, settings = {}, { maxMatches = 220, valueEdge = 0.05 } = {}) {
+export function backtest(results, settings = {}, { maxMatches = 220, valueEdge = 0.05, fitExtra = {} } = {}) {
   // on garde au moins 80 matchs d'historique avant le premier match teste
   const test = results.slice(Math.max(80, results.length - maxMatches));
   if (test.length < 10) return null;
@@ -88,7 +88,7 @@ export function backtest(results, settings = {}, { maxMatches = 220, valueEdge =
   for (const m of test) {
     if (!model || m.date - weekStart > 6 * DAY) {
       weekStart = m.date;
-      model = fitModel(results.filter(r => r.date < weekStart - 3600000), { halfLife: settings.halfLife, refDate: weekStart });
+      model = fitModel(results.filter(r => r.date < weekStart - 3600000), { halfLife: settings.halfLife, refDate: weekStart, ...fitExtra });
     }
     if ((model.games[m.home] ?? 0) < 3 || (model.games[m.away] ?? 0) < 3) continue;
     const odds = m.odds && m.odds.h ? m.odds : null;

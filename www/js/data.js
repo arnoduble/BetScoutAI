@@ -8,6 +8,10 @@ const OF = 'https://raw.githubusercontent.com/openfootball/football.json/master'
 const DAY = 86400000;
 
 export const LEAGUES = [
+  // coupes d'Europe (source ESPN : calendrier, resultats, cotes)
+  { code: 'UCL', name: 'Ligue des Champions', country: 'Europe', flag: '🏆', cup: 'uefa.champions' },
+  { code: 'UEL', name: 'Ligue Europa', country: 'Europe', flag: '🥈', cup: 'uefa.europa' },
+  { code: 'UECL', name: 'Conference League', country: 'Europe', flag: '🥉', cup: 'uefa.europa.conf' },
   { code: 'F1', name: 'Ligue 1', country: 'France', flag: '🇫🇷', of: 'fr.1' },
   { code: 'F2', name: 'Ligue 2', country: 'France', flag: '🇫🇷' },
   { code: 'E0', name: 'Premier League', country: 'Angleterre', flag: '🏴󠁧󠁢󠁥󠁮󠁧󠁿', of: 'en.1' },
@@ -146,8 +150,8 @@ export function clearCache() {
 }
 
 // compacte un match pour le cache
-const pack = (m) => [m.date, m.home, m.away, m.hg, m.ag, m.hthg, m.htag, m.odds.h, m.odds.d, m.odds.a, m.odds.o25, m.odds.u25, m.odds.ch, m.odds.cd, m.odds.ca, m.div];
-const unpack = (a) => ({ date: a[0], home: a[1], away: a[2], hg: a[3], ag: a[4], hthg: a[5], htag: a[6], odds: { h: a[7], d: a[8], a: a[9], o25: a[10], u25: a[11], ch: a[12], cd: a[13], ca: a[14] }, div: a[15] });
+const pack = (m) => [m.date, m.home, m.away, m.hg, m.ag, m.hthg, m.htag, m.odds.h, m.odds.d, m.odds.a, m.odds.o25, m.odds.u25, m.odds.ch, m.odds.cd, m.odds.ca, m.div, m.id];
+const unpack = (a) => ({ date: a[0], home: a[1], away: a[2], hg: a[3], ag: a[4], hthg: a[5], htag: a[6], odds: { h: a[7], d: a[8], a: a[9], o25: a[10], u25: a[11], ch: a[12], cd: a[13], ca: a[14] }, div: a[15], id: a[16] });
 
 async function fetchText(url, timeout = 20000) {
   const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
@@ -204,6 +208,7 @@ async function loadOpenFootball(ofCode, season) {
 export async function loadLeague(code, { force = false } = {}) {
   const lg = leagueByCode(code);
   if (!lg) throw new Error('Championnat inconnu');
+  if (lg.cup) return loadCup(lg, force);
   const cur = seasonCode(), prev = seasonCode(new Date(), -1);
   let all = [], source = 'football-data.co.uk', updated = 0, stale = false;
 
@@ -280,3 +285,77 @@ const EXTRA_MAP = {
   Sweden: 'SWE', Brazil: 'BRA', Argentina: 'ARG', Mexico: 'MEX', USA: 'USA', Japan: 'JPN',
 };
 function extraCode(country) { return EXTRA_MAP[country] ?? null; }
+
+// ---------- coupes d'Europe (ESPN) ----------
+const ESPN = 'https://site.api.espn.com/apis/site/v2/sports/soccer';
+export const CUPS = LEAGUES.filter(l => l.cup);
+
+/** Cote americaine (+160 / -115) -> cote decimale. */
+export function americanToDecimal(a) {
+  const n = parseFloat(String(a ?? '').replace(/[^0-9.+-]/g, ''));
+  if (!Number.isFinite(n) || n === 0) return null;
+  return n > 0 ? 1 + n / 100 : 1 + 100 / Math.abs(n);
+}
+
+/** Evenement ESPN -> match normalise. */
+export function normalizeEspnEvent(ev, comp) {
+  const c = ev.competitions?.[0];
+  if (!c) return null;
+  const home = c.competitors?.find(t => t.homeAway === 'home'), away = c.competitors?.find(t => t.homeAway === 'away');
+  if (!home || !away) return null;
+  const st = ev.status?.type ?? {};
+  const done = st.completed === true && st.state === 'post';
+  const odds = {};
+  const o = c.odds?.[0];
+  if (o) {
+    const ml = o.moneyline ?? {};
+    const pick = (x) => americanToDecimal(x?.close?.odds ?? x?.open?.odds);
+    odds.h = pick(ml.home) ?? americanToDecimal(o.homeTeamOdds?.moneyLine);
+    odds.a = pick(ml.away) ?? americanToDecimal(o.awayTeamOdds?.moneyLine);
+    odds.d = pick(ml.draw) ?? americanToDecimal(o.drawOdds?.moneyLine);
+    if (o.overUnder === 2.5 && o.total) {
+      odds.o25 = pick(o.total.over); odds.u25 = pick(o.total.under);
+    }
+    Object.keys(odds).forEach(k => { if (!(odds[k] > 1)) delete odds[k]; });
+  }
+  const score = (t) => { const n = parseInt(t.score, 10); return Number.isFinite(n) ? n : null; };
+  return {
+    id: ev.id, div: comp, date: Date.parse(ev.date),
+    home: home.team.displayName, away: away.team.displayName,
+    hg: done ? score(home) : null, ag: done ? score(away) : null,
+    hthg: null, htag: null, odds,
+    // tirs au but / prolongation : on garde le score affiche
+    stage: ev.season?.slug ?? '',
+  };
+}
+
+async function loadEspnComp(lg, force) {
+  const y = new Date().getUTCFullYear();
+  const years = [y - 1, y, y + 1];
+  const parts = await Promise.allSettled(years.map(yr => cached(`espn_${lg.code}_${yr}`, async () => {
+    const json = JSON.parse(await fetchText(`${ESPN}/${lg.cup}/scoreboard?dates=${yr}&limit=1000`));
+    return (json.events || []).map(e => normalizeEspnEvent(e, lg.code)).filter(m => m && Number.isFinite(m.date));
+  }, force || yr === y)));
+  const ok = parts.filter(p => p.status === 'fulfilled');
+  if (!ok.length) throw parts[0].reason;
+  return { matches: ok.flatMap(p => p.value.matches), t: Math.max(...ok.map(p => p.value.t)), stale: ok.some(p => p.value.stale) };
+}
+
+/**
+ * Charge une coupe d'Europe. Les resultats des 3 coupes sont combines
+ * (les clubs passent d'une coupe a l'autre) pour mieux estimer chaque equipe.
+ */
+async function loadCup(lg, force) {
+  const own = await loadEspnComp(lg, force);
+  const others = await Promise.allSettled(CUPS.filter(c => c.code !== lg.code).map(c => loadEspnComp(c, false)));
+  const all = [...own.matches, ...others.filter(p => p.status === 'fulfilled').flatMap(p => p.value.matches)];
+  const seen = new Set();
+  const results = all.filter(m => Number.isFinite(m.hg) && Number.isFinite(m.ag))
+    .filter(m => (seen.has(m.id) ? false : seen.add(m.id)))
+    .sort((a, b) => a.date - b.date);
+  const now = Date.now();
+  const fixtures = own.matches
+    .filter(m => !Number.isFinite(m.hg) && m.date > now - 3 * 3600 * 1000 && m.date < now + 21 * DAY)
+    .sort((a, b) => a.date - b.date);
+  return { league: lg, results, fixtures, source: 'ESPN', updated: own.t, stale: own.stale };
+}

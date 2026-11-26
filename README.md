@@ -1,6 +1,6 @@
 # BetScout AI ⚽
 
-Application Android de pronostics football. Elle calcule la probabilité de chaque issue d'un match à partir de données réelles (résultats et cotes) sur plus de 30 championnats.
+Application Android de pronostics football. Elle calcule la probabilité de chaque issue d'un match à partir de données réelles (résultats et cotes) sur plus de 30 championnats et les 3 coupes d'Europe (Ligue des Champions, Ligue Europa, Conference League).
 
 ## Télécharger l'APK
 
@@ -21,12 +21,15 @@ Sur le téléphone : télécharger le fichier, l'ouvrir, autoriser « Installer 
 
 ## Le modèle
 
+Pour les **coupes d'Europe**, chaque club part de son niveau dans son championnat national, corrigé par la force de ce championnat (Premier League > LaLiga > ... > Roumanie). Les résultats européens des 3 coupes, sur 2 saisons, affinent ensuite l'estimation. Calendrier, scores et cotes viennent d'ESPN.
+
+
 1. **Poisson Dixon-Coles** : force d'attaque et de défense de chaque équipe, avantage du terrain, correction des petits scores (rho estimé). Les matchs sont pondérés par leur ancienneté (demi-vie réglable, 180 jours par défaut) sur la saison en cours et la précédente, avec une régularisation qui évite les extrêmes en début de saison.
 2. **Elo** avec bonus d'écart de buts, mélangé au modèle (20 % par défaut).
 3. **Cotes du marché** sans marge, mélangées (30 % par défaut) quand elles existent.
 4. La matrice des scores est recalibrée sur ces probabilités, puis tous les marchés en découlent de façon cohérente.
 
-Sources : [football-data.co.uk](https://www.football-data.co.uk) (résultats, cotes, calendrier) et [openfootball](https://github.com/openfootball/football.json) en secours. Les données sont mises en cache pour un usage hors ligne.
+Sources : ESPN (coupes d'Europe), [football-data.co.uk](https://www.football-data.co.uk) (résultats, cotes, calendrier) et [openfootball](https://github.com/openfootball/football.json) en secours. Les données sont mises en cache pour un usage hors ligne.
 
 ## Développement
 
