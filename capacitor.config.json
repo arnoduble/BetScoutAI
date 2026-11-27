@@ -1,9 +1,9 @@
 {
   "appId": "com.betscoutai.app",
-  "appName": "BetScout AI",
+  "appName": "IA PronoBet",
   "webDir": "www",
   "android": {
-    "backgroundColor": "#0b1220"
+    "backgroundColor": "#f1f2f5"
   },
   "plugins": {
     "CapacitorHttp": {

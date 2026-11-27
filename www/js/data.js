@@ -101,6 +101,7 @@ export function normalizeRow(r) {
     home, away,
     hg: hg, ag: ag,
     hthg: num(r.HTHG), htag: num(r.HTAG),
+    hc: num(r.HC), ac: num(r.AC), // corners
     odds: {
       h: first(r, ['AvgH', 'B365H', 'PSH', 'AvgCH', 'PSCH', 'BbAvH']),
       d: first(r, ['AvgD', 'B365D', 'PSD', 'AvgCD', 'PSCD', 'BbAvD']),
@@ -123,8 +124,10 @@ export function seasonCode(date = new Date(), offset = 0) {
 }
 
 // ---------- cache ----------
-const CACHE_PREFIX = 'bs_c_';
+const CACHE_PREFIX = 'bs_c2_';
 const TTL = 4 * 3600 * 1000;
+// nettoyage de l'ancien format de cache (sans corners)
+try { Object.keys(localStorage).filter(k => k.startsWith('bs_c_')).forEach(k => localStorage.removeItem(k)); } catch { /* */ }
 
 function cacheGet(key) {
   try { const v = localStorage.getItem(CACHE_PREFIX + key); return v ? JSON.parse(v) : null; } catch { return null; }
@@ -152,8 +155,8 @@ export function clearCache() {
 }
 
 // compacte un match pour le cache
-const pack = (m) => [m.date, m.home, m.away, m.hg, m.ag, m.hthg, m.htag, m.odds.h, m.odds.d, m.odds.a, m.odds.o25, m.odds.u25, m.odds.ch, m.odds.cd, m.odds.ca, m.div, m.id];
-const unpack = (a) => ({ date: a[0], home: a[1], away: a[2], hg: a[3], ag: a[4], hthg: a[5], htag: a[6], odds: { h: a[7], d: a[8], a: a[9], o25: a[10], u25: a[11], ch: a[12], cd: a[13], ca: a[14] }, div: a[15], id: a[16] });
+const pack = (m) => [m.date, m.home, m.away, m.hg, m.ag, m.hthg, m.htag, m.odds.h, m.odds.d, m.odds.a, m.odds.o25, m.odds.u25, m.odds.ch, m.odds.cd, m.odds.ca, m.div, m.id, m.hc, m.ac];
+const unpack = (a) => ({ date: a[0], home: a[1], away: a[2], hg: a[3], ag: a[4], hthg: a[5], htag: a[6], odds: { h: a[7], d: a[8], a: a[9], o25: a[10], u25: a[11], ch: a[12], cd: a[13], ca: a[14] }, div: a[15], id: a[16], hc: a[17] ?? null, ac: a[18] ?? null });
 
 // journal des derniers telechargements (affiche dans Reglages > Diagnostic)
 export const netLog = [];

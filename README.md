@@ -1,18 +1,19 @@
-# BetScout AI ⚽
+# IA PronoBet ⚽
 
 Application Android de pronostics football. Elle calcule la probabilité de chaque issue d'un match à partir de données réelles (résultats et cotes) sur plus de 30 championnats et les 3 coupes d'Europe (Ligue des Champions, Ligue Europa, Conference League).
 
 ## Télécharger l'APK
 
 Chaque push déclenche la compilation dans GitHub Actions (workflow `Build APK`).
-L'APK est publié dans la release **apk-latest** du dépôt (onglet *Releases*), fichier `BetScoutAI.apk`.
+L'APK est publié dans la release **apk-latest** du dépôt (onglet *Releases*), fichier `IA-PronoBet.apk`.
 Sur le téléphone : télécharger le fichier, l'ouvrir, autoriser « Installer des applis inconnues ». Les versions suivantes s'installent par-dessus (même clé de signature).
 
 ## Fonctionnalités
 
 - **Matchs** : matchs à venir par championnat avec probabilités 1/N/2, buts attendus, pronostic principal et indice de confiance.
 - **Fiche match** : plus de 50 marchés (1X2, double chance, remboursé si nul, over/under 0.5 à 5.5, les deux marquent, combinés, buts par équipe, clean sheet, handicaps, mi-temps), scores exacts et carte de chaleur, value bets, forme, tendances, confrontations directes, comparaison modèle / Elo / bookmaker.
-- **Top IA** : coupons automatiques Safe, Standard, Ambitieux et Millionnaire, liste des paris les plus sûrs, value bets triés par espérance de gain.
+- **MyCombi IA** : plusieurs paris sur le même match (résultat, buts, les 2 marquent, buts par équipe, 1re et 2e mi-temps, corners). La probabilité que tout passe est calculée de façon jointe, en tenant compte des liens entre événements. L'IA propose 3 MyCombi par match (Sûr, Équilibré, Audacieux) et tu peux construire le tien, avec ta cote bookmaker pour voir s'il y a de la valeur.
+- **Top IA** : coupons automatiques Safe, Standard, Ambitieux, Millionnaire et un coupon de MyCombi, onglet MyCombi avec le meilleur MyCombi de chaque match, liste des paris les plus sûrs, value bets triés par espérance de gain.
 - **Analyse** : n'importe quelle affiche d'un championnat, avec tes propres cotes et option terrain neutre.
 - **Coupon** : cote totale, probabilité réelle, espérance, mise conseillée par le critère de Kelly.
 - **Suivi** : historique des paris, vérification automatique des résultats, bankroll, profit, ROI et courbe.

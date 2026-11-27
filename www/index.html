@@ -3,13 +3,13 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-  <meta name="theme-color" content="#0b1220">
-  <title>BetScout AI</title>
+  <meta name="theme-color" content="#ffffff">
+  <title>IA PronoBet</title>
   <link rel="stylesheet" href="css/app.css">
 </head>
 <body>
   <header class="topbar">
-    <div class="brand"><span class="logo">⚽</span><span>BetScout <b>AI</b></span></div>
+    <div class="brand"><span class="logo">⚽</span><span><b>IA</b> PronoBet</span></div>
     <button class="icon-btn" id="btn-settings" aria-label="Réglages">⚙️</button>
   </header>
 
@@ -26,6 +26,9 @@
   <div id="sheet" class="sheet" hidden>
     <div class="sheet-backdrop" data-close></div>
     <div class="sheet-body" id="sheet-body"></div>
+  </div>
+  <div id="mcbar" class="mcbar" hidden onclick="document.getElementById('mc-sum')?.scrollIntoView({behavior:'smooth',block:'center'})">
+    <div class="grow"><div class="t"></div><div class="s"></div></div><div class="o"></div>
   </div>
   <div id="toast" class="toast" hidden></div>
 

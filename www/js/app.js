@@ -5,6 +5,7 @@ import { standings, seasonStart, teamForm, teamTrends, headToHead, backtest } fr
 import { candidates, safest, valueBets, PROFILES, buildCoupon, bookOdds } from './picks.js';
 import { store, matchKey, DEFAULT_SETTINGS } from './store.js';
 import { euroPriors, DOMESTIC_FOR_CUPS } from './euro.js';
+import { cornerModel, expectedCorners, buildEngine, jointProb, legProbs, autoCombi, COMBI_PROFILES, COMBI_MARGIN, settleCombi, legLabel } from './mycombi.js';
 
 const DAY = 86400000;
 const $view = document.getElementById('view');
@@ -66,6 +67,15 @@ async function getLeague(code, force = false) {
     L.fitExtra = { prior: 6, priorRatings: pr.priorRatings, eloInit: pr.eloInit };
   }
   L.model = fitModel(data.results, { halfLife: store.settings.halfLife, refDate: Date.now(), ...L.fitExtra });
+  if (data.league.cup) {
+    // corners en coupe d'Europe : ratios de corners du championnat national de chaque club
+    const att = {}, def = {};
+    for (const [t, l] of Object.entries(L.links || {})) {
+      const cm = state.leagues[l.code]?.corners;
+      if (cm?.att[l.team]) { att[t] = cm.att[l.team]; def[t] = cm.def[l.team]; }
+    }
+    L.corners = Object.keys(att).length ? { Lh: 5.3, La: 4.5, att, def } : null;
+  } else L.corners = cornerModel(data.results);
   state.leagues[code] = L;
   return L;
 }
@@ -108,6 +118,7 @@ async function route() {
   const tab = name === 'match' ? 'matchs' : name;
   document.querySelectorAll('.tabbar a').forEach(a => a.classList.toggle('active', a.dataset.tab === tab));
   window.scrollTo(0, 0);
+  hideCombiBar();
   try { await routes[name](...parts.slice(1)); }
   catch (e) { console.error(e); $view.innerHTML = errorBox(e); }
   updateBadge();
@@ -216,7 +227,7 @@ function renderPerformance(L) {
     <p class="small muted">Un modèle bien calibré a des valeurs proches dans les deux colonnes.</p></div>`;
 }
 
-function drawCurve(id = 'curve', data = curveData, color = '#22c55e') {
+function drawCurve(id = 'curve', data = curveData, color = '#10a04c') {
   const cv = document.getElementById(id);
   if (!cv || data.length < 2) return;
   const dpr = window.devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight || 140;
@@ -224,8 +235,8 @@ function drawCurve(id = 'curve', data = curveData, color = '#22c55e') {
   const ctx = cv.getContext('2d'); ctx.scale(dpr, dpr);
   const pts = [0, ...data], min = Math.min(...pts), max = Math.max(...pts), rg = (max - min) || 1;
   const X = i => 4 + i / (pts.length - 1) * (w - 8), Y = v => h - 8 - (v - min) / rg * (h - 16);
-  ctx.strokeStyle = '#24345a'; ctx.setLineDash([4, 4]); ctx.beginPath(); ctx.moveTo(0, Y(0)); ctx.lineTo(w, Y(0)); ctx.stroke(); ctx.setLineDash([]);
-  ctx.strokeStyle = pts[pts.length - 1] >= 0 ? color : '#ef4444'; ctx.lineWidth = 2; ctx.beginPath();
+  ctx.strokeStyle = '#e4e6eb'; ctx.setLineDash([4, 4]); ctx.beginPath(); ctx.moveTo(0, Y(0)); ctx.lineTo(w, Y(0)); ctx.stroke(); ctx.setLineDash([]);
+  ctx.strokeStyle = pts[pts.length - 1] >= 0 ? color : '#e5263a'; ctx.lineWidth = 2; ctx.beginPath();
   pts.forEach((v, i) => (i ? ctx.lineTo(X(i), Y(v)) : ctx.moveTo(X(i), Y(v)))); ctx.stroke();
 }
 
@@ -274,7 +285,7 @@ function renderDetail(L, f) {
   let heat = '<div class="hd"></div>' + [0, 1, 2, 3, 4, 5].map(j => `<div class="hd">${j}</div>`).join('');
   for (let i = 0; i <= 5; i++) {
     heat += `<div class="hd">${i}</div>`;
-    for (let j = 0; j <= 5; j++) heat += `<div style="background:rgba(34,197,94,${(M[i][j] / maxP * 0.85).toFixed(2)})">${(M[i][j] * 100).toFixed(1)}</div>`;
+    for (let j = 0; j <= 5; j++) heat += `<div style="background:rgba(31,200,176,${(M[i][j] / maxP * 0.85).toFixed(2)})">${(M[i][j] * 100).toFixed(1)}</div>`;
   }
 
   const pBlock = (name, o) => o ? `<tr><td class="l">${name}</td><td>${pct(o.h)}</td><td>${pct(o.d)}</td><td>${pct(o.a)}</td></tr>` : '';
@@ -298,6 +309,8 @@ function renderDetail(L, f) {
   </div>
 
   ${values.length ? `<h3>💰 Value bets détectés</h3><div class="card">${values.map(m => mkRow(m, inCoupon)).join('')}</div>` : ''}
+
+  ${renderCombi(L, f, p)}
 
   <h3>Probabilités par source</h3>
   <div class="card"><table><tr><th class="l">Source</th><th>1</th><th>N</th><th>2</th></tr>
@@ -342,7 +355,127 @@ function mkRow(m, inCoupon) {
     <button class="add ${on ? 'on' : ''}" data-add="${esc(m.id)}" aria-label="Ajouter au coupon">${on ? '✓' : '+'}</button></div>`;
 }
 
+// ---------- MYCOMBI (plusieurs paris sur le meme match) ----------
+const engines = new Map();
+function combiEngine(L, f, pred) {
+  const k = matchKey(L.code, f) + '|' + pred.lh.toFixed(3) + '|' + pred.la.toFixed(3);
+  if (!engines.has(k)) {
+    if (engines.size > 300) engines.clear();
+    engines.set(k, buildEngine(pred, expectedCorners(L.corners, f.home, f.away)));
+  }
+  return engines.get(k);
+}
+
+function combiSelection(league, f, legs, p) {
+  return {
+    matchKey: matchKey(league, f), league, home: f.home, away: f.away, date: f.date, marketId: 'MC', legs,
+    label: `MyCombi (${legs.length}) : ` + legs.map(id => legLabel(id, short(f.home), short(f.away))).join(' + '),
+    p, odds: Math.max(1.05, COMBI_MARGIN / p), estimated: true,
+  };
+}
+
+const combiLegsHtml = (legs, H, A) => `<div class="legs">${legs.map(id => `<div class="leg"><i>+</i><span>${esc(legLabel(id, short(H), short(A)))}</span></div>`).join('')}</div>`;
+
+function combiCard(league, f, cb, title, addKey, showMatch = false) {
+  const lg = leagueByCode(league);
+  return `<div class="card combi">
+    ${showMatch ? `<div class="small muted ellipsis" data-open="${esc(league + '§' + matchKey(league, f))}">⚽ ${lg.flag} ${esc(f.home)} - ${esc(f.away)} · ${esc(dayLabel(f.date))} ${tFmt.format(new Date(f.date))}</div>` : ''}
+    <div class="row between combi-head"><span class="mc-logo">MyCombi</span><span class="small muted">${esc(title)}</span><span class="odd">~${fmtOdds(Math.max(1.05, COMBI_MARGIN / cb.p))}</span></div>
+    ${combiLegsHtml(cb.legs, f.home, f.away)}
+    <div class="row between small mt"><span>Proba IA <b>${pct(cb.p, 1)}</b> · cote juste ${fmtOdds(cb.fair)}</span><span class="muted">sans corrélation : ${pct(cb.naive, 1)}</span></div>
+    <button class="btn block mt" data-mcadd="${esc(addKey)}">Ajouter au coupon</button></div>`;
+}
+
+function renderCombi(L, f, pred) {
+  const eng = combiEngine(L, f, pred);
+  const single = legProbs(eng);
+  const key = matchKey(L.code, f);
+  const cur = store.coupon.find(x => x.matchKey === key && x.marketId === 'MC');
+  state.mc = { L, f, pred, eng, single, legs: cur ? [...cur.legs] : [], auto: {} };
+  const autos = COMBI_PROFILES.map(pr => {
+    const cb = autoCombi(eng, pr.minP, pr.maxLegs);
+    if (!cb) return '';
+    state.mc.auto[pr.id] = cb;
+    return combiCard(L.code, f, cb, `IA ${pr.name}`, pr.id);
+  }).join('');
+  const groups = {};
+  eng.defs.forEach(d => (groups[d.group] ||= []).push(d));
+  return `<h3>🎯 MyCombi IA · même match</h3>
+    <p class="small muted">Plusieurs paris sur ce match dans un seul pari. L'IA calcule la probabilité que TOUT passe en tenant compte des liens entre les événements.${eng.corners ? ` Corners attendus : ${eng.corners.ch.toFixed(1)} - ${eng.corners.ca.toFixed(1)}.` : ' Corners indisponibles pour ce match.'}</p>
+    ${autos || '<div class="card small muted">Pas de MyCombi fiable proposé pour ce match.</div>'}
+    <div class="card"><b>Construire mon MyCombi</b><p class="small muted">Touche les événements à combiner.</p>
+      ${Object.entries(groups).map(([g, list]) => `<div class="small muted" style="font-weight:700;margin-top:10px">${esc(g)}</div>
+        <div class="legpick">${list.map(d => `<button class="lp ${state.mc.legs.includes(d.id) ? 'on' : ''}" data-leg="${d.id}"><span>${esc(legLabel(d.id, short(f.home), short(f.away)))}</span><b>${pct(single[d.id])}</b></button>`).join('')}</div>`).join('')}
+      <div id="mc-sum" class="mt"></div></div>`;
+}
+
+function updateCombiSummary() {
+  const mc = state.mc, box = document.getElementById('mc-sum');
+  if (!mc || !box) return;
+  const n = mc.legs.length;
+  if (!n) { box.innerHTML = '<p class="small muted">Aucun événement choisi.</p>'; hideCombiBar(); return; }
+  const p = jointProb(mc.eng, mc.legs);
+  const naive = mc.legs.reduce((x, id) => x * mc.single[id], 1);
+  const est = Math.max(1.05, COMBI_MARGIN / p);
+  box.innerHTML = `<div class="grid3"><div class="stat"><b>${pct(p, 1)}</b><span>Proba IA</span></div><div class="stat"><b>${p > 0 ? fmtOdds(1 / p) : '-'}</b><span>Cote juste</span></div><div class="stat"><b>~${fmtOdds(est)}</b><span>Cote estimée</span></div></div>
+    ${p < 0.005 ? '<div class="warn mt">Événements presque incompatibles : ce MyCombi a très peu de chances de passer.</div>' : ''}
+    <p class="small muted">Sans tenir compte des liens entre événements on aurait ${pct(naive, 1)}.</p>
+    <div class="field"><label>Cote MyCombi de ton bookmaker (optionnel)</label><input id="mc-odds" inputmode="decimal" placeholder="ex. 5,90"></div>
+    <div id="mc-ev" class="small"></div>
+    <div class="grid2 mt"><button class="btn secondary" id="mc-clear">Effacer</button><button class="btn" data-mcadd="custom">Ajouter au coupon</button></div>`;
+  const inp = document.getElementById('mc-odds');
+  inp.oninput = () => {
+    const o = parseFloat(inp.value.replace(',', '.'));
+    const ev = document.getElementById('mc-ev');
+    if (!(o > 1)) { ev.textContent = ''; return; }
+    const v = p * o - 1;
+    ev.innerHTML = v >= 0 ? `<span class="pill green">Value +${pct(v)}</span> la cote du bookmaker est supérieure à la cote juste.` : `<span class="pill red">${pct(v)}</span> la cote du bookmaker est inférieure à la cote juste.`;
+  };
+  document.getElementById('mc-clear').onclick = () => { mc.legs = []; document.querySelectorAll('[data-leg]').forEach(b => b.classList.remove('on')); updateCombiSummary(); };
+  bindCombiAdd(box);
+  showCombiBar(n, est);
+}
+
+function showCombiBar(n, odds) {
+  const bar = document.getElementById('mcbar');
+  bar.querySelector('.t').textContent = state.mc.legs.map(id => legLabel(id, short(state.mc.f.home), short(state.mc.f.away))).join(', ');
+  bar.querySelector('.s').textContent = `MyCombi (${n})`;
+  bar.querySelector('.o').textContent = fmtOdds(odds);
+  bar.hidden = false;
+  document.body.classList.add('has-mcbar');
+}
+function hideCombiBar() { const b = document.getElementById('mcbar'); if (b) b.hidden = true; document.body.classList.remove('has-mcbar'); }
+
+function bindCombiAdd(root) {
+  root.querySelectorAll('[data-mcadd]').forEach(b => b.onclick = () => {
+    const mc = state.mc; if (!mc) return;
+    const k = b.dataset.mcadd;
+    const legs = k === 'custom' ? mc.legs : mc.auto[k]?.legs;
+    if (!legs?.length) return;
+    if (legs.length < 2) { toast('Choisis au moins 2 événements'); return; }
+    const sel = combiSelection(mc.L.code, mc.f, [...legs], jointProb(mc.eng, legs));
+    const o = parseFloat(document.getElementById('mc-odds')?.value?.replace(',', '.'));
+    if (k === 'custom' && o > 1) { sel.odds = o; sel.estimated = false; }
+    store.addToCoupon(sel); updateBadge(); toast('MyCombi ajouté au coupon ✓');
+  });
+}
+
 function bindDetail(root = $view) {
+  root.querySelectorAll('[data-leg]').forEach(b => b.onclick = () => {
+    const mc = state.mc; if (!mc) return;
+    const id = b.dataset.leg, def = mc.eng.byId[id];
+    if (mc.legs.includes(id)) mc.legs = mc.legs.filter(x => x !== id);
+    else {
+      // une seule selection par famille (ex. un seul "total de buts")
+      mc.legs = mc.legs.filter(x => mc.eng.byId[x].fam !== def.fam);
+      mc.legs.push(id);
+    }
+    root.querySelectorAll('[data-leg]').forEach(x => x.classList.toggle('on', mc.legs.includes(x.dataset.leg)));
+    updateCombiSummary();
+  });
+  bindCombiAdd(root);
+  if (state.mc?.legs.length) updateCombiSummary(); else { const box = document.getElementById('mc-sum'); if (box) box.innerHTML = '<p class="small muted">Aucun événement choisi.</p>'; }
+
   root.querySelectorAll('[data-add]').forEach(b => b.onclick = (e) => {
     e.preventDefault();
     const sel = state.selMap[b.dataset.add];
@@ -363,7 +496,7 @@ async function viewTop() {
   const ranges = [[1, "Aujourd'hui"], [2, '48 h'], [3, '3 jours'], [7, '7 jours']];
   $view.innerHTML = `<h2>🔥 Sélections de l'IA</h2>
     <div class="chips">${ranges.map(([d, l]) => `<button class="chip ${state.topRange === d ? 'on' : ''}" data-range="${d}">${l}</button>`).join('')}</div>
-    <div class="seg">${[['coupons', 'Coupons IA'], ['safe', 'Plus sûrs'], ['value', 'Value bets']].map(([k, l]) => `<button data-tt="${k}" class="${state.topTab === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+    <div class="seg">${[['coupons', 'Coupons IA'], ['mycombi', 'MyCombi'], ['safe', 'Plus sûrs'], ['value', 'Value']].map(([k, l]) => `<button data-tt="${k}" class="${state.topTab === k ? 'on' : ''}">${l}</button>`).join('')}</div>
     <div id="topc">${loader('Analyse de tous les championnats...')}</div>`;
   $view.querySelectorAll('[data-range]').forEach(b => b.onclick = () => { state.topRange = +b.dataset.range; viewTop(); });
   $view.querySelectorAll('[data-tt]').forEach(b => b.onclick = () => { state.topTab = b.dataset.tt; viewTop(); });
@@ -410,11 +543,29 @@ async function viewTop() {
       state['cp_' + pr.id] = cp;
       html += `<div class="card coupon-card" style="border-left-color:${{ safe: 'var(--accent)', standard: 'var(--blue)', ambitieux: 'var(--amber)', millionnaire: 'var(--violet)' }[pr.id]}">
         <div class="row between"><div><b>${pr.icon} Coupon ${pr.name}</b><div class="small muted">${pr.desc}</div></div>
-        <div style="text-align:right"><b style="font-size:20px">${fmtOdds(cp.odds)}</b><div class="small muted">proba ${pct(cp.p, 1)}</div></div></div>
+        <div style="text-align:right"><span class="odd">${fmtOdds(cp.odds)}</span><div class="small muted">proba ${pct(cp.p, 1)}</div></div></div>
         ${cp.picks.map(selRow).join('')}
         <button class="btn block mt" data-usecp="${pr.id}">Utiliser ce coupon</button></div>`;
     });
+    // coupon de MyCombi "surs" sur plusieurs matchs
+    const sure = topCombis(entries, COMBI_PROFILES[0]).slice(0, 3);
+    if (sure.length >= 2) {
+      state.cp_mycombi = sure.map(x => combiSelection(x.e.league, x.e.fixture, x.cb.legs, x.cb.p));
+      const odds = state.cp_mycombi.reduce((a, x) => a * x.odds, 1), pp = state.cp_mycombi.reduce((a, x) => a * x.p, 1);
+      html += `<div class="card coupon-card" style="border-left-color:var(--accent)">
+        <div class="row between"><div><b>🎯 Coupon MyCombi</b><div class="small muted">${sure.length} MyCombi « Sûr » sur des matchs différents</div></div>
+        <div style="text-align:right"><span class="odd">~${fmtOdds(odds)}</span><div class="small muted">proba ${pct(pp, 1)}</div></div></div>
+        ${sure.map(x => `<div class="sel" data-open="${esc(x.e.league + '§' + x.e.key)}"><div class="grow" style="min-width:0"><div class="small muted ellipsis">${leagueByCode(x.e.league).flag} ${esc(short(x.e.fixture.home))} - ${esc(short(x.e.fixture.away))}</div>${combiLegsHtml(x.cb.legs, x.e.fixture.home, x.e.fixture.away)}</div><div style="flex:none;text-align:right"><b>~${fmtOdds(COMBI_MARGIN / x.cb.p)}</b><div class="small muted">${pct(x.cb.p)}</div></div></div>`).join('')}
+        <button class="btn block mt" data-usecp="mycombi">Utiliser ce coupon</button></div>`;
+    }
     html += '<p class="small muted">~ = cote estimée (cote juste moins une marge bookmaker moyenne). Vérifie la cote réelle chez ton bookmaker.</p>';
+  } else if (state.topTab === 'mycombi') {
+    const pr = COMBI_PROFILES.find(x => x.id === state.mcProfile) || COMBI_PROFILES[1];
+    html += `<div class="chips">${COMBI_PROFILES.map(x => `<button class="chip ${x.id === pr.id ? 'on' : ''}" data-mcp="${x.id}">${x.name} (≥ ${pct(x.minP)})</button>`).join('')}</div>`;
+    const list = topCombis(entries, pr).slice(0, 25);
+    state.topCombis = list;
+    html += list.length ? list.map((x, i) => combiCard(x.e.league, x.e.fixture, x.cb, `IA ${pr.name}`, 'top' + i, true)).join('')
+      : '<div class="empty">Aucun MyCombi fiable sur cette période.</div>';
   } else if (state.topTab === 'safe') {
     const list = safest(cands, 0.75);
     html += list.length ? `<div class="card">${list.map(selRow).join('')}</div>` : '<div class="empty">Aucune sélection à 75 %+.</div>';
@@ -425,7 +576,14 @@ async function viewTop() {
   }
   if (state.top.failed.length) html += `<p class="small muted">Non chargés : ${state.top.failed.map(c => leagueByCode(c)?.name).join(', ')}</p>`;
   box.innerHTML = html;
+  box.querySelectorAll('[data-mcp]').forEach(b => b.onclick = () => { state.mcProfile = b.dataset.mcp; viewTop(); });
+  box.querySelectorAll('[data-mcadd]').forEach(b => b.onclick = () => {
+    const x = state.topCombis?.[+b.dataset.mcadd.slice(3)];
+    if (!x) return;
+    store.addToCoupon(combiSelection(x.e.league, x.e.fixture, x.cb.legs, x.cb.p)); updateBadge(); toast('MyCombi ajouté au coupon ✓');
+  });
   box.querySelectorAll('[data-usecp]').forEach(b => b.onclick = () => {
+    if (b.dataset.usecp === 'mycombi') { store.saveCoupon(state.cp_mycombi); updateBadge(); location.hash = '#/coupon'; return; }
     const cp = state['cp_' + b.dataset.usecp];
     store.saveCoupon(cp.picks.map(toSelection));
     updateBadge(); location.hash = '#/coupon';
@@ -437,6 +595,18 @@ async function viewTop() {
   });
 }
 
+/** Meilleur MyCombi de chaque match pour un profil, tries par qualite. */
+function topCombis(entries, pr) {
+  const out = [];
+  for (const e of entries) {
+    const L = state.leagues[e.league];
+    if (!L) continue;
+    const cb = autoCombi(combiEngine(L, e.fixture, e.pred), pr.minP, pr.maxLegs);
+    if (cb && cb.fair >= 1.4) out.push({ e, cb, q: cb.p * Math.log(cb.fair) * (1 + 0.05 * cb.legs.length) });
+  }
+  return out.sort((a, b) => b.q - a.q);
+}
+
 const toSelection = (c) => ({ matchKey: c.key, league: c.league, home: c.fixture.home, away: c.fixture.away, date: c.fixture.date, marketId: c.market.id, label: c.market.label, p: c.market.p, odds: c.odds, estimated: c.estimated });
 
 function selRow(c, showEv = false) {
@@ -444,7 +614,7 @@ function selRow(c, showEv = false) {
   return `<div class="sel" data-open="${esc(c.league + '§' + c.key)}"><div class="grow" style="min-width:0">
     <div class="small muted ellipsis">${lg.flag} ${esc(short(c.fixture.home))} - ${esc(short(c.fixture.away))} · ${esc(dayLabel(c.fixture.date))} ${tFmt.format(new Date(c.fixture.date))}</div>
     <div class="ellipsis"><b>${esc(c.market.label)}</b></div></div>
-    <div style="text-align:right;flex:none"><b>${c.estimated ? '~' : ''}${fmtOdds(c.odds)}</b><div class="small ${c.market.p >= 0.75 ? '' : 'muted'}" style="${c.market.p >= 0.75 ? 'color:var(--accent)' : ''}">${pct(c.market.p)}${showEv ? ` · <span style="color:var(--accent)">EV +${pct(c.ev)}</span>` : ''}</div></div></div>`;
+    <div style="text-align:right;flex:none"><span class="odd">${c.estimated ? '~' : ''}${fmtOdds(c.odds)}</span><div class="small ${c.market.p >= 0.75 ? '' : 'muted'}" style="${c.market.p >= 0.75 ? 'color:var(--accent)' : ''}">${pct(c.market.p)}${showEv ? ` · <span style="color:${c.ev >= 0 ? 'var(--accent)' : 'var(--red)'}">EV ${c.ev >= 0 ? '+' : ''}${pct(c.ev)}</span>` : ''}</div></div></div>`;
 }
 
 // ---------- ANALYSE ----------
@@ -498,7 +668,7 @@ function viewCoupon() {
   const suggested = Math.max(0, Math.round(s.bankroll * k * 100) / 100);
   const def = suggested > 0 ? suggested : Math.round(s.bankroll * 0.01 * 100) / 100;
   $view.innerHTML = `<h2>🎫 Mon coupon (${c.length})</h2>
-    <div class="card">${c.map((x, i) => `<div class="sel"><div class="grow" style="min-width:0"><div class="small muted ellipsis">${leagueByCode(x.league)?.flag ?? ''} ${esc(short(x.home))} - ${esc(short(x.away))} · ${esc(dayLabel(x.date))}</div><b class="ellipsis" style="display:block">${esc(x.label)}</b><div class="small muted">Proba IA ${pct(x.p)}</div></div>
+    <div class="card">${c.map((x, i) => `<div class="sel"><div class="grow" style="min-width:0"><div class="small muted ellipsis">${leagueByCode(x.league)?.flag ?? ''} ${esc(short(x.home))} - ${esc(short(x.away))} · ${esc(dayLabel(x.date))}</div>${x.marketId === 'MC' ? `<b class="mc-logo">MyCombi (${x.legs.length})</b>${combiLegsHtml(x.legs, x.home, x.away)}` : `<b class="ellipsis" style="display:block">${esc(x.label)}</b>`}<div class="small muted">Proba IA ${pct(x.p)}</div></div>
       <input style="width:72px;text-align:right" inputmode="decimal" data-odds="${i}" value="${fmtOdds(x.odds)}">
       <button class="add" data-del="${i}">✕</button></div>`).join('')}
       <p class="small muted">Tu peux corriger chaque cote avec celle de ton bookmaker.</p></div>
@@ -556,7 +726,7 @@ async function settleBets() {
       pending.forEach(b => b.selections.forEach(s => {
         if (s.status || s.league !== code) return;
         const r = L.data.results.find(m => m.home === s.home && m.away === s.away && Math.abs(m.date - s.date) < 3 * DAY);
-        if (r) s.status = settle(s.marketId, r);
+        if (r) s.status = s.marketId === 'MC' ? settleCombi(s.legs, r) : settle(s.marketId, r);
       }));
     } catch { /* on reessaiera */ }
   }
@@ -632,7 +802,7 @@ function openSettings() {
     <h3>Diagnostic</h3>
     <button class="btn secondary block" id="s-diag">🩺 Tester la connexion aux données</button>
     <h3>À propos</h3>
-    <p class="small muted">BetScout AI combine un modèle de Poisson corrigé (Dixon-Coles) entraîné sur 2 saisons avec pondération temporelle, un classement Elo et les cotes du marché. Données : football-data.co.uk, ESPN (coupes d'Europe) et openfootball. Les pronostics sont des probabilités, jamais des certitudes. Interdit aux mineurs. Joue de manière responsable.</p>`;
+    <p class="small muted">IA PronoBet combine un modèle de Poisson corrigé (Dixon-Coles) entraîné sur 2 saisons avec pondération temporelle, un classement Elo et les cotes du marché. Données : football-data.co.uk, ESPN (coupes d'Europe) et openfootball. Les pronostics sont des probabilités, jamais des certitudes. Interdit aux mineurs. Joue de manière responsable.</p>`;
   document.getElementById('sheet').hidden = false;
   const favs = new Set(s.favorites);
   body.querySelectorAll('[data-fmt]').forEach(i => i.oninput = () => { document.getElementById(i.id + '-v').textContent = fmts[i.id](i.value); });
@@ -688,9 +858,9 @@ document.addEventListener('backbutton', () => {
 // premier lancement : avertissement
 try {
   if (!localStorage.getItem('bs_ok')) {
-    document.getElementById('sheet-body').innerHTML = `<h2>⚽ Bienvenue sur BetScout AI</h2>
+    document.getElementById('sheet-body').innerHTML = `<h2>⚽ Bienvenue sur IA PronoBet</h2>
       <p>L'application analyse plus de 30 championnats et les 3 coupes d'Europe avec un modèle statistique (Poisson Dixon-Coles + Elo + cotes du marche) pour calculer la probabilite de chaque issue.</p>
-      <ul class="small muted"><li>Matchs : pronostics de chaque rencontre</li><li>Top IA : coupons automatiques, paris les plus sûrs et value bets</li><li>Analyse : n'importe quelle affiche</li><li>Suivi : bankroll et vérification auto des résultats</li></ul>
+      <ul class="small muted"><li>Matchs : pronostics de chaque rencontre</li><li>Top IA : coupons automatiques, MyCombi, paris les plus sûrs et value bets</li><li>Analyse : n'importe quelle affiche</li><li>Suivi : bankroll et vérification auto des résultats</li></ul>
       <div class="warn">Aucun pronostic n'est garanti. Réservé aux majeurs. Ne mise que ce que tu peux te permettre de perdre.</div>
       <button class="btn block" id="ok">J'ai compris</button>`;
     document.getElementById('sheet').hidden = false;

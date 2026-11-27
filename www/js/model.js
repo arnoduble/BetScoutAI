@@ -1,4 +1,4 @@
-// BetScout AI - moteur de prediction
+// IA PronoBet - moteur de prediction
 // Modele : Poisson bivarie corrige Dixon-Coles, forces attaque/defense ponderees
 // dans le temps (demi-vie reglable), regularisation bayesienne, + classement Elo.
 

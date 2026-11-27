@@ -44,13 +44,13 @@ jobs:
           ./gradlew assembleDebug --no-daemon --stacktrace
 
       - name: Renommer l'APK
-        run: cp android/app/build/outputs/apk/debug/app-debug.apk BetScoutAI.apk
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk IA-PronoBet.apk
 
       - name: Envoyer l'APK (artefact)
         uses: actions/upload-artifact@v4
         with:
-          name: BetScoutAI-apk
-          path: BetScoutAI.apk
+          name: IA-PronoBet-apk
+          path: IA-PronoBet.apk
 
       - name: Mettre a jour le tag apk-latest
         run: |
@@ -61,9 +61,9 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: apk-latest
-          name: BetScout AI - derniere version (build ${{ github.run_number }})
+          name: IA PronoBet - derniere version (build ${{ github.run_number }})
           body: |
-            APK Android de BetScout AI, compile automatiquement depuis la branche `${{ github.ref_name }}` (commit ${{ github.sha }}).
-            Telecharge `BetScoutAI.apk` depuis ton telephone, puis autorise l'installation depuis des sources inconnues.
-          files: BetScoutAI.apk
+            APK Android de IA PronoBet, compile automatiquement depuis la branche `${{ github.ref_name }}` (commit ${{ github.sha }}).
+            Telecharge `IA-PronoBet.apk` depuis ton telephone, puis autorise l'installation depuis des sources inconnues.
+          files: IA-PronoBet.apk
           make_latest: true
