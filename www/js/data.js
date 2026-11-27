@@ -3,7 +3,9 @@
 //  2. openfootball (GitHub) en secours pour les grands championnats
 // Dans l'APK, CapacitorHttp remplace fetch() par une requete native (pas de CORS).
 
-const FD = 'https://www.football-data.co.uk';
+// le site redirige desormais www.football-data.co.uk -> football-data.co.uk
+const FD = 'https://football-data.co.uk';
+const FD_ALT = 'https://www.football-data.co.uk';
 const OF = 'https://raw.githubusercontent.com/openfootball/football.json/master';
 const DAY = 86400000;
 
@@ -153,19 +155,86 @@ export function clearCache() {
 const pack = (m) => [m.date, m.home, m.away, m.hg, m.ag, m.hthg, m.htag, m.odds.h, m.odds.d, m.odds.a, m.odds.o25, m.odds.u25, m.odds.ch, m.odds.cd, m.odds.ca, m.div, m.id];
 const unpack = (a) => ({ date: a[0], home: a[1], away: a[2], hg: a[3], ag: a[4], hthg: a[5], htag: a[6], odds: { h: a[7], d: a[8], a: a[9], o25: a[10], u25: a[11], ch: a[12], cd: a[13], ca: a[14] }, div: a[15], id: a[16] });
 
-async function fetchText(url, timeout = 20000) {
+// journal des derniers telechargements (affiche dans Reglages > Diagnostic)
+export const netLog = [];
+function logNet(entry) { netLog.unshift({ t: Date.now(), ...entry }); netLog.length = Math.min(netLog.length, 40); }
+
+const isNative = () => {
+  const cap = globalThis.Capacitor;
+  try { return !!(cap && cap.nativePromise && (cap.isNativePlatform ? cap.isNativePlatform() : cap.getPlatform?.() !== 'web')); } catch { return false; }
+};
+
+// requete HTTP native Android (sans passer par la WebView : pas de CORS, suit les redirections)
+async function nativeGet(url, timeout) {
+  const r = await globalThis.Capacitor.nativePromise('CapacitorHttp', 'request', {
+    url, method: 'GET', headers: { Accept: 'text/csv, application/json, */*' },
+    responseType: 'text', connectTimeout: timeout, readTimeout: timeout,
+  });
+  if (!(r.status >= 200 && r.status < 300)) throw new Error(`HTTP ${r.status}`);
+  return typeof r.data === 'string' ? r.data : JSON.stringify(r.data);
+}
+
+async function webGet(url, timeout) {
   const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
   const timer = ctrl ? setTimeout(() => ctrl.abort(), timeout) : null;
   try {
-    const res = await fetch(url, { signal: ctrl?.signal, cache: 'no-store' });
+    const res = await fetch(url, { signal: ctrl?.signal });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     return await res.text();
+  } catch (e) {
+    if (e?.name === 'AbortError') throw new Error(`delai depasse (${timeout / 1000} s)`);
+    throw new Error(e?.message || 'connexion impossible');
   } finally { if (timer) clearTimeout(timer); }
+}
+
+/** Telecharge un fichier texte : natif d'abord, puis fetch ; ancienne adresse du site en secours. */
+async function fetchText(url, timeout = 25000) {
+  const urls = [url];
+  if (url.startsWith(FD + '/')) urls.push(FD_ALT + url.slice(FD.length));
+  const errors = [];
+  for (const u of urls) {
+    const t0 = Date.now();
+    const ways = isNative() ? [['natif', nativeGet], ['web', webGet]] : [['web', webGet]];
+    for (const [how, get] of ways) {
+      try {
+        const text = await get(u, timeout);
+        if (!text || text.length < 20) throw new Error('reponse vide');
+        if (/^\s*<(!doctype|html)/i.test(text)) throw new Error('page HTML recue au lieu des donnees');
+        logNet({ url: u, ok: true, how, ms: Date.now() - t0, size: text.length });
+        return text;
+      } catch (e) {
+        const msg = e?.message || String(e);
+        errors.push(`${how}: ${msg}`);
+        logNet({ url: u, ok: false, how, ms: Date.now() - t0, error: msg });
+      }
+    }
+  }
+  throw new Error(errors[0] || 'telechargement impossible');
+}
+
+/** Teste chaque source de donnees (ecran Diagnostic). */
+export async function diagnose() {
+  const y = new Date().getUTCFullYear();
+  const cur = seasonCode().fd;
+  const tests = [
+    ['football-data : matchs a venir', `${FD}/fixtures.csv`],
+    ['football-data : Ligue 1', `${FD}/mmz4281/${cur}/F1.csv`],
+    ['ESPN : Ligue des Champions', `https://site.api.espn.com/apis/site/v2/sports/soccer/uefa.champions/scoreboard?dates=${y}&limit=1000`],
+    ['GitHub openfootball (secours)', `${OF}/${seasonCode().of}/fr.1.json`],
+  ];
+  const out = [];
+  for (const [name, url] of tests) {
+    const t0 = Date.now();
+    try { const txt = await fetchText(url, 20000); out.push({ name, ok: true, ms: Date.now() - t0, size: txt.length }); }
+    catch (e) { out.push({ name, ok: false, ms: Date.now() - t0, error: e.message }); }
+  }
+  return { native: isNative(), results: out };
 }
 
 /** Telecharge (avec cache) une liste de matchs. loader() -> Promise<match[]> */
 async function cached(key, loader, force = false) {
-  const c = cacheGet(key);
+  let c = cacheGet(key);
+  if (c && !(c.data?.length > 0)) c = null; // un cache vide ne compte pas
   if (c && !force && Date.now() - c.t < TTL) return { matches: c.data.map(unpack), t: c.t, fromCache: true };
   try {
     const matches = await loader();

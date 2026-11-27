@@ -1,4 +1,4 @@
-import { LEAGUES, leagueByCode, loadLeague, loadFixtures, clearCache } from './data.js';
+import { LEAGUES, leagueByCode, loadLeague, loadFixtures, clearCache, diagnose, netLog } from './data.js';
 import { fitModel, predict } from './model.js';
 import { computeMarkets, topScores, confidence, mainTip, kelly, settle, fairOdds } from './markets.js';
 import { standings, seasonStart, teamForm, teamTrends, headToHead, backtest } from './stats.js';
@@ -112,7 +112,8 @@ async function route() {
   catch (e) { console.error(e); $view.innerHTML = errorBox(e); }
   updateBadge();
 }
-const errorBox = (e) => `<div class="empty"><div class="big">📡</div><p>${esc(e.message || e)}</p><button class="btn" onclick="location.reload()">Réessayer</button></div>`;
+const errorBox = (e) => `<div class="empty"><div class="big">📡</div><p><b>Impossible de charger les données</b></p><p class="small">${esc(e.message || e || 'erreur inconnue')}</p>
+  <div class="grid2"><button class="btn" onclick="location.reload()">Réessayer</button><button class="btn secondary" onclick="window.__diag()">Diagnostic</button></div></div>`;
 window.addEventListener('hashchange', route);
 
 function updateBadge() {
@@ -128,7 +129,8 @@ function leagueChips(active, onAttr = 'data-league') {
 }
 
 async function viewMatchs() {
-  const code = state.league ||= store.settings.favorites[0] || 'F1';
+  // a l'ouverture : premier championnat national (les coupes sont plus longues a charger)
+  const code = state.league ||= store.settings.favorites.find(c => !leagueByCode(c)?.cup) || 'F1';
   const lg = leagueByCode(code);
   $view.innerHTML = leagueChips(code) + `<div class="seg">${['matchs', 'classement', 'performance'].map(t => `<button data-sub="${t}" class="${state.sub === t ? 'on' : ''}">${{ matchs: 'Matchs', classement: 'Classement', performance: 'Fiabilité IA' }[t]}</button>`).join('')}</div><div id="sub">${loader(lg.cup && !state.leagues[code] ? `Chargement ${lg.name} et calibrage avec les championnats nationaux (1re fois : jusqu'à 30 s)...` : `Chargement ${lg.name}...`)}</div>`;
   $view.querySelector('.chip.on')?.scrollIntoView({ inline: 'center', block: 'nearest' });
@@ -627,6 +629,8 @@ function openSettings() {
     <div class="chips" style="flex-wrap:wrap">${LEAGUES.map(l => `<button class="chip ${s.favorites.includes(l.code) ? 'on' : ''}" data-fav="${l.code}">${l.flag} ${esc(l.name)}</button>`).join('')}</div>
     <button class="btn block mt" id="s-save">Enregistrer</button>
     <div class="grid2 mt"><button class="btn secondary" id="s-cache">Vider le cache</button><button class="btn secondary" id="s-reset">Réglages par défaut</button></div>
+    <h3>Diagnostic</h3>
+    <button class="btn secondary block" id="s-diag">🩺 Tester la connexion aux données</button>
     <h3>À propos</h3>
     <p class="small muted">BetScout AI combine un modèle de Poisson corrigé (Dixon-Coles) entraîné sur 2 saisons avec pondération temporelle, un classement Elo et les cotes du marché. Données : football-data.co.uk, ESPN (coupes d'Europe) et openfootball. Les pronostics sont des probabilités, jamais des certitudes. Interdit aux mineurs. Joue de manière responsable.</p>`;
   document.getElementById('sheet').hidden = false;
@@ -648,9 +652,29 @@ function openSettings() {
     if (refit) refitAll(); else state.top = null;
     closeSheet(); toast('Réglages enregistres'); route();
   };
+  document.getElementById('s-diag').onclick = openDiagnostic;
   document.getElementById('s-cache').onclick = () => { clearCache(); state.leagues = {}; state.top = null; toast('Cache vidé'); };
   document.getElementById('s-reset').onclick = () => { store.saveSettings({ ...DEFAULT_SETTINGS }); refitAll(); closeSheet(); route(); };
 }
+async function openDiagnostic() {
+  const body = document.getElementById('sheet-body');
+  document.getElementById('sheet').hidden = false;
+  body.innerHTML = `<div class="row between"><h2 style="margin:0">🩺 Diagnostic</h2><button class="icon-btn" data-close>✕</button></div>${loader('Test des sources de données...')}`;
+  body.querySelectorAll('[data-close]').forEach(b => b.onclick = closeSheet);
+  const d = await diagnose();
+  const fails = netLog.filter(x => !x.ok).slice(0, 8);
+  body.innerHTML = `<div class="row between"><h2 style="margin:0">🩺 Diagnostic</h2><button class="icon-btn" data-close>✕</button></div>
+    <p class="small muted">Mode réseau : ${d.native ? 'natif Android' : 'navigateur'} · ${new Date().toLocaleString('fr-FR')}</p>
+    <div class="card">${d.results.map(r => `<div class="row" style="padding:6px 0"><span>${r.ok ? '✅' : '❌'}</span><div class="grow"><b class="small">${esc(r.name)}</b>
+      <div class="small muted">${r.ok ? `OK · ${(r.size / 1024).toFixed(0)} Ko · ${r.ms} ms` : esc(r.error)}</div></div></div>`).join('')}</div>
+    ${fails.length ? `<h3>Dernières erreurs</h3><div class="card small">${fails.map(f => `<div style="padding:4px 0;word-break:break-all"><b>${esc(f.how)}</b> ${esc(f.error)}<div class="muted">${esc(f.url)}</div></div>`).join('')}</div>` : ''}
+    <p class="small muted">Fais une capture de cet écran si un test échoue : elle permet de trouver la cause.</p>
+    <button class="btn block" id="d-retry">Vider le cache et recharger</button>`;
+  body.querySelectorAll('[data-close]').forEach(b => b.onclick = closeSheet);
+  document.getElementById('d-retry').onclick = () => { clearCache(); state.leagues = {}; state.top = null; closeSheet(); route(); };
+}
+window.__diag = openDiagnostic;
+
 function closeSheet() { document.getElementById('sheet').hidden = true; }
 document.getElementById('btn-settings').onclick = openSettings;
 document.querySelector('#sheet .sheet-backdrop').onclick = closeSheet;
