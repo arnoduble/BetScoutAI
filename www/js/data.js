@@ -438,3 +438,33 @@ async function loadCup(lg, force) {
     .sort((a, b) => a.date - b.date);
   return { league: lg, results, fixtures, source: 'ESPN', updated: own.t, stale: own.stale };
 }
+
+// ---------- resultats rapides (ESPN, quelques minutes apres la fin du match) ----------
+const ESPN_SLUG = {
+  F1: 'fra.1', F2: 'fra.2', E0: 'eng.1', E1: 'eng.2', E2: 'eng.3', E3: 'eng.4', SP1: 'esp.1', SP2: 'esp.2', I1: 'ita.1', I2: 'ita.2',
+  D1: 'ger.1', D2: 'ger.2', N1: 'ned.1', B1: 'bel.1', P1: 'por.1', T1: 'tur.1', G1: 'gre.1', SC0: 'sco.1', SC1: 'sco.2',
+  AUT: 'aut.1', SWZ: 'sui.1', DNK: 'den.1', ROU: 'rou.1', NOR: 'nor.1', SWE: 'swe.1', BRA: 'bra.1', ARG: 'arg.1', MEX: 'mex.1',
+  USA: 'usa.1', JPN: 'jpn.1', UCL: 'uefa.champions', UEL: 'uefa.europa', UECL: 'uefa.europa.conf',
+};
+const espnDayMemo = new Map();
+/** Matchs termines d'un championnat pour un jour donne (score + corners). */
+export async function espnResults(code, date) {
+  const slug = ESPN_SLUG[code];
+  if (!slug) return [];
+  const d = new Date(date);
+  const ymd = `${d.getUTCFullYear()}${String(d.getUTCMonth() + 1).padStart(2, '0')}${String(d.getUTCDate()).padStart(2, '0')}`;
+  const key = slug + ymd;
+  const memo = espnDayMemo.get(key);
+  if (memo && Date.now() - memo.t < 5 * 60000) return memo.list;
+  const json = JSON.parse(await fetchText(`${ESPN}/${slug}/scoreboard?dates=${ymd}`, 15000));
+  const list = (json.events || []).filter(e => e.status?.type?.completed).map(e => {
+    const c = e.competitions?.[0];
+    const t = (side) => c?.competitors?.find(x => x.homeAway === side);
+    const h = t('home'), a = t('away');
+    const corners = (x) => { const v = x?.statistics?.find(s => s.name === 'wonCorners')?.displayValue; const n = parseInt(v, 10); return Number.isFinite(n) ? n : null; };
+    return { date: Date.parse(e.date), home: h?.team?.displayName, away: a?.team?.displayName, hg: parseInt(h?.score, 10), ag: parseInt(a?.score, 10),
+      hthg: null, htag: null, hc: corners(h), ac: corners(a) };
+  }).filter(m => m.home && Number.isFinite(m.hg) && Number.isFinite(m.ag));
+  espnDayMemo.set(key, { t: Date.now(), list });
+  return list;
+}

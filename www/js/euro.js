@@ -30,6 +30,13 @@ const ALIAS = {
   'fc basel': 'basel', 'fc lugano': 'lugano', 'fc thun': 'thun', 'lausanne sports': 'lausanne', 'kaa gent': 'gent',
   'fc midtjylland': 'midtjylland', 'fc nordsjaelland': 'nordsjaelland', 'fc twente': 'twente', 'fc utrecht': 'utrecht',
   'nec nijmegen': 'nijmegen', 'fc porto': 'porto', 'heart of midlothian': 'heart of midlothian',
+  // noms differents entre football-data.co.uk et ESPN (reglement rapide des paris)
+  'espanol': 'espanyol', 'la coruna': 'deportivo', 'deportivo la coruna': 'deportivo', 'cologne': 'koln',
+  'for sittard': 'fortuna sittard', 'qpr': 'queens park rangers', 'west brom': 'west bromwich albion',
+  'amedspor': 'amed', 'amed sfk': 'amed', 'erzurumspor': 'erzurum', 'erzurum bb': 'erzurum', 'goztep': 'goztepe',
+  'buyuksehyr': 'istanbul basaksehir', 'basaksehir': 'istanbul basaksehir', 'oud heverlee leuven': 'oh leuven',
+  'sheffield weds': 'sheffield wednesday', 'sheffield united': 'sheffield united', 'wolves': 'wolves',
+  'nottingham forest': 'nottingham forest', 'betis': 'real betis', 'sociedad': 'real sociedad', 'vallecano': 'rayo vallecano',
 };
 const STOP = new Set(['fc', 'cf', 'ac', 'afc', 'sc', 'fk', 'sk', 'bk', 'as', 'ss', 'ssc', 'us', 'rc', 'cd', 'ud', 'sv', 'vfb', 'vfl',
   'tsg', 'club', 'calcio', 'de', 'the', 'kv', 'krc', 'osc', 'ogc', 'aj', 'rcd', 'sd', 'ca', 'if', 'aif', 'ff', '1', '1899', '1901', '1907', '1909', '04', '05', '96']);
@@ -45,7 +52,7 @@ export function canon(name) {
 }
 
 /** Score de ressemblance entre deux noms deja canonises (0 a 1). */
-function similarity(a, b) {
+export function similarity(a, b) {
   if (a === b) return 1;
   const ta = a.split(' '), tb = b.split(' ');
   const [s, l] = ta.length <= tb.length ? [ta, tb] : [tb, ta];
@@ -98,4 +105,9 @@ export function euroPriors(euroTeams, domestic) {
     eloInit[t] = 1500 + 250 * Math.log(r.att / r.def);
   }
   return { priorRatings, eloInit, links };
+}
+
+/** Deux noms designent-ils le meme club ? (sources differentes : football-data, ESPN...) */
+export function sameClub(a, b) {
+  return similarity(canon(a), canon(b)) >= 0.6;
 }

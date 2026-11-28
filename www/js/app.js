@@ -1,10 +1,10 @@
-import { LEAGUES, leagueByCode, loadLeague, loadFixtures, clearCache, diagnose, netLog } from './data.js';
+import { LEAGUES, leagueByCode, loadLeague, loadFixtures, clearCache, diagnose, netLog, espnResults } from './data.js';
 import { fitModel, predict } from './model.js';
 import { computeMarkets, topScores, confidence, mainTip, kelly, settle, fairOdds, marketDefs } from './markets.js';
 import { standings, seasonStart, teamForm, teamTrends, headToHead, backtest } from './stats.js';
 import { candidates, safest, valueBets, PROFILES, buildCoupon, bookOdds } from './picks.js';
 import { store, matchKey, DEFAULT_SETTINGS } from './store.js';
-import { euroPriors, DOMESTIC_FOR_CUPS } from './euro.js';
+import { euroPriors, DOMESTIC_FOR_CUPS, sameClub } from './euro.js';
 import { systemStats, systemReturn, montanteCoupon, montantePlan } from './systems.js';
 import { cornerModel, expectedCorners, buildEngine, jointProb, legProbs, autoCombi, COMBI_PROFILES, COMBI_MARGIN, settleCombi, legLabel } from './mycombi.js';
 
@@ -159,7 +159,7 @@ async function viewMatchs() {
   if (state.league !== code) return;
   const info = `<div class="row between small muted" style="margin-bottom:6px"><span>${L.data.results.length} matchs analysés · ${esc(L.data.source)}</span><button class="btn sm secondary" id="refresh">↻ Actualiser</button></div>`
     + (L.data.stale ? '<div class="warn">Hors ligne : données en cache affichées.</div>' : '');
-  if (state.sub === 'matchs') sub.innerHTML = info + renderFixtures(L);
+  if (state.sub === 'matchs') { sub.innerHTML = info + renderFixtures(L); bindOddsButtons(sub, L); }
   else if (state.sub === 'classement') sub.innerHTML = info + renderStandings(L);
   else { sub.innerHTML = info + loader('Backtest du modèle sur les matchs passes...'); await tick(); sub.innerHTML = info + renderPerformance(L); drawCurve(); }
   document.getElementById('refresh').onclick = async () => {
@@ -174,23 +174,34 @@ function renderFixtures(L) {
     return `<div class="empty"><div class="big">🗓️</div><p>Aucun match programmé dans les prochains jours pour ce championnat.</p>
       <a class="btn" href="#/analyse">Analyser un match manuellement</a></div>`;
   }
-  let html = '', last = '';
+  const lg = leagueByCode(L.code);
+  const coupon = store.coupon;
+  const days = [];
   fx.forEach((f, idx) => {
-    const lbl = dayLabel(f.date);
-    if (lbl !== last) { html += `<div class="date-head">${esc(lbl)}</div>`; last = lbl; }
-    const p = predictFixture(L, f), tip = mainTip(p), c = confidence(p);
-    html += `<a class="card tap match" style="display:block" href="#/match/${L.code}/${idx}">
-      <div class="row"><div class="time">${tFmt.format(new Date(f.date))}</div>
-        <div class="grow teams">
-          <div class="team"><span class="ellipsis">${esc(f.home)}</span><b>${p.lh.toFixed(1)}</b></div>
-          <div class="team"><span class="ellipsis">${esc(f.away)}</span><b>${p.la.toFixed(1)}</b></div>
-        </div>${confRing(c)}</div>
-      ${bar(p.final)}
-      <div class="probs"><span>1 <b>${pct(p.final.h)}</b></span><span>N <b>${pct(p.final.d)}</b></span><span>2 <b>${pct(p.final.a)}</b></span></div>
-      <div class="tip"><span class="pill green">${esc(tip.code)}</span><span class="grow ellipsis">${esc(tip.text)}</span><span class="muted">${pct(tip.p)}</span></div>
-    </a>`;
+    const d = dFmtShort.format(new Date(f.date)).replace(/^\w/, c => c.toUpperCase());
+    if (!days.length || days[days.length - 1].d !== d) days.push({ d, items: [] });
+    days[days.length - 1].items.push([f, idx]);
   });
-  return html;
+  return days.map(day => `<div class="daybox"><div class="dayhead">${esc(day.d)}</div>${day.items.map(([f, idx]) => {
+    const p = predictFixture(L, f), tip = mainTip(p), c = confidence(p);
+    const key = matchKey(L.code, f);
+    const sel = coupon.find(x => x.matchKey === key);
+    const probs = [p.final.h, p.final.d, p.final.a];
+    const top = Math.max(...probs);
+    const real = [f.odds?.h, f.odds?.d, f.odds?.a];
+    const btn = (k, label, i) => {
+      const pr = probs[i], o = real[i] > 1 ? real[i] : Math.max(1.01, 0.93 / pr);
+      const col = pr === top ? 'g' : pr >= 0.25 ? 'o' : 'r';
+      return `<div class="obw"><button class="ob ${sel?.marketId === k ? 'on' : ''}" data-pick="${L.code}|${idx}|${k}"><span>${esc(label)}</span><b>${real[i] > 1 ? '' : '~'}${fmtOdds(o)}</b></button>
+        <div class="pbar" title="Probabilité IA ${pct(pr)}"><i class="${col}" style="width:${Math.max(3, pr * 100)}%"></i></div></div>`;
+    };
+    return `<div class="ev">
+      <div class="ev-top"><span class="ev-lg">${BALL}<span>${lg.flag}</span> ${esc(lg.name)}</span><a class="ev-ia" href="#/match/${L.code}/${idx}">${ROBOT} Analyse IA ›</a></div>
+      <a class="ev-teams" href="#/match/${L.code}/${idx}"><span class="h">${esc(f.home)}</span><span class="t">${f.date <= Date.now() ? '<span class="live">En cours</span>' : tFmt.format(new Date(f.date))}</span><span class="a">${esc(f.away)}</span></a>
+      <div class="ev-odds">${btn('1', short(f.home), 0)}${btn('X', 'Nul', 1)}${btn('2', short(f.away), 2)}</div>
+      <a class="ev-tip" href="#/match/${L.code}/${idx}"><span class="pill ${c >= 65 ? 'green' : c >= 45 ? 'amber' : 'red'}">${c}</span><span class="grow ellipsis">IA : <b>${esc(tip.text)}</b></span><b>${pct(tip.p)}</b></a>
+    </div>`;
+  }).join('')}</div>`).join('') + '<p class="small muted center">Barre sous chaque cote = probabilité calculée par l\'IA (vert : issue la plus probable, orange : possible, rouge : peu probable). ~ = cote estimée.</p>';
 }
 
 function renderStandings(L) {
@@ -361,6 +372,23 @@ function mkRow(m, inCoupon) {
     <button class="add ${on ? 'on' : ''}" data-add="${esc(m.id)}" aria-label="Ajouter au coupon">${on ? '✓' : '+'}</button></div>`;
 }
 
+/** Touche une cote : ajoute (ou retire) le pari 1 / N / 2 dans le coupon. */
+function bindOddsButtons(root, L) {
+  root.querySelectorAll('[data-pick]').forEach(b => b.onclick = () => {
+    const [, idx, k] = b.dataset.pick.split('|');
+    const f = L.data.fixtures[+idx];
+    const p = predictFixture(L, f);
+    const mk = computeMarkets(p, f.odds || {}).find(m => m.id === k);
+    const { odds, estimated } = bookOdds(mk);
+    const key = matchKey(L.code, f);
+    const cur = store.coupon.find(x => x.matchKey === key);
+    if (cur && cur.marketId === k) { store.removeFromCoupon(key); toast('Retiré du coupon'); }
+    else { store.addToCoupon({ matchKey: key, league: L.code, home: f.home, away: f.away, date: f.date, marketId: k, label: mk.label, p: mk.p, odds, estimated }); toast('Ajouté au coupon ✓'); }
+    root.querySelectorAll(`[data-pick^="${L.code}|${idx}|"]`).forEach(x => x.classList.toggle('on', store.coupon.some(c => c.matchKey === key && c.marketId === x.dataset.pick.split('|')[2])));
+    updateBadge();
+  });
+}
+
 // ---------- MYCOMBI (plusieurs paris sur le meme match) ----------
 const engines = new Map();
 function combiEngine(L, f, pred) {
@@ -498,9 +526,32 @@ function bindDetail(root = $view) {
 }
 
 // ---------- TOP IA ----------
+/** Analyse les matchs a venir de tous les championnats suivis (resultat garde 30 min). */
+async function ensureTop(onProgress) {
+  if (state.top && Date.now() - state.top.t < 30 * 60000) return state.top;
+  let codes = new Set(store.settings.favorites);
+  try { (await loadFixtures()).forEach(f => { if (f.div && leagueByCode(f.div)) codes.add(f.div); }); } catch { /* hors ligne */ }
+  codes = [...codes];
+  const entries = [], failed = [];
+  let done = 0;
+  const worker = async () => {
+    while (codes.length) {
+      const code = codes.shift();
+      try {
+        const L = await getLeague(code);
+        L.data.fixtures.forEach(f => entries.push({ league: code, fixture: f, pred: predictFixture(L, f), key: matchKey(code, f) }));
+      } catch { failed.push(code); }
+      onProgress?.(++done);
+    }
+  };
+  await Promise.all([worker(), worker(), worker(), worker()]);
+  state.top = { t: Date.now(), entries, failed };
+  return state.top;
+}
+
 async function viewTop() {
   const ranges = [[1, "Aujourd'hui"], [2, '48 h'], [3, '3 jours'], [7, '7 jours']];
-  $view.innerHTML = `<h2>🔥 Sélections de l'IA</h2>
+  $view.innerHTML = `<h2 class="row" style="gap:8px"><span class="robot-big">${ROBOT}</span> Sélections de l'IA</h2>
     <div class="chips">${ranges.map(([d, l]) => `<button class="chip ${state.topRange === d ? 'on' : ''}" data-range="${d}">${l}</button>`).join('')}</div>
     <div class="seg scroll">${[['coupons', 'Coupons IA'], ['synthese', 'Synthèse'], ['montante', 'Montante'], ['mycombi', 'MyCombi'], ['safe', 'Plus sûrs'], ['value', 'Value']].map(([k, l]) => `<button data-tt="${k}" class="${state.topTab === k ? 'on' : ''}">${l}</button>`).join('')}</div>
     <div id="topc">${loader('Analyse de tous les championnats...')}</div>`;
@@ -508,32 +559,12 @@ async function viewTop() {
   $view.querySelectorAll('[data-tt]').forEach(b => b.onclick = () => { state.topTab = b.dataset.tt; viewTop(); });
   const box = document.getElementById('topc');
 
-  if (!state.top || Date.now() - state.top.t > 30 * 60000) {
-    let codes = new Set(store.settings.favorites);
-    try { (await loadFixtures()).forEach(f => { if (f.div && leagueByCode(f.div)) codes.add(f.div); }); } catch { /* hors ligne */ }
-    codes = [...codes];
-    const entries = [], failed = [];
-    let done = 0;
-    const worker = async () => {
-      while (codes.length) {
-        const code = codes.shift();
-        try {
-          const L = await getLeague(code);
-          L.data.fixtures.forEach(f => entries.push({ league: code, fixture: f, pred: predictFixture(L, f), key: matchKey(code, f) }));
-        } catch { failed.push(code); }
-        done++;
-        const el = document.getElementById('topc');
-        if (el && el.querySelector('.loader')) el.innerHTML = loader(`Analyse des championnats... ${done}`);
-      }
-    };
-    await Promise.all([worker(), worker(), worker(), worker()]);
-    state.top = { t: Date.now(), entries, failed };
-  }
+  await ensureTop((done) => { const el = document.getElementById('topc'); if (el && el.querySelector('.loader')) el.innerHTML = loader(`Analyse des championnats... ${done}`); });
   if (!document.getElementById('topc')) return;
   const horizon = Date.now() + state.topRange * DAY;
   const endOfToday = new Date(); endOfToday.setHours(23, 59, 59, 999);
   const limit = state.topRange === 1 ? endOfToday.getTime() : horizon;
-  const entries = state.top.entries.filter(e => e.fixture.date <= limit);
+  const entries = state.top.entries.filter(e => e.fixture.date > Date.now() + 5 * 60000 && e.fixture.date <= limit); // jamais un match deja commence
   if (!entries.length) {
     box.innerHTML = `<div class="empty"><div class="big">😴</div><p>Aucun match trouvé sur cette période dans tes championnats.</p><p class="small">Élargis la période ou ajoute des championnats dans les réglages ⚙️.</p></div>`;
     return;
@@ -878,13 +909,23 @@ function betLine(x) {
 }
 const dFmtShort = new Intl.DateTimeFormat('fr-FR', { weekday: 'short', day: '2-digit', month: '2-digit' });
 const kickoff = (t) => { const d = dFmtShort.format(new Date(t)).replace(/^\w/, c => c.toUpperCase()); return `${d} ${tFmt.format(new Date(t))}`; };
+const ROBOT = '<svg class="robot" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="2.4" r="1.1" fill="currentColor" stroke="none"/><path d="M12 3.5V5.5"/><path d="M6 10a6 4.5 0 0 1 12 0v4.5a4.2 4.2 0 0 1-4.2 4.2h-3.6A4.2 4.2 0 0 1 6 14.5z"/><rect x="7.6" y="9.3" width="8.8" height="4.4" rx="2.2" fill="currentColor" stroke="none"/><circle cx="10" cy="11.5" r=".95" fill="#fff" stroke="none"/><circle cx="14" cy="11.5" r=".95" fill="#fff" stroke="none"/><path d="M4.3 10.5v4M19.7 10.5v4M10.6 16.3h2.8M9.5 18.7v2.3h5v-2.3"/></svg>';
 const BALL = '<svg class="ball" viewBox="0 0 24 24" width="18" height="18"><circle cx="12" cy="12" r="10" fill="#fff" stroke="#111" stroke-width="1.6"/><path d="M12 7.2l3.6 2.6-1.4 4.2H9.8L8.4 9.8z" fill="#111"/><path d="M12 7.2V2.5M15.6 9.8l4.4-1.4M14.2 14l2.8 3.8M9.8 14L7 17.8M8.4 9.8L4 8.4" stroke="#111" stroke-width="1.4"/></svg>';
 
 // ---------- COUPON (ticket de pari) ----------
 function viewCoupon() {
-  const c = store.coupon, s = store.settings;
+  let c = store.coupon;
+  const s = store.settings;
+  // matchs commences depuis plus d'1 heure : retires automatiquement du coupon
+  const expired = c.filter(x => Date.now() - x.date > 3600000);
+  if (expired.length) {
+    c = c.filter(x => !expired.includes(x));
+    store.saveCoupon(c); updateBadge();
+    state.slipRemoved = (state.slipRemoved || 0) + expired.length;
+  }
   document.body.classList.remove('has-slip');
   if (!c.length) {
+    state.slipRemoved = 0;
     $view.innerHTML = `<div class="empty"><div class="big">🎫</div><p><b>Ton coupon est vide</b></p><p class="small">Ajoute des paris avec le bouton + sur un match, ou prends un coupon tout prêt dans Top IA.</p><a class="btn" href="#/top">Voir les coupons IA</a></div>`;
     return;
   }
@@ -895,7 +936,9 @@ function viewCoupon() {
   const k = kelly(p, odds, s.kellyFraction);
   const suggested = Math.max(0, Math.round(s.bankroll * k * 100) / 100);
   const tabs = [['simple', 'Simple'], ['combi', `Combiné (${c.length})`], ['system', 'Système']];
-  $view.innerHTML = `<div class="seg slip-tabs">${tabs.map(([k2, l]) => `<button data-mode="${k2}" class="${mode === k2 ? 'on' : ''}" ${k2 === 'system' && c.length < 3 ? 'disabled' : ''}>${l}</button>`).join('')}</div>
+  const started = c.filter(x => x.date <= Date.now());
+  const removedBox = state.slipRemoved ? `<div class="warn row between"><span>${state.slipRemoved} sélection${state.slipRemoved > 1 ? 's retirées' : ' retirée'} : match commencé depuis plus d'1 h.</span><button class="btn sm" id="slip-refill">Remplacer par l'IA</button></div>` : '';
+  $view.innerHTML = removedBox + (started.length ? `<div class="warn">${started.length} match${started.length > 1 ? 's ont' : ' a'} déjà commencé : tu ne peux plus parier dessus avant le coup d'envoi.</div>` : '') + `<div class="seg slip-tabs">${tabs.map(([k2, l]) => `<button data-mode="${k2}" class="${mode === k2 ? 'on' : ''}" ${k2 === 'system' && c.length < 3 ? 'disabled' : ''}>${l}</button>`).join('')}</div>
     ${mode === 'system' ? `<div class="chips">${[1, 2].filter(e => c.length - e >= 2).map(e => `<button class="chip ${errs === e ? 'on' : ''}" data-errs="${e}">${c.length - e}/${c.length} · ${e} erreur${e > 1 ? 's' : ''} permise${e > 1 ? 's' : ''}</button>`).join('')}</div>` : ''}
     <div class="slip">${c.map((x, i) => { const L = betLine(x); return `<div class="ssel">
       <div class="row between"><span class="ssel-match">${BALL}<span class="ellipsis">${esc(x.home)} - ${esc(x.away)}</span></span><button class="x" data-del="${i}" aria-label="Retirer">✕</button></div>
@@ -937,6 +980,17 @@ function viewCoupon() {
   $view.querySelectorAll('[data-odds]').forEach(inp => inp.onchange = () => {
     const v = parseFloat(inp.value.replace(',', '.'));
     if (v > 1) { const cc = store.coupon; cc[+inp.dataset.odds].odds = v; cc[+inp.dataset.odds].estimated = false; store.saveCoupon(cc); viewCoupon(); }
+  });
+  document.getElementById('slip-refill')?.addEventListener('click', async (e) => {
+    e.target.disabled = true; e.target.textContent = 'Recherche...';
+    const n = state.slipRemoved || 1;
+    await ensureTop();
+    const have = new Set(store.coupon.map(x => x.matchKey));
+    const fresh = safest(candidates(state.top.entries.filter(x => x.fixture.date > Date.now() + 30 * 60000 && !have.has(x.key))), 0.7, n);
+    const cc = store.coupon; fresh.forEach(x => cc.push(toSelection(x)));
+    store.saveCoupon(cc); state.slipRemoved = 0; updateBadge();
+    toast(fresh.length ? `${fresh.length} nouvelle${fresh.length > 1 ? 's' : ''} sélection${fresh.length > 1 ? 's' : ''} ajoutée${fresh.length > 1 ? 's' : ''}` : 'Aucune sélection assez sûre trouvée');
+    viewCoupon();
   });
   document.getElementById('clear').onclick = (e) => { e.preventDefault(); store.saveCoupon([]); updateBadge(); viewCoupon(); };
   document.getElementById('save').onclick = () => {
@@ -981,21 +1035,44 @@ function betReturn(b) {
 }
 
 /** Regle des selections a partir des scores officiels (modifie les objets). */
+const FINISHED_AFTER = 110 * 60000; // un match est fini ~1 h 50 apres le coup d'envoi
 async function settleSels(sels) {
-  const codes = [...new Set(sels.filter(s => !s.status).map(s => s.league))];
-  for (const code of codes) {
+  const applyResult = (x, r) => {
+    const st = x.marketId === 'MC' ? settleCombi(x.legs, r) : settle(x.marketId, r);
+    if (st) { x.status = st; x.score = [r.hg, r.ag]; }
+  };
+  const due = sels.filter(x => !x.status && Date.now() - x.date > FINISHED_AFTER);
+  // 1) ESPN : resultat quelques minutes apres la fin (score + corners)
+  const groups = new Map();
+  due.forEach(x => { const k = x.league + '|' + new Date(x.date).toISOString().slice(0, 10); (groups.get(k) || groups.set(k, []).get(k)).push(x); });
+  for (const [k, list] of groups) {
     try {
-      const L = await getLeague(code, true);
-      sels.forEach(s => {
-        if (s.status || s.league !== code) return;
-        const r = L.data.results.find(m => m.home === s.home && m.away === s.away && Math.abs(m.date - s.date) < 3 * DAY);
-        if (r) {
-          s.status = s.marketId === 'MC' ? settleCombi(s.legs, r) : settle(s.marketId, r);
-          s.score = [r.hg, r.ag];
-        }
+      const res = await espnResults(k.split('|')[0], list[0].date);
+      list.forEach(x => {
+        const r = res.find(m => sameClub(m.home, x.home) && sameClub(m.away, x.away) && Math.abs(m.date - x.date) < 2 * DAY);
+        if (r) applyResult(x, r);
+      });
+    } catch { /* ESPN indisponible : on passe a football-data */ }
+  }
+  // 2) football-data (mi-temps, matchs non trouves) : donnees deja en cache
+  const left = sels.filter(x => !x.status && Date.now() - x.date > FINISHED_AFTER);
+  for (const code of [...new Set(left.map(x => x.league))]) {
+    try {
+      const L = await getLeague(code);
+      left.forEach(x => {
+        if (x.status || x.league !== code) return;
+        const r = L.data.results.find(m => m.home === x.home && m.away === x.away && Math.abs(m.date - x.date) < 3 * DAY);
+        if (r) applyResult(x, r);
       });
     } catch { /* on reessaiera */ }
   }
+}
+
+/** Y a-t-il des paris en attente dont un match devrait etre termine ? */
+function settlementDue() {
+  const now = Date.now();
+  const sels = [...store.bets.filter(b => b.status === 'pending').flatMap(b => b.selections), ...(store.montante.pending?.sels || [])];
+  return sels.some(x => !x.status && now - x.date > FINISHED_AFTER);
 }
 
 async function settleBets() {
@@ -1103,7 +1180,9 @@ function viewSuivi() {
     toast(future.length < bet.selections.length ? 'Seuls les matchs à venir ont été repris' : 'Coupon rechargé'); location.hash = '#/coupon';
   });
   // verification automatique des resultats (au plus toutes les 10 min)
-  if (nPending && Date.now() - lastAutoCheck > 10 * 60000) { lastAutoCheck = Date.now(); check(null); }
+  if (nPending && settlementDue() && Date.now() - lastAutoCheck > 5 * 60000) { lastAutoCheck = Date.now(); check(null); }
+  clearTimeout(viewSuivi.timer);
+  viewSuivi.timer = setTimeout(() => { if (location.hash.startsWith('#/suivi')) viewSuivi(); }, 5 * 60000);
 }
 
 // ---------- REGLAGES ----------
@@ -1194,6 +1273,9 @@ try {
     document.getElementById('ok').onclick = () => { try { localStorage.setItem('bs_ok', '1'); } catch { /* */ } closeSheet(); };
   }
 } catch { /* */ }
+
+// au demarrage : regle en arriere-plan les paris dont un match est termine
+setTimeout(() => { try { if (settlementDue()) settleBets().then(() => { if (location.hash.startsWith('#/suivi')) viewSuivi(); }); } catch { /* */ } }, 4000);
 
 // iPhone dans Safari : explique comment installer l'appli sur l'ecran d'accueil
 try {

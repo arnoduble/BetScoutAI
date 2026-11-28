@@ -278,3 +278,29 @@ body.has-slip .view { padding-bottom: calc(290px + var(--safe-bottom)); }
 .ios-hint { position: fixed; left: 12px; right: 12px; bottom: calc(70px + var(--safe-bottom)); z-index: 40; background: #fff; border-radius: 16px;
   box-shadow: 0 8px 24px rgba(16,24,40,.18); padding: 12px 14px; display: flex; gap: 10px; align-items: flex-start; border-top: 4px solid var(--brand); }
 .ios-hint button { background: var(--card2); border: 0; border-radius: 50%; width: 28px; height: 28px; flex: none; }
+
+/* ---------- Matchs : cartes facon bookmaker ---------- */
+.daybox { background: #fff; border-radius: 22px; box-shadow: var(--shadow); margin-bottom: 14px; overflow: hidden; }
+.dayhead { padding: 14px 16px; color: #4b5563; font-size: 16px; border-bottom: 1px solid var(--line); }
+.ev { padding: 12px 14px 12px; border-bottom: 1px solid var(--line); }
+.ev:last-child { border-bottom: 0; }
+.ev-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 13px; color: #4b5563; }
+.ev-lg { display: inline-flex; align-items: center; gap: 4px; min-width: 0; white-space: nowrap; overflow: hidden; }
+.ev-ia { display: inline-flex; align-items: center; gap: 4px; background: var(--card2); border-radius: 8px; padding: 4px 8px; font-weight: 700; color: #111; flex: none; }
+.ev-teams { display: grid; grid-template-columns: 1fr auto 1fr; gap: 10px; align-items: center; margin: 12px 0; font-weight: 800; font-size: 16px; }
+.ev-teams .h { text-align: right; } .ev-teams .t { font-size: 13px; color: #4b5563; font-weight: 700; }
+.ev-odds { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.ob { width: 100%; background: var(--yellow); border: 0; border-radius: 12px; padding: 6px 4px 7px; display: grid; gap: 1px; box-shadow: 0 2px 0 rgba(0,0,0,.08); }
+.ob span { font-size: 12px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ob b { font-size: 19px; font-weight: 900; font-style: italic; }
+.ob.on { background: var(--navy); color: #fff; }
+.pbar { height: 4px; background: #eceef1; border-radius: 3px; margin: 8px 8px 0; overflow: hidden; }
+.pbar i { display: block; height: 100%; border-radius: 3px; }
+.pbar .g { background: var(--teal); } .pbar .o { background: #f59e42; } .pbar .r { background: var(--brand); }
+.ev-tip { display: flex; gap: 8px; align-items: center; margin-top: 10px; font-size: 13px; }
+.robot { vertical-align: -3px; }
+.robot-big svg { width: 28px; height: 28px; color: var(--brand); }
+.tabbar a .ico { filter: none; opacity: 1; color: #9ca3af; display: grid; place-items: center; height: 24px; }
+.tabbar a .ico svg { width: 26px; height: 26px; }
+.tabbar a.active .ico { color: var(--brand); }
+.live { color: var(--brand); font-weight: 900; font-size: 12px; text-transform: uppercase; }
