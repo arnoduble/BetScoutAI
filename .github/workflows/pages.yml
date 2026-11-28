@@ -19,11 +19,9 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  deploy:
+  # 1) preparation du site + copie des donnees de matchs
+  build:
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
 
@@ -43,5 +41,13 @@ jobs:
         with:
           path: site
 
+  # 2) publication (job separe : l'envoi est bien enregistre avant d'etre lu)
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
       - id: deployment
         uses: actions/deploy-pages@v4
