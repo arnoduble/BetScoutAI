@@ -771,7 +771,7 @@ async function renderMontante() {
   if (M.pending) {
     const P = M.pending;
     body = `<div class="card coupon-card"><div class="row between"><b>Coupon de l'étape ${M.step}</b><span class="odd">${fmtOdds(P.odds)}</span></div>
-      ${P.sels.map(x => `<div class="sel"><span>${x.status === 'won' ? '✅' : x.status === 'lost' ? '❌' : x.status === 'void' ? '↩️' : '⏳'}</span><div class="grow" style="min-width:0"><div class="small muted ellipsis">${leagueByCode(x.league)?.flag ?? ''} ${esc(short(x.home))} - ${esc(short(x.away))} · ${esc(dayLabel(x.date))} ${tFmt.format(new Date(x.date))}</div><b>${esc(x.label)}</b></div><b>${fmtOdds(x.odds)}</b></div>`).join('')}
+      ${byKickoff(P.sels).map(x => `<div class="sel"><span>${x.status === 'won' ? '✅' : x.status === 'lost' ? '❌' : x.status === 'void' ? '↩️' : '⏳'}</span><div class="grow" style="min-width:0"><div class="small muted ellipsis">${leagueByCode(x.league)?.flag ?? ''} ${esc(short(x.home))} - ${esc(short(x.away))} · ${esc(dayLabel(x.date))} ${tFmt.format(new Date(x.date))}</div><b>${esc(x.label)}</b></div><b>${fmtOdds(x.odds)}</b></div>`).join('')}
       <p class="small muted">Proba IA ${pct(P.p, 1)} · mise ${m2(M.stake)} · gain ${m2(M.stake * P.odds)}</p>
       <button class="btn block" id="mt-check">↻ Vérifier le résultat</button>
       <div class="grid2 mt"><button class="btn secondary" data-res="won">Gagné</button><button class="btn secondary" data-res="lost">Perdu</button></div></div>`;
@@ -914,7 +914,8 @@ const BALL = '<svg class="ball" viewBox="0 0 24 24" width="18" height="18"><circ
 
 // ---------- COUPON (ticket de pari) ----------
 function viewCoupon() {
-  let c = store.coupon;
+  let c = [...store.coupon].sort((x, y) => x.date - y.date);
+  if (c.length) store.saveCoupon(c); // les index des boutons suivent cet ordre
   const s = store.settings;
   // matchs commences depuis plus d'1 heure : retires automatiquement du coupon
   const expired = c.filter(x => Date.now() - x.date > 3600000);
@@ -1092,15 +1093,18 @@ const ICONS = {
 };
 const dtFmt = new Intl.DateTimeFormat('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 
+const byKickoff = (sels) => [...sels].sort((x, y) => x.date - y.date);
+
 function betCard(b) {
   const n = b.selections.length;
+  const sels = byKickoff(b.selections); // du match le plus tot au plus tard
   const type = b.system ? `Système ${b.system}/${n}` : n === 1 ? 'Simple' : `Combiné (${n})`;
   const badge = { won: '<span class="badge-st won">Gagné</span>', lost: '<span class="badge-st lost">Perdu</span>', void: '<span class="badge-st void">Annulé</span>' }[b.status]
     || `<button class="dots" data-toggle="${b.id}" aria-label="Options">•••</button>`;
   const open = state.openBets?.has(String(b.id));
   const gainLabel = b.status === 'pending' ? 'Gains possibles' : 'Gains';
   const gain = b.status === 'pending' ? b.stake * b.odds : betReturn(b);
-  const detail = b.selections.map(x => {
+  const detail = sels.map(x => {
     const L = betLine(x);
     const sc = x.score;
     const hw = sc && sc[0] > sc[1], aw = sc && sc[1] > sc[0];
@@ -1111,7 +1115,7 @@ function betCard(b) {
   }).join('');
   return `<div class="bet">
     <div class="bet-head" data-toggle="${b.id}"><div><div class="bet-type">${type}</div>
-      <div class="bet-icons">${b.selections.map(x => ICONS[x.status] || ICONS.pending).join('')}<span class="chev ${open ? 'up' : ''}">⌄</span></div></div>${badge}</div>
+      <div class="bet-icons">${sels.map(x => ICONS[x.status] || ICONS.pending).join('')}<span class="chev ${open ? 'up' : ''}">⌄</span></div></div>${badge}</div>
     ${open ? `<div class="bet-detail">${detail}
       <div class="bet-actions">${b.status === 'pending' ? `<button data-mark="${b.id}:won">Marquer gagné</button><button data-mark="${b.id}:lost">Marquer perdu</button>` : ''}<button data-rm="${b.id}" class="rm">Supprimer</button></div></div>` : ''}
     <div class="bet-body">
@@ -1167,14 +1171,14 @@ function viewSuivi() {
     const bet = store.bets.find(x => String(x.id) === b.dataset.share);
     const n = bet.selections.length;
     const text = `${bet.system ? `Système ${bet.system}/${n}` : n === 1 ? 'Simple' : `Combiné (${n})`} · cote ${fmtOdds(bet.odds)}\n`
-      + bet.selections.map(x => { const L = betLine(x); return `• ${x.home} - ${x.away} : ${L.pick} (${L.market}) @ ${fmtOdds(x.odds)}`; }).join('\n')
+      + byKickoff(bet.selections).map(x => { const L = betLine(x); return `• ${x.home} - ${x.away} : ${L.pick} (${L.market}) @ ${fmtOdds(x.odds)}`; }).join('\n')
       + `\nMise ${money(bet.stake)} · gains possibles ${money(bet.stake * bet.odds)}\n— IA PronoBet`;
     try { if (navigator.share) { await navigator.share({ text }); return; } } catch { /* annule */ }
     try { await navigator.clipboard.writeText(text); toast('Coupon copié : colle-le où tu veux'); } catch { toast('Partage impossible sur cet appareil'); }
   });
   $view.querySelectorAll('[data-again]').forEach(b => b.onclick = () => {
     const bet = store.bets.find(x => String(x.id) === b.dataset.again);
-    const future = bet.selections.filter(x => x.date > Date.now());
+    const future = byKickoff(bet.selections).filter(x => x.date > Date.now());
     if (!future.length) { toast('Ces matchs sont déjà joués'); return; }
     store.saveCoupon(future.map(({ status, score, ...x }) => x)); updateBadge();
     toast(future.length < bet.selections.length ? 'Seuls les matchs à venir ont été repris' : 'Coupon rechargé'); location.hash = '#/coupon';

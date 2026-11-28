@@ -33,7 +33,8 @@ export const store = {
   saveSettings(s) { write(K.settings, s); },
 
   get coupon() { return read(K.coupon, []); },
-  saveCoupon(c) { write(K.coupon, c); },
+  // ordre chronologique : le match qui commence le plus tot en premier
+  saveCoupon(c) { write(K.coupon, [...c].sort((x, y) => x.date - y.date)); },
   addToCoupon(sel) {
     const c = this.coupon.filter(x => x.matchKey !== sel.matchKey); // 1 selection par match
     c.push(sel); this.saveCoupon(c); return c;
