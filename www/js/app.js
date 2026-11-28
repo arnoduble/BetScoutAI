@@ -1,6 +1,6 @@
 import { LEAGUES, leagueByCode, loadLeague, loadFixtures, clearCache, diagnose, netLog } from './data.js';
 import { fitModel, predict } from './model.js';
-import { computeMarkets, topScores, confidence, mainTip, kelly, settle, fairOdds } from './markets.js';
+import { computeMarkets, topScores, confidence, mainTip, kelly, settle, fairOdds, marketDefs } from './markets.js';
 import { standings, seasonStart, teamForm, teamTrends, headToHead, backtest } from './stats.js';
 import { candidates, safest, valueBets, PROFILES, buildCoupon, bookOdds } from './picks.js';
 import { store, matchKey, DEFAULT_SETTINGS } from './store.js';
@@ -22,8 +22,12 @@ const state = {
 // ---------- utilitaires ----------
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const pct = (p, d = 0) => `${(p * 100).toFixed(d)}%`;
-const fmtOdds = (o) => (o && Number.isFinite(o) ? o.toFixed(2) : '-');
-const money = (v) => `${v.toFixed(2)} ${store.settings.currency}`;
+const fmtOdds = (o) => (o && Number.isFinite(o) ? o.toFixed(2).replace('.', ',') : '-');
+const curLabel = () => (store.settings.currency === 'FCFA' ? 'F' : store.settings.currency);
+const money = (v) => {
+  const dec = store.settings.currency === 'FCFA' ? 0 : 2;
+  return `${new Intl.NumberFormat('fr-FR', { minimumFractionDigits: dec, maximumFractionDigits: dec }).format(v || 0)} ${curLabel()}`;
+};
 const dFmt = new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
 const tFmt = new Intl.DateTimeFormat('fr-FR', { hour: '2-digit', minute: '2-digit' });
 const sFmt = new Intl.DateTimeFormat('fr-FR', { day: '2-digit', month: '2-digit' });
@@ -120,6 +124,7 @@ async function route() {
   document.querySelectorAll('.tabbar a').forEach(a => a.classList.toggle('active', a.dataset.tab === tab));
   window.scrollTo(0, 0);
   hideCombiBar();
+  document.body.classList.remove('has-slip');
   try { await routes[name](...parts.slice(1)); }
   catch (e) { console.error(e); $view.innerHTML = errorBox(e); }
   updateBadge();
@@ -852,47 +857,104 @@ async function viewAnalyse() {
 }
 
 // ---------- COUPON ----------
+// ---------- AFFICHAGE "TICKET" (noms de paris facon bookmaker) ----------
+const MARKET_NAMES = {
+  '1X2': 'Résultat du match (t. rég)', 'Double chance': 'Double chance (t. rég)', 'Remboursé si nul': 'Remboursé si match nul (t. rég)',
+  'Total buts': 'Nombre total de buts (t. rég)', 'Les deux marquent': 'Les 2 équipes marquent (t. rég)', 'Buts par équipe': 'Total de buts par équipe (t. rég)',
+  'Clean sheet': 'Clean sheet (t. rég)', 'Handicap': 'Handicap (t. rég)', 'Mi-temps': '1ère mi-temps (seule)', 'Combinés': 'Paris combinés (t. rég)',
+};
+function betLine(x) {
+  if (x.marketId === 'MC') return { pick: `MyCombi (${x.legs.length})`, market: x.legs.map(id => legLabel(id, short(x.home), short(x.away))).join(' · ') };
+  const H = x.home, A = x.away, id = x.marketId, fr = (v) => v.replace('.', ',');
+  const def = marketDefs(H, A).find(d => d.id === id);
+  const market = MARKET_NAMES[def?.group] ?? def?.group ?? '';
+  let m;
+  const pick = id === '1' ? H : id === '2' ? A : id === 'X' ? 'Nul' : id === '1X' ? `${H} ou Nul` : id === 'X2' ? `Nul ou ${A}` : id === '12' ? `${H} ou ${A}`
+    : id === 'BTTS_Y' ? 'Oui' : id === 'BTTS_N' ? 'Non' : id === 'DNB1' ? H : id === 'DNB2' ? A
+    : (m = id.match(/^([OU])(\d\.5)$/)) ? `${m[1] === 'O' ? '+' : '-'} de ${fr(m[2])}`
+    : (m = id.match(/^([HA])_O(\d\.5)$/)) ? `+ de ${fr(m[2])}` : x.label;
+  const team = (m = id.match(/^([HA])_O/)) ? ` - ${m[1] === 'H' ? H : A}` : '';
+  return { pick, market: market + team };
+}
+const dFmtShort = new Intl.DateTimeFormat('fr-FR', { weekday: 'short', day: '2-digit', month: '2-digit' });
+const kickoff = (t) => { const d = dFmtShort.format(new Date(t)).replace(/^\w/, c => c.toUpperCase()); return `${d} ${tFmt.format(new Date(t))}`; };
+const BALL = '<svg class="ball" viewBox="0 0 24 24" width="18" height="18"><circle cx="12" cy="12" r="10" fill="#fff" stroke="#111" stroke-width="1.6"/><path d="M12 7.2l3.6 2.6-1.4 4.2H9.8L8.4 9.8z" fill="#111"/><path d="M12 7.2V2.5M15.6 9.8l4.4-1.4M14.2 14l2.8 3.8M9.8 14L7 17.8M8.4 9.8L4 8.4" stroke="#111" stroke-width="1.4"/></svg>';
+
+// ---------- COUPON (ticket de pari) ----------
 function viewCoupon() {
   const c = store.coupon, s = store.settings;
+  document.body.classList.remove('has-slip');
   if (!c.length) {
-    $view.innerHTML = `<h2>🎫 Mon coupon</h2><div class="empty"><div class="big">🎫</div><p>Ton coupon est vide.</p><p class="small">Ajoute des paris avec le bouton + sur un match, ou prends un coupon tout pret dans Top IA.</p><a class="btn" href="#/top">Voir les coupons IA</a></div>`;
+    $view.innerHTML = `<div class="empty"><div class="big">🎫</div><p><b>Ton coupon est vide</b></p><p class="small">Ajoute des paris avec le bouton + sur un match, ou prends un coupon tout prêt dans Top IA.</p><a class="btn" href="#/top">Voir les coupons IA</a></div>`;
     return;
   }
+  const mode = state.slipMode && (state.slipMode !== 'system' || c.length >= 3) ? state.slipMode : 'combi';
+  const errs = Math.min(state.slipErrors || 1, Math.max(1, c.length - 2));
   const odds = c.reduce((x, y) => x * y.odds, 1), p = c.reduce((x, y) => x * y.p, 1);
-  const ev = p * odds - 1;
+  const sys = c.length >= 3 ? systemStats(c.map(x => ({ p: x.p, odds: x.odds })), errs) : null;
   const k = kelly(p, odds, s.kellyFraction);
   const suggested = Math.max(0, Math.round(s.bankroll * k * 100) / 100);
-  const def = suggested > 0 ? suggested : Math.round(s.bankroll * 0.01 * 100) / 100;
-  $view.innerHTML = `<h2>🎫 Mon coupon (${c.length})</h2>
-    <div class="card">${c.map((x, i) => `<div class="sel"><div class="grow" style="min-width:0"><div class="small muted ellipsis">${leagueByCode(x.league)?.flag ?? ''} ${esc(short(x.home))} - ${esc(short(x.away))} · ${esc(dayLabel(x.date))}</div>${x.marketId === 'MC' ? `<b class="mc-logo">MyCombi (${x.legs.length})</b>${combiLegsHtml(x.legs, x.home, x.away)}` : `<b class="ellipsis" style="display:block">${esc(x.label)}</b>`}<div class="small muted">Proba IA ${pct(x.p)}</div></div>
-      <input style="width:72px;text-align:right" inputmode="decimal" data-odds="${i}" value="${fmtOdds(x.odds)}">
-      <button class="add" data-del="${i}">✕</button></div>`).join('')}
-      <p class="small muted">Tu peux corriger chaque cote avec celle de ton bookmaker.</p></div>
-    <div class="card"><div class="grid3">
-      <div class="stat"><b>${fmtOdds(odds)}</b><span>Cote totale</span></div>
-      <div class="stat"><b>${pct(p, 1)}</b><span>Proba IA</span></div>
-      <div class="stat"><b style="color:${ev >= 0 ? 'var(--accent)' : 'var(--red)'}">${ev >= 0 ? '+' : ''}${pct(ev)}</b><span>Espérance</span></div></div>
-      <div class="field mt"><label>Mise (${esc(s.currency)}) · suggestion Kelly : ${suggested > 0 ? money(suggested) : 'pas de valeur, mise mini conseillée'}</label><input id="stake" inputmode="decimal" value="${def}"></div>
-      <div class="kv"><span>Gain potentiel</span><b id="gain">${money(def * odds)}</b></div>
-      <div class="grid2 mt"><button class="btn secondary" id="clear">Vider</button><button class="btn" id="save">Enregistrer le pari</button></div>
-    </div>
-    ${c.length > 6 ? '<div class="warn">Plus il y a de sélections, plus le risque grimpe : chaque match ajoute une chance de perdre.</div>' : ''}`;
+  const tabs = [['simple', 'Simple'], ['combi', `Combiné (${c.length})`], ['system', 'Système']];
+  $view.innerHTML = `<div class="seg slip-tabs">${tabs.map(([k2, l]) => `<button data-mode="${k2}" class="${mode === k2 ? 'on' : ''}" ${k2 === 'system' && c.length < 3 ? 'disabled' : ''}>${l}</button>`).join('')}</div>
+    ${mode === 'system' ? `<div class="chips">${[1, 2].filter(e => c.length - e >= 2).map(e => `<button class="chip ${errs === e ? 'on' : ''}" data-errs="${e}">${c.length - e}/${c.length} · ${e} erreur${e > 1 ? 's' : ''} permise${e > 1 ? 's' : ''}</button>`).join('')}</div>` : ''}
+    <div class="slip">${c.map((x, i) => { const L = betLine(x); return `<div class="ssel">
+      <div class="row between"><span class="ssel-match">${BALL}<span class="ellipsis">${esc(x.home)} - ${esc(x.away)}</span></span><button class="x" data-del="${i}" aria-label="Retirer">✕</button></div>
+      <div class="row between" style="align-items:flex-start"><div class="grow" style="min-width:0"><div class="pick">${esc(L.pick)}</div><div class="mkt">${esc(L.market)}</div>
+        <div class="small muted">${esc(kickoff(x.date))} · proba IA ${pct(x.p)}</div></div>
+        <input class="oddin" inputmode="decimal" data-odds="${i}" value="${fmtOdds(x.odds)}" aria-label="Cote"></div></div>`; }).join('')}</div>
+    <p class="small muted center">Touche une cote pour la corriger avec celle de ton bookmaker. <a href="#" id="clear" style="color:var(--brand);font-weight:700">Vider le coupon</a></p>
+    ${c.length > 6 && mode === 'combi' ? '<div class="warn">Plus il y a de sélections, plus le risque grimpe : chaque match ajoute une chance de perdre.</div>' : ''}
+    <div class="slipbar" id="slipbar">
+      <div class="row"><div class="stakebox"><input id="stake" inputmode="decimal" placeholder="Mise"><span>${esc(curLabel())}</span></div>
+        <span class="odd big" id="slip-odds">${mode === 'system' ? fmtOdds(sys.allWin) : mode === 'simple' ? '-' : fmtOdds(odds)}</span></div>
+      <div class="row between gainrow"><span>Gains possibles</span><b class="gain" id="gain">${money(0)}</b></div>
+      <div class="small muted" id="slip-info"></div>
+      <button class="btn block" id="save" disabled>Parier</button>
+    </div>`;
+  document.body.classList.add('has-slip');
+  const stake = document.getElementById('stake');
+  const info = () => {
+    if (mode === 'simple') return `${c.length} paris simples · mise par pari`;
+    if (mode === 'system') return `${sys.combos} combinaisons · gagnant si ${sys.m}/${c.length} passent · vraie chance ${pct(sys.pAny, 1)}`;
+    return `Vraie chance de gagner ${pct(p, 1)} · espérance ${p * odds - 1 >= 0 ? '+' : ''}${pct(p * odds - 1)}${suggested > 0 ? ` · Kelly ${money(suggested)}` : ''}`;
+  };
+  const refresh = () => {
+    const v = parseFloat(stake.value.replace(',', '.')) || 0;
+    const total = mode === 'simple' ? v * c.length : v;
+    const gain = mode === 'simple' ? c.reduce((a, x) => a + v * x.odds, 0) : mode === 'system' ? v * sys.allWin : v * odds;
+    document.getElementById('gain').textContent = money(gain);
+    const btn = document.getElementById('save');
+    btn.disabled = !(v > 0);
+    btn.textContent = v > 0 ? `Parier ${money(total)}` : 'Parier';
+  };
+  document.getElementById('slip-info').textContent = info();
+  stake.oninput = refresh;
+  if (state.slipStake) { stake.value = state.slipStake; refresh(); }
+  stake.addEventListener('input', () => { state.slipStake = stake.value; });
+  $view.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { state.slipMode = b.dataset.mode; viewCoupon(); });
+  $view.querySelectorAll('[data-errs]').forEach(b => b.onclick = () => { state.slipErrors = +b.dataset.errs; viewCoupon(); });
   $view.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { const cc = store.coupon; cc.splice(+b.dataset.del, 1); store.saveCoupon(cc); updateBadge(); viewCoupon(); });
   $view.querySelectorAll('[data-odds]').forEach(inp => inp.onchange = () => {
     const v = parseFloat(inp.value.replace(',', '.'));
     if (v > 1) { const cc = store.coupon; cc[+inp.dataset.odds].odds = v; cc[+inp.dataset.odds].estimated = false; store.saveCoupon(cc); viewCoupon(); }
   });
-  const stake = document.getElementById('stake');
-  stake.oninput = () => { document.getElementById('gain').textContent = money((parseFloat(stake.value.replace(',', '.')) || 0) * odds); };
-  document.getElementById('clear').onclick = () => { store.saveCoupon([]); updateBadge(); viewCoupon(); };
+  document.getElementById('clear').onclick = (e) => { e.preventDefault(); store.saveCoupon([]); updateBadge(); viewCoupon(); };
   document.getElementById('save').onclick = () => {
     const st = parseFloat(stake.value.replace(',', '.'));
     if (!(st > 0)) { toast('Mise invalide'); return; }
-    const bets = store.bets;
-    bets.unshift({ id: Date.now(), placed: Date.now(), stake: st, odds, p, status: 'pending', selections: c.map(x => ({ ...x, status: null })) });
-    store.saveBets(bets); store.saveCoupon([]); updateBadge();
-    toast('Pari enregistré dans le suivi'); location.hash = '#/suivi';
+    const bets = store.bets, now = Date.now();
+    const mk = (sels, extra) => ({ id: now + Math.floor(Math.random() * 1000), ref: newRef(), placed: now, stake: st, status: 'pending', selections: sels.map(x => ({ ...x, status: null })), ...extra });
+    if (mode === 'simple') c.forEach(x => bets.unshift(mk([x], { odds: x.odds, p: x.p })));
+    else if (mode === 'system') bets.unshift(mk(c, { odds: sys.allWin, p: sys.pAny, system: sys.m }));
+    else bets.unshift(mk(c, { odds, p }));
+    store.saveBets(bets); store.saveCoupon([]); state.slipStake = ''; updateBadge();
+    toast('Pari enregistré. Place-le aussi chez ton bookmaker.'); state.suiviTab = 'pending'; location.hash = '#/suivi';
   };
+}
+
+function newRef() {
+  const r = () => Math.floor(Math.random() * 0x10000).toString(16).padStart(4, '0');
+  return Date.now().toString(16).slice(-8) + r() + r() + r();
 }
 
 // ---------- SUIVI ----------
@@ -927,7 +989,10 @@ async function settleSels(sels) {
       sels.forEach(s => {
         if (s.status || s.league !== code) return;
         const r = L.data.results.find(m => m.home === s.home && m.away === s.away && Math.abs(m.date - s.date) < 3 * DAY);
-        if (r) s.status = s.marketId === 'MC' ? settleCombi(s.legs, r) : settle(s.marketId, r);
+        if (r) {
+          s.status = s.marketId === 'MC' ? settleCombi(s.legs, r) : settle(s.marketId, r);
+          s.score = [r.hg, r.ag];
+        }
       });
     } catch { /* on reessaiera */ }
   }
@@ -936,64 +1001,109 @@ async function settleSels(sels) {
 async function settleBets() {
   const bets = store.bets;
   const pending = bets.filter(b => b.status === 'pending');
-  const codes = [...new Set(pending.flatMap(b => b.selections.filter(s => !s.status).map(s => s.league)))];
-  for (const code of codes) {
-    try {
-      const L = await getLeague(code, true);
-      pending.forEach(b => b.selections.forEach(s => {
-        if (s.status || s.league !== code) return;
-        const r = L.data.results.find(m => m.home === s.home && m.away === s.away && Math.abs(m.date - s.date) < 3 * DAY);
-        if (r) s.status = s.marketId === 'MC' ? settleCombi(s.legs, r) : settle(s.marketId, r);
-      }));
-    } catch { /* on reessaiera */ }
-  }
+  await settleSels(pending.flatMap(b => b.selections));
   pending.forEach(b => { b.status = betStatus(b); });
   store.saveBets(bets);
   state.top = null;
 }
 
+const ICONS = {
+  pending: '<svg viewBox="0 0 24 24" width="24" height="24"><circle cx="12" cy="12" r="10" fill="#fff" stroke="#6b7280" stroke-width="2"/><path d="M12 7v5l-3 2" stroke="#6b7280" stroke-width="2" fill="none" stroke-linecap="round"/></svg>',
+  won: '<svg viewBox="0 0 24 24" width="24" height="24"><circle cx="12" cy="12" r="12" fill="#10a04c"/><path d="M8 6h8v3.5a4 4 0 0 1-8 0zM8 7H6v1.5a2 2 0 0 0 2 2M16 7h2v1.5a2 2 0 0 1-2 2M12 13.5V16M9 18h6" stroke="#fff" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  lost: '<svg viewBox="0 0 24 24" width="24" height="24"><circle cx="12" cy="12" r="12" fill="#e5263a"/><path d="M8 8l8 8M16 8l-8 8" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg>',
+  void: '<svg viewBox="0 0 24 24" width="24" height="24"><circle cx="12" cy="12" r="12" fill="#6b7280"/><path d="M8 12h8M8 12l3-3M8 12l3 3" stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+};
+const dtFmt = new Intl.DateTimeFormat('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+
+function betCard(b) {
+  const n = b.selections.length;
+  const type = b.system ? `Système ${b.system}/${n}` : n === 1 ? 'Simple' : `Combiné (${n})`;
+  const badge = { won: '<span class="badge-st won">Gagné</span>', lost: '<span class="badge-st lost">Perdu</span>', void: '<span class="badge-st void">Annulé</span>' }[b.status]
+    || `<button class="dots" data-toggle="${b.id}" aria-label="Options">•••</button>`;
+  const open = state.openBets?.has(String(b.id));
+  const gainLabel = b.status === 'pending' ? 'Gains possibles' : 'Gains';
+  const gain = b.status === 'pending' ? b.stake * b.odds : betReturn(b);
+  const detail = b.selections.map(x => {
+    const L = betLine(x);
+    const sc = x.score;
+    const hw = sc && sc[0] > sc[1], aw = sc && sc[1] > sc[0];
+    return `<div class="bsel"><div class="row between" style="align-items:flex-start">${BALL}<div class="grow" style="min-width:0">
+        <div class="pick ${x.status || ''}">${esc(L.pick)}</div><div class="mkt">${esc(L.market)}</div></div><b class="o">${fmtOdds(x.odds)}</b></div>
+      <div class="mbox"><div class="mdate">${esc(kickoff(x.date))}</div>
+        <div class="mscore"><span class="t ${sc && !hw ? 'dim' : ''}">${esc(x.home)}</span><span class="sc">${sc ? `${sc[0]} - ${sc[1]}` : '-'}</span><span class="t r ${sc && !aw ? 'dim' : ''}">${esc(x.away)}</span></div></div></div>`;
+  }).join('');
+  return `<div class="bet">
+    <div class="bet-head" data-toggle="${b.id}"><div><div class="bet-type">${type}</div>
+      <div class="bet-icons">${b.selections.map(x => ICONS[x.status] || ICONS.pending).join('')}<span class="chev ${open ? 'up' : ''}">⌄</span></div></div>${badge}</div>
+    ${open ? `<div class="bet-detail">${detail}
+      <div class="bet-actions">${b.status === 'pending' ? `<button data-mark="${b.id}:won">Marquer gagné</button><button data-mark="${b.id}:lost">Marquer perdu</button>` : ''}<button data-rm="${b.id}" class="rm">Supprimer</button></div></div>` : ''}
+    <div class="bet-body">
+      <div class="row between"><span class="lbl">Cote totale</span><span class="odd big">${fmtOdds(b.odds)}</span></div>
+      <div class="row between"><span class="lbl">Mise</span><b>${money(b.stake)}</b></div>
+      <div class="row between"><span class="lbl">${gainLabel}</span><b class="gain ${b.status === 'lost' ? 'lost' : ''}">${money(gain)}</b></div>
+      <button class="btn gray block" data-share="${b.id}"><svg viewBox="0 0 24 24" width="22" height="22"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4" stroke="#111" stroke-width="2"/></svg> Partager</button>
+      ${b.status === 'pending' ? `<button class="btn black block" data-check="1">↻ Vérifier le résultat</button>` : `<button class="btn black block" data-again="${b.id}">⧉ Placer à nouveau</button>`}
+    </div>
+    <div class="bet-foot"><span>Réf ${esc(b.ref || String(b.id))}</span><span>${dtFmt.format(new Date(b.placed)).replace(' ', ' ')}</span></div>
+  </div>`;
+}
+
+let lastAutoCheck = 0;
 function viewSuivi() {
   const bets = store.bets, s = store.settings;
+  state.openBets ||= new Set();
   const settled = bets.filter(b => b.status !== 'pending');
   const staked = settled.reduce((x, b) => x + b.stake, 0);
   const ret = settled.reduce((x, b) => x + betReturn(b), 0);
-  const won = settled.filter(b => b.status === 'won').length;
   const pendingStake = bets.filter(b => b.status === 'pending').reduce((x, b) => x + b.stake, 0);
-  let run = 0;
-  const curve = [...settled].reverse().map(b => (run += betReturn(b) - b.stake));
-  const statusPill = { won: '<span class="pill green">Gagné</span>', lost: '<span class="pill red">Perdu</span>', void: '<span class="pill">Remboursé</span>', pending: '<span class="pill amber">En cours</span>' };
-  const selIcon = { won: '✅', lost: '❌', void: '↩️' };
-  $view.innerHTML = `<h2>📈 Suivi de mes paris</h2>
-    <div class="card"><div class="grid3">
-      <div class="stat"><b>${money(s.bankroll + ret - staked)}</b><span>Bankroll</span></div>
-      <div class="stat"><b style="color:${ret - staked >= 0 ? 'var(--accent)' : 'var(--red)'}">${ret - staked >= 0 ? '+' : ''}${money(ret - staked)}</b><span>Profit</span></div>
-      <div class="stat"><b>${staked ? pct((ret - staked) / staked, 1) : '-'}</b><span>ROI</span></div>
-      <div class="stat"><b>${settled.length ? pct(won / settled.length) : '-'}</b><span>Réussite</span></div>
-      <div class="stat"><b>${bets.length}</b><span>Paris</span></div>
-      <div class="stat"><b>${money(pendingStake)}</b><span>En jeu</span></div></div>
-      ${curve.length >= 2 ? '<canvas id="bk" height="120" class="mt"></canvas>' : ''}
-      <button class="btn block mt" id="upd">↻ Vérifier les résultats</button></div>
-    ${bets.length ? bets.map(b => `<div class="card"><div class="row between"><span class="small muted">${new Date(b.placed).toLocaleDateString('fr-FR')} · ${b.system ? `Système ${b.system}/${b.selections.length}` : `${b.selections.length} sélection${b.selections.length > 1 ? 's' : ''}`}</span>${statusPill[b.status]}</div>
-      ${b.selections.map(x => `<div class="row small" style="padding:4px 0"><span>${selIcon[x.status] ?? '⏳'}</span><span class="grow ellipsis">${esc(short(x.home))} - ${esc(short(x.away))} : <b>${esc(x.label)}</b></span><span>${fmtOdds(x.odds)}</span></div>`).join('')}
-      <div class="row between mt"><span>Mise <b>${money(b.stake)}</b> · cote <b>${fmtOdds(b.odds)}</b></span><span>${b.status === 'pending' ? `Gain pot. ${money(b.stake * b.odds)}` : `Retour <b>${money(betReturn(b))}</b>`}</span></div>
-      <div class="row mt" style="justify-content:flex-end;gap:6px">
-        ${b.status === 'pending' ? `<button class="btn sm secondary" data-mark="${b.id}:won">Gagné</button><button class="btn sm secondary" data-mark="${b.id}:lost">Perdu</button>` : ''}
-        <button class="btn sm danger" data-rm="${b.id}">Suppr.</button></div></div>`).join('')
-      : '<div class="empty"><div class="big">📒</div><p>Aucun pari enregistré.</p><p class="small">Les résultats sont vérifiés automatiquement a partir des scores officiels.</p></div>'}`;
-  if (curve.length >= 2) drawCurve('bk', curve);
-  document.getElementById('upd').onclick = async (e) => {
-    e.target.disabled = true; e.target.textContent = 'Vérification...';
-    await settleBets(); viewSuivi(); toast('Résultats mis à jour');
+  const nPending = bets.length - settled.length;
+  const tab = state.suiviTab || (nPending ? 'pending' : 'done');
+  const list = bets.filter(b => tab === 'pending' ? b.status === 'pending' : tab === 'won' ? b.status === 'won' : b.status !== 'pending');
+  const profit = ret - staked;
+  $view.innerHTML = `<div class="center"><span class="balance">⊕ ${money(s.bankroll + profit - pendingStake)}</span></div>
+    <div class="row suivi-stats"><span>Profit <b style="color:${profit >= 0 ? 'var(--accent)' : 'var(--red)'}">${profit >= 0 ? '+' : ''}${money(profit)}</b></span><span>ROI <b>${staked ? pct(profit / staked, 1) : '-'}</b></span><span>En jeu <b>${money(pendingStake)}</b></span></div>
+    <div class="chips">${[['pending', `En cours${nPending ? ` (${nPending})` : ''}`], ['done', 'Terminés'], ['won', 'Gagnés']].map(([k, l]) => `<button class="chip ${tab === k ? 'on' : ''}" data-st="${k}">${l}</button>`).join('')}</div>
+    ${list.length ? list.map(betCard).join('') : `<div class="empty"><div class="big">📒</div><p>${tab === 'pending' ? 'Aucun pari en cours.' : tab === 'won' ? 'Aucun pari gagné pour le moment.' : 'Aucun pari terminé.'}</p><p class="small">Les résultats sont vérifiés automatiquement à partir des scores officiels.</p></div>`}`;
+  const rerender = () => viewSuivi();
+  $view.querySelectorAll('[data-st]').forEach(b => b.onclick = () => { state.suiviTab = b.dataset.st; rerender(); });
+  $view.querySelectorAll('[data-toggle]').forEach(h => h.onclick = (e) => {
+    e.stopPropagation();
+    const id = h.dataset.toggle;
+    state.openBets.has(id) ? state.openBets.delete(id) : state.openBets.add(id); rerender();
+  });
+  const check = async (btn) => {
+    if (btn) { btn.disabled = true; btn.textContent = 'Vérification...'; }
+    await settleBets(); lastAutoCheck = Date.now();
+    if (location.hash.startsWith('#/suivi')) { rerender(); if (btn) toast('Résultats mis à jour'); }
   };
+  $view.querySelectorAll('[data-check]').forEach(b => b.onclick = () => check(b));
   $view.querySelectorAll('[data-mark]').forEach(b => b.onclick = () => {
     const [id, st] = b.dataset.mark.split(':');
     const all = store.bets; const bet = all.find(x => String(x.id) === id);
-    bet.status = st; bet.manual = true; store.saveBets(all); viewSuivi();
+    bet.status = st; bet.manual = true; store.saveBets(all); rerender();
   });
   $view.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => {
     if (!confirm('Supprimer ce pari ?')) return;
-    store.saveBets(store.bets.filter(x => String(x.id) !== b.dataset.rm)); viewSuivi();
+    store.saveBets(store.bets.filter(x => String(x.id) !== b.dataset.rm)); rerender();
   });
+  $view.querySelectorAll('[data-share]').forEach(b => b.onclick = async () => {
+    const bet = store.bets.find(x => String(x.id) === b.dataset.share);
+    const n = bet.selections.length;
+    const text = `${bet.system ? `Système ${bet.system}/${n}` : n === 1 ? 'Simple' : `Combiné (${n})`} · cote ${fmtOdds(bet.odds)}\n`
+      + bet.selections.map(x => { const L = betLine(x); return `• ${x.home} - ${x.away} : ${L.pick} (${L.market}) @ ${fmtOdds(x.odds)}`; }).join('\n')
+      + `\nMise ${money(bet.stake)} · gains possibles ${money(bet.stake * bet.odds)}\n— IA PronoBet`;
+    try { if (navigator.share) { await navigator.share({ text }); return; } } catch { /* annule */ }
+    try { await navigator.clipboard.writeText(text); toast('Coupon copié : colle-le où tu veux'); } catch { toast('Partage impossible sur cet appareil'); }
+  });
+  $view.querySelectorAll('[data-again]').forEach(b => b.onclick = () => {
+    const bet = store.bets.find(x => String(x.id) === b.dataset.again);
+    const future = bet.selections.filter(x => x.date > Date.now());
+    if (!future.length) { toast('Ces matchs sont déjà joués'); return; }
+    store.saveCoupon(future.map(({ status, score, ...x }) => x)); updateBadge();
+    toast(future.length < bet.selections.length ? 'Seuls les matchs à venir ont été repris' : 'Coupon rechargé'); location.hash = '#/coupon';
+  });
+  // verification automatique des resultats (au plus toutes les 10 min)
+  if (nPending && Date.now() - lastAutoCheck > 10 * 60000) { lastAutoCheck = Date.now(); check(null); }
 }
 
 // ---------- REGLAGES ----------
