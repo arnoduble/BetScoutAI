@@ -1,0 +1,561 @@
+# Formulaire de recherche multi-critères, accès à la fiche (modification), ajout et export Excel.
+Screens:
+  scrRecherche:
+    Properties:
+      Fill: =CouleurFond
+    Children:
+      - recBandeauRch:
+          Control: Rectangle@2.3.0
+          Properties:
+            Fill: =CouleurPrimaire
+            X: =0
+            Y: =0
+            Width: =Parent.Width
+            Height: =64
+      - icoRetourRch:
+          Control: Classic/Icon@2.5.0
+          Properties:
+            Icon: =Icon.ArrowLeft
+            Color: =Color.White
+            OnSelect: =Navigate(scrAccueil, ScreenTransition.None)
+            X: =16
+            Y: =12
+            Width: =40
+            Height: =40
+      - lblTitreRch:
+          Control: Label@2.5.1
+          Properties:
+            Text: ="Rechercher, ajouter ou modifier une police"
+            Color: =Color.White
+            Size: =19
+            FontWeight: =FontWeight.Semibold
+            X: =64
+            Y: =0
+            Width: =900
+            Height: =64
+      - btnRchAjouter:
+          Control: Classic/Button@2.2.0
+          Properties:
+            Text: ="+ Ajouter un BIA"
+            OnSelect: =Set(varLotSaisie, Blank()); Navigate(scrReception, ScreenTransition.None)
+            Fill: =CouleurSucces
+            Color: =Color.White
+            Size: =12
+            DisplayMode: =If(IsBlank(MonProfil), DisplayMode.Disabled, DisplayMode.Edit)
+            X: =Parent.Width - 444
+            Y: =12
+            Width: =200
+            Height: =40
+      - btnRchExporter:
+          Control: Classic/Button@2.2.0
+          Properties:
+            Text: ="Exporter vers Excel"
+            OnSelect: |-
+              =If(
+                  IsEmpty(colResultats),
+                  Notify("Lancez d'abord une recherche : l'export reprend les résultats affichés.", NotificationType.Warning),
+                  Set(varCsv, Char(65279) & "N° police;Code produit;Suite n°;Famille;Lot;Date réception;Réseau;Nom;Prénoms;Date naissance;Téléphone;Capital;Prime;Volet décès;Statut;Attribué à;Détenteur;Résultat VM;Décision technique;Mode paiement;Organisme payeur;Placard;Boîte;Encaissé;Date encaissement;Date édition police;Transmis archives le;Numérisé;Date archivage;Emplacement archives;Date suspension;Motif suspension;Date résiliation;Motif résiliation" & Char(13) & Char(10) &
+                  Concat(
+                      colResultats,
+                      """" & Substitute(Title, """", """""") & """" & ";" &
+                      CodeProduit & ";" &
+                      """" & Substitute(NumeroBIA, """", """""") & """" & ";" &
+                      """" & Substitute(Famille, """", """""") & """" & ";" &
+                      """" & Substitute(RefLot, """", """""") & """" & ";" &
+                      Text(DateReception, "dd/mm/yyyy") & ";" &
+                      """" & Substitute(Reseau, """", """""") & """" & ";" &
+                      """" & Substitute(NomSouscripteur, """", """""") & """" & ";" &
+                      """" & Substitute(PrenomsSouscripteur, """", """""") & """" & ";" &
+                      Text(DateNaissance, "dd/mm/yyyy") & ";" &
+                      """" & Substitute(Telephone, """", """""") & """" & ";" &
+                      CapitalAssure & ";" &
+                      Prime & ";" &
+                      If(VoletDeces, "Oui", "Non") & ";" &
+                      Statut.Value & ";" &
+                      """" & Substitute(Coalesce(LookUp(colEquipe, Email = AffecteAEmail).Title, AffecteAEmail, "-"), """", """""") & """" & ";" &
+                      """" & Substitute(Coalesce(LookUp(colEquipe, Email = DetenteurEmail).Title, DetenteurEmail, "-"), """", """""") & """" & ";" &
+                      ResultatVM.Value & ";" &
+                      DecisionTechnique.Value & ";" &
+                      ModePaiement.Value & ";" &
+                      """" & Substitute(OrganismePayeur, """", """""") & """" & ";" &
+                      """" & Substitute(Placard, """", """""") & """" & ";" &
+                      """" & Substitute(NumeroBoite, """", """""") & """" & ";" &
+                      If(Encaisse, "Oui", "Non") & ";" &
+                      Text(DateEncaissement, "dd/mm/yyyy") & ";" &
+                      Text(DateEditionPolice, "dd/mm/yyyy") & ";" &
+                      Text(DateTransmissionArchives, "dd/mm/yyyy") & ";" &
+                      If(Numerise, "Oui", "Non") & ";" &
+                      Text(DateArchivage, "dd/mm/yyyy") & ";" &
+                      """" & Substitute(EmplacementArchive, """", """""") & """" & ";" &
+                      Text(DateSuspension, "dd/mm/yyyy") & ";" &
+                      MotifSuspension.Value & ";" &
+                      Text(DateResiliation, "dd/mm/yyyy") & ";" &
+                      MotifResiliation.Value & Char(13) & Char(10)
+                  ));
+                  Set(varExport, ExporterBIA.Run("Export_BIA_" & Text(Now(), "yyyymmdd_hhmmss") & ".csv", varCsv));
+                  Launch(varExport.lien)
+              )
+            Fill: =Color.White
+            Color: =CouleurPrimaire
+            Size: =12
+            X: =Parent.Width - 232
+            Y: =12
+            Width: =208
+            Height: =40
+      - lblRchPolice:
+          Control: Label@2.5.1
+          Properties:
+            Text: ="N° de police"
+            Color: =CouleurTexteDoux
+            Size: =11
+            X: =24
+            Y: =74
+            Width: =190
+            Height: =20
+      - txtRchPolice:
+          Control: Classic/TextInput@2.3.2
+          Properties:
+            Default: =""
+            Size: =12
+            HintText: ="VSE2.123..."
+            X: =24
+            Y: =94
+            Width: =190
+            Height: =34
+      - lblRchCode:
+          Control: Label@2.5.1
+          Properties:
+            Text: ="Code produit"
+            Color: =CouleurTexteDoux
+            Size: =11
+            X: =226
+            Y: =74
+            Width: =120
+            Height: =20
+      - txtRchCode:
+          Control: Classic/TextInput@2.3.2
+          Properties:
+            Default: =""
+            Size: =12
+            X: =226
+            Y: =94
+            Width: =120
+            Height: =34
+      - lblRchNom:
+          Control: Label@2.5.1
+          Properties:
+            Text: ="Nom du souscripteur"
+            Color: =CouleurTexteDoux
+            Size: =11
+            X: =358
+            Y: =74
+            Width: =220
+            Height: =20
+      - txtRchNom:
+          Control: Classic/TextInput@2.3.2
+          Properties:
+            Default: =""
+            Size: =12
+            X: =358
+            Y: =94
+            Width: =220
+            Height: =34
+      - lblRchStatut:
+          Control: Label@2.5.1
+          Properties:
+            Text: ="Étape"
+            Color: =CouleurTexteDoux
+            Size: =11
+            X: =590
+            Y: =74
+            Width: =210
+            Height: =20
+      - drpRchStatut:
+          Control: Classic/DropDown@2.3.1
+          Properties:
+            Items: |-
+              =Table({Value: ""}, ForAll(Etapes, {Value: ThisRecord.Statut}))
+            AllowEmptySelection: =true
+            Default: =""
+            Size: =12
+            X: =590
+            Y: =94
+            Width: =210
+            Height: =34
+      - lblRchMode:
+          Control: Label@2.5.1
+          Properties:
+            Text: ="Mode de paiement"
+            Color: =CouleurTexteDoux
+            Size: =11
+            X: =812
+            Y: =74
+            Width: =130
+            Height: =20
+      - drpRchMode:
+          Control: Classic/DropDown@2.3.1
+          Properties:
+            Items: =["", "APB", "OPS", "OVP"]
+            AllowEmptySelection: =true
+            Default: =""
+            Size: =12
+            X: =812
+            Y: =94
+            Width: =130
+            Height: =34
+      - lblRchOrganisme:
+          Control: Label@2.5.1
+          Properties:
+            Text: ="Banque / entreprise payeuse"
+            Color: =CouleurTexteDoux
+            Size: =11
+            X: =954
+            Y: =74
+            Width: =Parent.Width - 978
+            Height: =20
+      - txtRchOrganisme:
+          Control: Classic/TextInput@2.3.2
+          Properties:
+            Default: =""
+            Size: =12
+            X: =954
+            Y: =94
+            Width: =Parent.Width - 978
+            Height: =34
+      - lblRchLot:
+          Control: Label@2.5.1
+          Properties:
+            Text: ="Fichier de transmission"
+            Color: =CouleurTexteDoux
+            Size: =11
+            X: =24
+            Y: =136
+            Width: =190
+            Height: =20
+      - txtRchLot:
+          Control: Classic/TextInput@2.3.2
+          Properties:
+            Default: =""
+            Size: =12
+            X: =24
+            Y: =156
+            Width: =190
+            Height: =34
+      - lblRchBoite:
+          Control: Label@2.5.1
+          Properties:
+            Text: ="N° de boîte"
+            Color: =CouleurTexteDoux
+            Size: =11
+            X: =226
+            Y: =136
+            Width: =120
+            Height: =20
+      - txtRchBoite:
+          Control: Classic/TextInput@2.3.2
+          Properties:
+            Default: =""
+            Size: =12
+            X: =226
+            Y: =156
+            Width: =120
+            Height: =34
+      - lblRchDetenteur:
+          Control: Label@2.5.1
+          Properties:
+            Text: ="Détenteur actuel"
+            Color: =CouleurTexteDoux
+            Size: =11
+            X: =358
+            Y: =136
+            Width: =220
+            Height: =20
+      - cmbRchDetenteur:
+          Control: Classic/ComboBox@2.4.0
+          Properties:
+            Items: =colEquipe
+            DisplayFields: =["Title"]
+            SearchFields: =["Title"]
+            SelectMultiple: =false
+            InputTextPlaceholder: ="Tous"
+            DefaultSelectedItems: =Blank()
+            X: =358
+            Y: =156
+            Width: =220
+            Height: =34
+      - lblRchDu:
+          Control: Label@2.5.1
+          Properties:
+            Text: ="Reçu du"
+            Color: =CouleurTexteDoux
+            Size: =11
+            X: =590
+            Y: =136
+            Width: =140
+            Height: =20
+      - dteRchDu:
+          Control: Classic/DatePicker@2.6.0
+          Properties:
+            DefaultDate: =Blank()
+            Format: =DateTimeFormat.ShortDate
+            Size: =12
+            X: =590
+            Y: =156
+            Width: =140
+            Height: =34
+      - lblRchAu:
+          Control: Label@2.5.1
+          Properties:
+            Text: ="au"
+            Color: =CouleurTexteDoux
+            Size: =11
+            X: =742
+            Y: =136
+            Width: =140
+            Height: =20
+      - dteRchAu:
+          Control: Classic/DatePicker@2.6.0
+          Properties:
+            DefaultDate: =Blank()
+            Format: =DateTimeFormat.ShortDate
+            Size: =12
+            X: =742
+            Y: =156
+            Width: =140
+            Height: =34
+      - btnRchRechercher:
+          Control: Classic/Button@2.2.0
+          Properties:
+            Text: ="Rechercher"
+            OnSelect: |-
+              =ClearCollect(
+                  colResultats,
+                  SortByColumns(
+                      Filter(
+                          Bulletins,
+                          IsBlank(Trim(txtRchPolice.Text)) || StartsWith(Title, Upper(Trim(txtRchPolice.Text))),
+                          IsBlank(Trim(txtRchCode.Text)) || StartsWith(CodeProduit, Upper(Trim(txtRchCode.Text))),
+                          IsBlank(Trim(txtRchNom.Text)) || StartsWith(NomSouscripteur, Upper(Trim(txtRchNom.Text))),
+                          IsBlank(drpRchStatut.Selected.Value) || Statut.Value = drpRchStatut.Selected.Value,
+                          IsBlank(drpRchMode.Selected.Value) || ModePaiement.Value = drpRchMode.Selected.Value,
+                          IsBlank(Trim(txtRchOrganisme.Text)) || StartsWith(OrganismePayeur, Trim(txtRchOrganisme.Text)),
+                          IsBlank(Trim(txtRchLot.Text)) || StartsWith(RefLot, Trim(txtRchLot.Text)),
+                          IsBlank(Trim(txtRchBoite.Text)) || NumeroBoite = Trim(txtRchBoite.Text),
+                          IsBlank(cmbRchDetenteur.Selected) || DetenteurEmail = Lower(cmbRchDetenteur.Selected.Email),
+                          IsBlank(dteRchDu.SelectedDate) || DateReception >= dteRchDu.SelectedDate,
+                          IsBlank(dteRchAu.SelectedDate) || DateReception <= dteRchAu.SelectedDate
+                      ),
+                      "DateReception", SortOrder.Descending
+                  )
+              );
+              Set(varTitreResultats, "Résultat de la recherche")
+            Fill: =CouleurPrimaire
+            Color: =Color.White
+            Size: =12
+            X: =894
+            Y: =154
+            Width: =150
+            Height: =38
+      - btnRchEffacer:
+          Control: Classic/Button@2.2.0
+          Properties:
+            Text: ="Effacer"
+            OnSelect: =Reset(txtRchPolice); Reset(txtRchCode); Reset(txtRchNom); Reset(drpRchStatut); Reset(drpRchMode); Reset(txtRchOrganisme); Reset(txtRchLot); Reset(txtRchBoite); Reset(cmbRchDetenteur); Reset(dteRchDu); Reset(dteRchAu); Clear(colResultats); Set(varTitreResultats, "")
+            Fill: =Color.White
+            Color: =CouleurPrimaire
+            Size: =12
+            BorderColor: =CouleurPrimaire
+            BorderThickness: =1
+            X: =1056
+            Y: =154
+            Width: =110
+            Height: =38
+      - btnRchListeSP:
+          Control: Classic/Button@2.2.0
+          Properties:
+            Text: ="Liste SharePoint"
+            OnSelect: =Launch(SiteUrl & "/Lists/Bulletins")
+            Fill: =Color.White
+            Color: =CouleurTexteDoux
+            Size: =12
+            BorderColor: =CouleurTexteDoux
+            BorderThickness: =1
+            X: =1178
+            Y: =154
+            Width: =Parent.Width - 1202
+            Height: =38
+      - lblRchCompte:
+          Control: Label@2.5.1
+          Properties:
+            Text: |-
+              =If(IsBlank(varTitreResultats), "Saisissez un ou plusieurs critères puis Rechercher.", varTitreResultats & " : " & CountRows(colResultats) & " BIA" & If(CountRows(colResultats) >= 2000, " (limite de 2000 atteinte, affinez la recherche)", ""))
+            Color: =CouleurTexte
+            Size: =13
+            FontWeight: =FontWeight.Semibold
+            X: =24
+            Y: =200
+            Width: =900
+            Height: =26
+      - lblRchEntete0:
+          Control: Label@2.5.1
+          Properties:
+            Text: ="N° police"
+            Color: =CouleurTexteDoux
+            Size: =10
+            FontWeight: =FontWeight.Semibold
+            X: =40
+            Y: =228
+            Width: =170
+            Height: =22
+      - lblRchEntete1:
+          Control: Label@2.5.1
+          Properties:
+            Text: ="Souscripteur"
+            Color: =CouleurTexteDoux
+            Size: =10
+            FontWeight: =FontWeight.Semibold
+            X: =216
+            Y: =228
+            Width: =230
+            Height: =22
+      - lblRchEntete2:
+          Control: Label@2.5.1
+          Properties:
+            Text: ="Famille / lot"
+            Color: =CouleurTexteDoux
+            Size: =10
+            FontWeight: =FontWeight.Semibold
+            X: =452
+            Y: =228
+            Width: =200
+            Height: =22
+      - lblRchEntete3:
+          Control: Label@2.5.1
+          Properties:
+            Text: ="Où est le BIA"
+            Color: =CouleurTexteDoux
+            Size: =10
+            FontWeight: =FontWeight.Semibold
+            X: =658
+            Y: =228
+            Width: =300
+            Height: =22
+      - lblRchEntete4:
+          Control: Label@2.5.1
+          Properties:
+            Text: ="Paiement"
+            Color: =CouleurTexteDoux
+            Size: =10
+            FontWeight: =FontWeight.Semibold
+            X: =964
+            Y: =228
+            Width: =170
+            Height: =22
+      - lblRchEntete5:
+          Control: Label@2.5.1
+          Properties:
+            Text: ="Étape"
+            Color: =CouleurTexteDoux
+            Size: =10
+            FontWeight: =FontWeight.Semibold
+            X: =1140
+            Y: =228
+            Width: =190
+            Height: =22
+      - galRchResultats:
+          Control: Gallery@2.15.0
+          Variant: Vertical
+          Properties:
+            Items: =colResultats
+            TemplateSize: =58
+            TemplatePadding: =0
+            Fill: =CouleurCarte
+            OnSelect: =Set(varDossier, LookUp(Bulletins, ID = ThisItem.ID)); Navigate(scrDetail, ScreenTransition.None)
+            X: =24
+            Y: =252
+            Width: =Parent.Width - 48
+            Height: =Parent.Height - 268
+          Children:
+            - lblRchLignePolice:
+                Control: Label@2.5.1
+                Properties:
+                  Text: =ThisItem.Title
+                  Color: =CouleurPrimaire
+                  Size: =12
+                  FontWeight: =FontWeight.Semibold
+                  OnSelect: =Select(Parent)
+                  X: =16
+                  Y: =0
+                  Width: =170
+                  Height: =Parent.TemplateHeight
+            - lblRchLigneNom:
+                Control: Label@2.5.1
+                Properties:
+                  Text: =ThisItem.NomSouscripteur & " " & ThisItem.PrenomsSouscripteur
+                  Color: =CouleurTexte
+                  Size: =12
+                  OnSelect: =Select(Parent)
+                  X: =192
+                  Y: =0
+                  Width: =230
+                  Height: =Parent.TemplateHeight
+            - lblRchLigneFamille:
+                Control: Label@2.5.1
+                Properties:
+                  Text: =ThisItem.Famille & Char(10) & ThisItem.RefLot
+                  Color: =CouleurTexteDoux
+                  Size: =10
+                  OnSelect: =Select(Parent)
+                  X: =428
+                  Y: =0
+                  Width: =200
+                  Height: =Parent.TemplateHeight
+            - lblRchLigneOu:
+                Control: Label@2.5.1
+                Properties:
+                  Text: |-
+                    =Coalesce(LookUp(colEquipe, Email = ThisItem.DetenteurEmail).Title, ThisItem.DetenteurEmail, "-") & If(IsBlank(ThisItem.NumeroBoite), "", Char(10) & "Placard " & ThisItem.Placard & ", boîte " & ThisItem.NumeroBoite) & If(IsBlank(ThisItem.EmplacementArchive), "", Char(10) & "Archives : " & ThisItem.EmplacementArchive)
+                  Color: =CouleurTexte
+                  Size: =10
+                  OnSelect: =Select(Parent)
+                  X: =634
+                  Y: =0
+                  Width: =300
+                  Height: =Parent.TemplateHeight
+            - lblRchLignePaiement:
+                Control: Label@2.5.1
+                Properties:
+                  Text: =ThisItem.ModePaiement.Value & If(IsBlank(ThisItem.OrganismePayeur), "", Char(10) & ThisItem.OrganismePayeur)
+                  Color: =CouleurTexteDoux
+                  Size: =10
+                  OnSelect: =Select(Parent)
+                  X: =940
+                  Y: =0
+                  Width: =170
+                  Height: =Parent.TemplateHeight
+            - btnRchLigneStatut:
+                Control: Classic/Button@2.2.0
+                Properties:
+                  Text: =ThisItem.Statut.Value
+                  Fill: =Coalesce(LookUp(Etapes, Statut = ThisItem.Statut.Value).Couleur, CouleurTexteDoux)
+                  HoverFill: =Coalesce(LookUp(Etapes, Statut = ThisItem.Statut.Value).Couleur, CouleurTexteDoux)
+                  PressedFill: =Coalesce(LookUp(Etapes, Statut = ThisItem.Statut.Value).Couleur, CouleurTexteDoux)
+                  Color: =Color.White
+                  Size: =10
+                  RadiusTopLeft: =15
+                  RadiusTopRight: =15
+                  RadiusBottomLeft: =15
+                  RadiusBottomRight: =15
+                  OnSelect: =Select(Parent)
+                  X: =1116
+                  Y: =14
+                  Width: =190
+                  Height: =30
+            - recRchSep:
+                Control: Rectangle@2.3.0
+                Properties:
+                  Fill: =CouleurBordure
+                  X: =0
+                  Y: =Parent.TemplateHeight - 1
+                  Width: =Parent.TemplateWidth
+                  Height: =1

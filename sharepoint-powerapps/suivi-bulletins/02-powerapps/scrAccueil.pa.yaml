@@ -1,5 +1,4 @@
-# Écran d'accueil : tableau de bord de l'équipe production.
-# À coller dans l'arborescence de Power Apps Studio (clic droit > Coller).
+# Accueil : compteurs par étape, lots en attente, alertes de suspension et BIA immobiles.
 Screens:
   scrAccueil:
     Properties:
@@ -9,126 +8,185 @@ Screens:
             colEnCours,
             Filter(
                 Bulletins,
-                Statut.Value = "Reçu" || Statut.Value = "Acceptation technique" || Statut.Value = "Visite médicale" ||
-                Statut.Value = "Attente encaissement" || Statut.Value = "Suspendu"
+                Statut.Value = "Reçu" ||
+                Statut.Value = "Production validée" ||
+                Statut.Value = "Visite médicale" ||
+                Statut.Value = "Acceptation technique" ||
+                Statut.Value = "Attente encaissement" ||
+                Statut.Value = "Édition police" ||
+                Statut.Value = "Transmis aux archives" ||
+                Statut.Value = "Suspendu"
             )
-        )
+        );
+        ClearCollect(colLotsOuverts, Filter(LotsTransmission, StatutLot.Value = "En contrôle" || StatutLot.Value = "Écart signalé"))
     Children:
       - recBandeauAccueil:
           Control: Rectangle@2.3.0
           Properties:
             Fill: =CouleurPrimaire
+            X: =0
+            Y: =0
             Width: =Parent.Width
             Height: =64
       - lblTitreAccueil:
           Control: Label@2.5.1
           Properties:
-            Text: ="Suivi des bulletins d'adhésion"
+            Text: |-
+              ="Suivi des BIA : production"
             Color: =Color.White
-            Size: =20
+            Size: =19
             FontWeight: =FontWeight.Semibold
             X: =24
-            Width: =700
+            Y: =0
+            Width: =900
             Height: =64
-      - lblUtilisateurAccueil:
+      - lblDroiteAccueil:
           Control: Label@2.5.1
           Properties:
-            Text: =User().FullName
+            Text: =User().FullName & "  ·  " & Coalesce(MonRole, "non déclaré dans l'équipe")
             Color: =Color.White
             Size: =12
             Align: =Align.Right
             X: =Parent.Width - 424
+            Y: =0
             Width: =400
             Height: =64
-
-      # ---- Boutons d'action --------------------------------------------
-      - btnReceptionner:
-          Control: Classic/Button@2.2.0
+      - lblAvertProfil:
+          Control: Label@2.5.1
           Properties:
-            Text: ="+ Réceptionner un bulletin"
-            OnSelect: =Navigate(scrReception, ScreenTransition.None)
-            Fill: =CouleurSucces
-            Color: =Color.White
-            Size: =13
+            Text: |-
+              ="Vous n'êtes pas déclaré dans la liste EquipeProduction avec l'e-mail " & MoiEmail & " : vous pouvez consulter, mais aucune action ne vous est ouverte."
+            Color: =CouleurDanger
+            Size: =11
+            Visible: =IsBlank(MonProfil)
             X: =24
-            Y: =80
-            Width: =240
-            Height: =44
-      - btnTousDossiers:
+            Y: =66
+            Width: =Parent.Width - 48
+            Height: =24
+      - btnAccLots:
           Control: Classic/Button@2.2.0
           Properties:
-            Text: ="Tous les dossiers"
-            OnSelect: =Set(varFiltreStatut, "Tous"); Set(varMesDossiers, false); Navigate(scrListe, ScreenTransition.None)
+            Text: ="Lots reçus"
+            OnSelect: =Navigate(scrLots, ScreenTransition.None)
             Fill: =CouleurPrimaire
             Color: =Color.White
-            Size: =13
-            X: =280
-            Y: =80
-            Width: =200
-            Height: =44
-      - btnMesDossiers:
+            Size: =12
+            X: =24
+            Y: =94
+            Width: =196
+            Height: =42
+      - btnAccSaisir:
           Control: Classic/Button@2.2.0
           Properties:
-            Text: ="Mes dossiers"
-            OnSelect: =Set(varFiltreStatut, "Tous"); Set(varMesDossiers, true); Navigate(scrListe, ScreenTransition.None)
+            Text: ="+ Saisir un BIA"
+            OnSelect: =Set(varLotSaisie, Blank()); Navigate(scrReception, ScreenTransition.None)
+            Fill: =CouleurSucces
+            Color: =Color.White
+            Size: =12
+            X: =232
+            Y: =94
+            Width: =196
+            Height: =42
+      - btnAccRecherche:
+          Control: Classic/Button@2.2.0
+          Properties:
+            Text: ="Rechercher une police"
+            OnSelect: =Navigate(scrRecherche, ScreenTransition.None)
+            Fill: =CouleurPrimaire
+            Color: =Color.White
+            Size: =12
+            X: =440
+            Y: =94
+            Width: =196
+            Height: =42
+      - btnAccChezMoi:
+          Control: Classic/Button@2.2.0
+          Properties:
+            Text: ="Les BIA chez moi"
+            OnSelect: |-
+              =ClearCollect(colResultats, SortByColumns(Filter(Bulletins, DetenteurEmail = MoiEmail || AffecteAEmail = MoiEmail), "DateReception", SortOrder.Descending));
+              Set(varTitreResultats, "BIA chez moi ou qui me sont attribués");
+              Navigate(scrRecherche, ScreenTransition.None)
             Fill: =Color.White
             Color: =CouleurPrimaire
+            Size: =12
             BorderColor: =CouleurPrimaire
             BorderThickness: =1
-            Size: =13
-            X: =496
-            Y: =80
-            Width: =200
-            Height: =44
-      - btnActualiserAccueil:
+            X: =648
+            Y: =94
+            Width: =196
+            Height: =42
+      - btnAccEquipe:
+          Control: Classic/Button@2.2.0
+          Properties:
+            Text: ="Équipe"
+            OnSelect: =Navigate(scrEquipe, ScreenTransition.None)
+            Fill: =Color.White
+            Color: =CouleurPrimaire
+            Size: =12
+            BorderColor: =CouleurPrimaire
+            BorderThickness: =1
+            X: =856
+            Y: =94
+            Width: =196
+            Height: =42
+      - btnAccActualiser:
           Control: Classic/Button@2.2.0
           Properties:
             Text: ="Actualiser"
             OnSelect: |-
-              =Refresh(Bulletins);
+              =Refresh(Bulletins); Refresh(LotsTransmission);
               ClearCollect(
                   colEnCours,
                   Filter(
                       Bulletins,
-                      Statut.Value = "Reçu" || Statut.Value = "Acceptation technique" || Statut.Value = "Visite médicale" ||
-                      Statut.Value = "Attente encaissement" || Statut.Value = "Suspendu"
+                      Statut.Value = "Reçu" ||
+                      Statut.Value = "Production validée" ||
+                      Statut.Value = "Visite médicale" ||
+                      Statut.Value = "Acceptation technique" ||
+                      Statut.Value = "Attente encaissement" ||
+                      Statut.Value = "Édition police" ||
+                      Statut.Value = "Transmis aux archives" ||
+                      Statut.Value = "Suspendu"
                   )
-              )
+              );
+              ClearCollect(colLotsOuverts, Filter(LotsTransmission, StatutLot.Value = "En contrôle" || StatutLot.Value = "Écart signalé"))
             Fill: =Color.White
             Color: =CouleurTexteDoux
-            BorderColor: =CouleurBordure
-            BorderThickness: =1
             Size: =12
+            BorderColor: =CouleurTexteDoux
+            BorderThickness: =1
             X: =Parent.Width - 164
-            Y: =80
+            Y: =94
             Width: =140
-            Height: =44
-
-      # ---- Compteurs des dossiers en cours ------------------------------
-      - lblTitreEnCours:
+            Height: =42
+      - lblAccEnCours:
           Control: Label@2.5.1
           Properties:
-            Text: ="Dossiers en cours (cliquez sur une étape pour voir la liste)"
+            Text: ="BIA en cours, par étape (cliquez pour voir la liste)"
             Color: =CouleurTexte
             Size: =14
             FontWeight: =FontWeight.Semibold
             X: =24
-            Y: =138
+            Y: =146
             Width: =800
-            Height: =28
-      - galCompteurs:
+            Height: =26
+      - galAccCompteurs:
           Control: Gallery@2.15.0
           Variant: Horizontal
           Properties:
             Items: =StatutsEnCours
-            TemplateSize: =258
-            TemplatePadding: =6
+            TemplateSize: =(Parent.Width - 36) / 8 - 1
+            TemplatePadding: =0
             ShowScrollbar: =false
+            OnSelect: |-
+              =ClearCollect(colResultats, SortByColumns(Filter(Bulletins, Statut.Value = ThisItem.Statut), "DateReception", SortOrder.Descending));
+              Set(varTitreResultats, "BIA à l'étape " & ThisItem.Statut);
+              Navigate(scrRecherche, ScreenTransition.None)
             X: =18
-            Y: =168
+            Y: =174
             Width: =Parent.Width - 36
-            Height: =112
-            OnSelect: =Set(varFiltreStatut, ThisItem.Statut); Set(varMesDossiers, false); Navigate(scrListe, ScreenTransition.None)
+            Height: =104
           Children:
             - recCompteur:
                 Control: Rectangle@2.3.0
@@ -136,70 +194,74 @@ Screens:
                   Fill: =CouleurCarte
                   BorderColor: =CouleurBordure
                   BorderThickness: =1
-                  Width: =Parent.TemplateWidth
-                  Height: =Parent.TemplateHeight
                   OnSelect: =Select(Parent)
+                  X: =3
+                  Y: =0
+                  Width: =Parent.TemplateWidth - 6
+                  Height: =Parent.TemplateHeight
             - recCompteurCouleur:
                 Control: Rectangle@2.3.0
                 Properties:
                   Fill: =ThisItem.Couleur
-                  Width: =6
-                  Height: =Parent.TemplateHeight
                   OnSelect: =Select(Parent)
+                  X: =3
+                  Y: =0
+                  Width: =Parent.TemplateWidth - 6
+                  Height: =5
             - lblCompteurNombre:
                 Control: Label@2.5.1
                 Properties:
                   Text: =CountRows(Filter(colEnCours, Statut.Value = ThisItem.Statut))
                   Color: =ThisItem.Couleur
-                  Size: =30
+                  Size: =26
                   FontWeight: =FontWeight.Bold
-                  X: =20
-                  Y: =10
-                  Width: =Parent.TemplateWidth - 30
-                  Height: =50
                   OnSelect: =Select(Parent)
+                  X: =14
+                  Y: =12
+                  Width: =Parent.TemplateWidth - 24
+                  Height: =46
             - lblCompteurLibelle:
                 Control: Label@2.5.1
                 Properties:
                   Text: =ThisItem.Statut
                   Color: =CouleurTexteDoux
-                  Size: =13
-                  X: =20
-                  Y: =60
-                  Width: =Parent.TemplateWidth - 30
-                  Height: =32
+                  Size: =11
+                  Wrap: =true
                   OnSelect: =Select(Parent)
-
-      # ---- Production du mois --------------------------------------------
-      - lblTitreMois:
+                  X: =14
+                  Y: =58
+                  Width: =Parent.TemplateWidth - 24
+                  Height: =40
+      - lblAccMois:
           Control: Label@2.5.1
           Properties:
-            Text: ="Ce mois-ci"
+            Text: ="Ce mois-ci et lots en attente"
             Color: =CouleurTexte
             Size: =14
             FontWeight: =FontWeight.Semibold
             X: =24
-            Y: =290
-            Width: =400
-            Height: =28
-      - galMois:
+            Y: =286
+            Width: =600
+            Height: =26
+      - galAccMois:
           Control: Gallery@2.15.0
           Variant: Horizontal
           Properties:
             Items: |-
               =Table(
-                  {Libelle: "Bulletins reçus", Couleur: ColorValue("#5C6BC0"), Nombre: CountRows(Filter(Bulletins, DateReception >= DebutMois))},
-                  {Libelle: "Polices éditées", Couleur: ColorValue("#43A047"), Nombre: CountRows(Filter(Bulletins, DateEditionPolice >= DebutMois))},
-                  {Libelle: "Transmis aux archives", Couleur: ColorValue("#6D4C41"), Nombre: CountRows(Filter(Bulletins, DateTransmissionArchives >= DebutMois))},
-                  {Libelle: "Résiliés", Couleur: CouleurDanger, Nombre: CountRows(Filter(Bulletins, DateResiliation >= DebutMois))}
+                  {Libelle: "Lots en contrôle ou en écart", Couleur: CouleurAlerte, Nombre: CountRows(colLotsOuverts)},
+                  {Libelle: "BIA chez moi", Couleur: CouleurPrimaire, Nombre: CountRows(Filter(colEnCours, DetenteurEmail = MoiEmail))},
+                  {Libelle: "BIA reçus ce mois", Couleur: ColorValue("#5C6BC0"), Nombre: CountRows(Filter(Bulletins, DateReception >= Date(Year(Today()), Month(Today()), 1)))},
+                  {Libelle: "Archivés ce mois", Couleur: ColorValue("#455A64"), Nombre: CountRows(Filter(Bulletins, DateArchivage >= Date(Year(Today()), Month(Today()), 1)))},
+                  {Libelle: "Résiliés ce mois", Couleur: CouleurDanger, Nombre: CountRows(Filter(Bulletins, DateResiliation >= Date(Year(Today()), Month(Today()), 1)))}
               )
-            TemplateSize: =258
-            TemplatePadding: =6
+            TemplateSize: =(Parent.Width - 36) / 5 - 1
+            TemplatePadding: =0
             ShowScrollbar: =false
             X: =18
-            Y: =320
+            Y: =314
             Width: =Parent.Width - 36
-            Height: =92
+            Height: =86
           Children:
             - recMois:
                 Control: Rectangle@2.3.0
@@ -207,125 +269,126 @@ Screens:
                   Fill: =CouleurCarte
                   BorderColor: =CouleurBordure
                   BorderThickness: =1
-                  Width: =Parent.TemplateWidth
+                  X: =3
+                  Y: =0
+                  Width: =Parent.TemplateWidth - 6
                   Height: =Parent.TemplateHeight
             - lblMoisNombre:
                 Control: Label@2.5.1
                 Properties:
                   Text: =ThisItem.Nombre
                   Color: =ThisItem.Couleur
-                  Size: =24
+                  Size: =22
                   FontWeight: =FontWeight.Bold
                   X: =16
                   Y: =6
-                  Width: =Parent.TemplateWidth - 24
-                  Height: =44
+                  Width: =Parent.TemplateWidth - 28
+                  Height: =42
             - lblMoisLibelle:
                 Control: Label@2.5.1
                 Properties:
                   Text: =ThisItem.Libelle
                   Color: =CouleurTexteDoux
-                  Size: =12
+                  Size: =11
                   X: =16
                   Y: =48
-                  Width: =Parent.TemplateWidth - 24
+                  Width: =Parent.TemplateWidth - 28
                   Height: =28
-
-      # ---- Alertes : suspensions qui arrivent à échéance -----------------
-      - recAlerteSusp:
+      - recAccSusp:
           Control: Rectangle@2.3.0
           Properties:
             Fill: =CouleurCarte
             BorderColor: =CouleurAlerte
             BorderThickness: =1
             X: =24
-            Y: =426
+            Y: =412
             Width: =(Parent.Width - 64) / 2
-            Height: =Parent.Height - 446
-      - lblAlerteSusp:
+            Height: =Parent.Height - 428
+      - lblAccSusp:
           Control: Label@2.5.1
           Properties:
-            Text: ="Suspensions qui expirent dans moins de " & DelaiAlerteJours & " jours"
+            Text: |-
+              ="Suspensions (visite médicale ou autre) : échéance des " & DureeSuspensionMois & " mois"
             Color: =CouleurAlerte
             Size: =13
             FontWeight: =FontWeight.Semibold
             X: =40
-            Y: =432
-            Width: =recAlerteSusp.Width - 32
-            Height: =32
-      - galAlerteSusp:
+            Y: =418
+            Width: =recAccSusp.Width - 32
+            Height: =30
+      - galAccSusp:
           Control: Gallery@2.15.0
           Variant: Vertical
           Properties:
             Items: |-
               =SortByColumns(
                   AddColumns(
-                      Filter(colEnCours, Statut.Value = "Suspendu"),
+                      Filter(colEnCours, Statut.Value in StatutsSuspensifs),
                       FinSuspension, DateAdd(DateSuspension, DureeSuspensionMois, TimeUnit.Months)
                   ),
                   "FinSuspension", SortOrder.Ascending
               )
-            TemplateSize: =44
+            TemplateSize: =42
             TemplatePadding: =0
-            X: =32
-            Y: =466
-            Width: =recAlerteSusp.Width - 16
-            Height: =recAlerteSusp.Height - 48
             OnSelect: =Set(varDossier, LookUp(Bulletins, ID = ThisItem.ID)); Navigate(scrDetail, ScreenTransition.None)
+            X: =32
+            Y: =450
+            Width: =recAccSusp.Width - 16
+            Height: =recAccSusp.Height - 44
           Children:
             - lblSuspLigne:
                 Control: Label@2.5.1
                 Properties:
-                  Text: =ThisItem.Title & "  " & ThisItem.NomSouscripteur
+                  Text: =ThisItem.Title & "  " & ThisItem.NomSouscripteur & "  (" & ThisItem.Statut.Value & ")"
                   Color: =CouleurTexte
                   Size: =12
-                  X: =8
-                  Width: =Parent.TemplateWidth * 0.55
-                  Height: =Parent.TemplateHeight
                   OnSelect: =Select(Parent)
+                  X: =8
+                  Y: =0
+                  Width: =Parent.TemplateWidth * 0.6
+                  Height: =Parent.TemplateHeight
             - lblSuspFin:
                 Control: Label@2.5.1
                 Properties:
-                  Text: =If(ThisItem.FinSuspension <= Today(), "Échue, à résilier", "Fin le " & Text(ThisItem.FinSuspension, "dd/mm/yyyy"))
+                  Text: =If(ThisItem.FinSuspension <= Today(), "Échue, à résilier", "Résiliation le " & Text(ThisItem.FinSuspension, "dd/mm/yyyy"))
                   Color: =If(DateDiff(Today(), ThisItem.FinSuspension, TimeUnit.Days) <= DelaiAlerteJours, CouleurDanger, CouleurTexteDoux)
-                  FontWeight: =If(DateDiff(Today(), ThisItem.FinSuspension, TimeUnit.Days) <= DelaiAlerteJours, FontWeight.Semibold, FontWeight.Normal)
                   Size: =12
                   Align: =Align.Right
-                  X: =Parent.TemplateWidth * 0.55
-                  Width: =Parent.TemplateWidth * 0.45 - 16
-                  Height: =Parent.TemplateHeight
                   OnSelect: =Select(Parent)
+                  X: =Parent.TemplateWidth * 0.6
+                  Y: =0
+                  Width: =Parent.TemplateWidth * 0.4 - 16
+                  Height: =Parent.TemplateHeight
             - recSuspSep:
                 Control: Rectangle@2.3.0
                 Properties:
                   Fill: =CouleurBordure
+                  X: =0
                   Y: =Parent.TemplateHeight - 1
                   Width: =Parent.TemplateWidth
                   Height: =1
-
-      # ---- Alertes : dossiers qui n'avancent plus ------------------------
-      - recAlerteImmobile:
+      - recAccImmobile:
           Control: Rectangle@2.3.0
           Properties:
             Fill: =CouleurCarte
             BorderColor: =CouleurBordure
             BorderThickness: =1
-            X: =recAlerteSusp.X + recAlerteSusp.Width + 16
-            Y: =426
-            Width: =recAlerteSusp.Width
-            Height: =recAlerteSusp.Height
-      - lblAlerteImmobile:
+            X: =recAccSusp.X + recAccSusp.Width + 16
+            Y: =412
+            Width: =recAccSusp.Width
+            Height: =recAccSusp.Height
+      - lblAccImmobile:
           Control: Label@2.5.1
           Properties:
-            Text: ="Dossiers sans mouvement depuis plus de " & DelaiAlerteJours & " jours"
+            Text: ="BIA sans mouvement depuis plus de " & DelaiAlerteJours & " jours"
             Color: =CouleurTexte
             Size: =13
             FontWeight: =FontWeight.Semibold
-            X: =recAlerteImmobile.X + 16
-            Y: =432
-            Width: =recAlerteImmobile.Width - 32
-            Height: =32
-      - galAlerteImmobile:
+            X: =recAccImmobile.X + 16
+            Y: =418
+            Width: =recAccImmobile.Width - 32
+            Height: =30
+      - galAccImmobile:
           Control: Gallery@2.15.0
           Variant: Vertical
           Properties:
@@ -333,44 +396,47 @@ Screens:
               =SortByColumns(
                   Filter(
                       colEnCours,
-                      Statut.Value <> "Suspendu",
+                      !(Statut.Value in StatutsSuspensifs),
                       DateDiff(Coalesce(DateChangementStatut, DateReception), Now(), TimeUnit.Days) > DelaiAlerteJours
                   ),
                   "DateChangementStatut", SortOrder.Ascending
               )
-            TemplateSize: =44
+            TemplateSize: =42
             TemplatePadding: =0
-            X: =recAlerteImmobile.X + 8
-            Y: =466
-            Width: =recAlerteImmobile.Width - 16
-            Height: =recAlerteImmobile.Height - 48
             OnSelect: =Set(varDossier, LookUp(Bulletins, ID = ThisItem.ID)); Navigate(scrDetail, ScreenTransition.None)
+            X: =recAccImmobile.X + 8
+            Y: =450
+            Width: =recAccImmobile.Width - 16
+            Height: =recAccImmobile.Height - 44
           Children:
             - lblImmobileLigne:
                 Control: Label@2.5.1
                 Properties:
-                  Text: =ThisItem.Title & "  " & ThisItem.NomSouscripteur & "  (" & ThisItem.Statut.Value & ")"
+                  Text: =ThisItem.Title & "  (" & ThisItem.Statut.Value & ")"
                   Color: =CouleurTexte
                   Size: =12
-                  X: =8
-                  Width: =Parent.TemplateWidth * 0.62
-                  Height: =Parent.TemplateHeight
                   OnSelect: =Select(Parent)
-            - lblImmobileJours:
+                  X: =8
+                  Y: =0
+                  Width: =Parent.TemplateWidth * 0.5
+                  Height: =Parent.TemplateHeight
+            - lblImmobileQui:
                 Control: Label@2.5.1
                 Properties:
-                  Text: =DateDiff(Coalesce(ThisItem.DateChangementStatut, ThisItem.DateReception), Now(), TimeUnit.Days) & " j  ·  " & ThisItem.AffecteA.DisplayName
+                  Text: =DateDiff(Coalesce(ThisItem.DateChangementStatut, ThisItem.DateReception), Now(), TimeUnit.Days) & " j  ·  chez " & Coalesce(LookUp(colEquipe, Email = ThisItem.DetenteurEmail).Title, ThisItem.DetenteurEmail, "-")
                   Color: =CouleurTexteDoux
                   Size: =12
                   Align: =Align.Right
-                  X: =Parent.TemplateWidth * 0.62
-                  Width: =Parent.TemplateWidth * 0.38 - 16
-                  Height: =Parent.TemplateHeight
                   OnSelect: =Select(Parent)
+                  X: =Parent.TemplateWidth * 0.5
+                  Y: =0
+                  Width: =Parent.TemplateWidth * 0.5 - 16
+                  Height: =Parent.TemplateHeight
             - recImmobileSep:
                 Control: Rectangle@2.3.0
                 Properties:
                   Fill: =CouleurBordure
+                  X: =0
                   Y: =Parent.TemplateHeight - 1
                   Width: =Parent.TemplateWidth
                   Height: =1

@@ -1,15 +1,17 @@
-# Fiche d'un bulletin : frise des étapes, données de traitement, passage d'étape et historique.
-# Le dossier affiché est dans la variable globale varDossier.
+# Fiche d'un BIA : où il se trouve, données par onglet (modifiables selon le rôle),
+# passage d'étape contrôlé et historique complet. Le BIA affiché est dans varDossier.
 Screens:
   scrDetail:
     Properties:
       Fill: =CouleurFond
-      OnVisible: =Set(varDossier, LookUp(Bulletins, ID = varDossier.ID))
+      OnVisible: =Set(varDossier, LookUp(Bulletins, ID = varDossier.ID)); Set(varOnglet, 1)
     Children:
       - recBandeauDetail:
           Control: Rectangle@2.3.0
           Properties:
             Fill: =CouleurPrimaire
+            X: =0
+            Y: =0
             Width: =Parent.Width
             Height: =64
       - icoRetourDetail:
@@ -17,7 +19,7 @@ Screens:
           Properties:
             Icon: =Icon.ArrowLeft
             Color: =Color.White
-            OnSelect: =Navigate(scrListe, ScreenTransition.None)
+            OnSelect: =Back()
             X: =16
             Y: =12
             Width: =40
@@ -25,46 +27,45 @@ Screens:
       - lblTitreDetail:
           Control: Label@2.5.1
           Properties:
-            Text: ="Bulletin " & varDossier.Title & "  ·  " & varDossier.NomSouscripteur & " " & varDossier.PrenomsSouscripteur
+            Text: ="Police " & varDossier.Title & "  ·  " & varDossier.NomSouscripteur & " " & varDossier.PrenomsSouscripteur
             Color: =Color.White
             Size: =19
             FontWeight: =FontWeight.Semibold
             X: =64
+            Y: =0
             Width: =900
             Height: =64
       - btnStatutDetail:
           Control: Classic/Button@2.2.0
           Properties:
             Text: =varDossier.Statut.Value
-            Fill: =LookUp(Etapes, Statut = varDossier.Statut.Value).Couleur
-            HoverFill: =LookUp(Etapes, Statut = varDossier.Statut.Value).Couleur
-            PressedFill: =LookUp(Etapes, Statut = varDossier.Statut.Value).Couleur
+            Fill: =Coalesce(LookUp(Etapes, Statut = varDossier.Statut.Value).Couleur, CouleurTexteDoux)
+            HoverFill: =Coalesce(LookUp(Etapes, Statut = varDossier.Statut.Value).Couleur, CouleurTexteDoux)
+            PressedFill: =Coalesce(LookUp(Etapes, Statut = varDossier.Statut.Value).Couleur, CouleurTexteDoux)
             Color: =Color.White
+            Size: =13
+            RadiusTopLeft: =18
+            RadiusTopRight: =18
+            RadiusBottomLeft: =18
+            RadiusBottomRight: =18
             BorderColor: =Color.White
             BorderThickness: =1
-            Size: =13
-            RadiusTopLeft: =16
-            RadiusTopRight: =16
-            RadiusBottomLeft: =16
-            RadiusBottomRight: =16
             X: =Parent.Width - 264
             Y: =14
             Width: =240
             Height: =36
-
-      # ---- Frise des étapes ----------------------------------------------
       - galFrise:
           Control: Gallery@2.15.0
           Variant: Horizontal
           Properties:
             Items: =EtapesParcours
-            TemplateSize: =(Parent.Width - 48) / 7 - 4
-            TemplatePadding: =2
+            TemplateSize: =(Parent.Width - 40) / 8 - 1
+            TemplatePadding: =0
             ShowScrollbar: =false
             X: =20
-            Y: =72
+            Y: =70
             Width: =Parent.Width - 40
-            Height: =52
+            Height: =48
           Children:
             - recFrise:
                 Control: Rectangle@2.3.0
@@ -79,234 +80,437 @@ Screens:
                             ColorValue("#E5E7EB")
                         )
                     )
-                  Width: =Parent.TemplateWidth
+                  X: =2
+                  Y: =0
+                  Width: =Parent.TemplateWidth - 4
                   Height: =Parent.TemplateHeight
             - lblFrise:
                 Control: Label@2.5.1
                 Properties:
                   Text: =ThisItem.Ordre & ". " & ThisItem.Court
                   Color: =If(ThisItem.Statut = varDossier.Statut.Value, Color.White, CouleurTexte)
-                  FontWeight: =If(ThisItem.Statut = varDossier.Statut.Value, FontWeight.Bold, FontWeight.Normal)
-                  Size: =12
+                  Size: =11
                   Align: =Align.Center
-                  Width: =Parent.TemplateWidth
+                  FontWeight: =If(ThisItem.Statut = varDossier.Statut.Value, FontWeight.Bold, FontWeight.Normal)
+                  X: =2
+                  Y: =0
+                  Width: =Parent.TemplateWidth - 4
                   Height: =Parent.TemplateHeight
-
-      # ---- Bandeau suspension / résiliation ------------------------------
-      - lblBandeauInterruption:
+      - lblLocalisation:
           Control: Label@2.5.1
           Properties:
-            Visible: =varDossier.Statut.Value in ["Suspendu", "Résilié"]
             Text: |-
-              =If(
-                  varDossier.Statut.Value = "Suspendu",
-                  "Suspendu depuis le " & Text(varDossier.DateSuspension, "dd/mm/yyyy") & " (" & varDossier.MotifSuspension.Value &
-                  "). Sans reprise, le dossier sera résilié le " &
-                  Text(DateAdd(varDossier.DateSuspension, DureeSuspensionMois, TimeUnit.Months), "dd/mm/yyyy") &
-                  " (" & DateDiff(Today(), DateAdd(varDossier.DateSuspension, DureeSuspensionMois, TimeUnit.Months), TimeUnit.Days) & " jours restants).",
-                  "Résilié le " & Text(varDossier.DateResiliation, "dd/mm/yyyy") & ". Motif : " & varDossier.MotifResiliation.Value &
-                  ". Étape atteinte : " & varDossier.StatutAvantInterruption & "."
-              )
-            Fill: =If(varDossier.Statut.Value = "Suspendu", ColorFade(CouleurAlerte, 80%), ColorFade(CouleurDanger, 85%))
-            Color: =If(varDossier.Statut.Value = "Suspendu", ColorFade(CouleurAlerte, -40%), CouleurDanger)
-            FontWeight: =FontWeight.Semibold
+              ="Où est le BIA : chez " & Coalesce(LookUp(colEquipe, Email = varDossier.DetenteurEmail).Title, varDossier.DetenteurEmail, "-") &
+              If(IsBlank(varDossier.NumeroBoite), "", "  ·  placard " & varDossier.Placard & ", boîte " & varDossier.NumeroBoite) &
+              If(varDossier.ModePaiement.Value = "OPS" && !IsBlank(varDossier.OrganismePayeur), "  ·  classement OPS " & varDossier.OrganismePayeur & " / " & varDossier.CodeProduit, "") &
+              If(IsBlank(varDossier.EmplacementArchive), "", "  ·  archives : " & varDossier.EmplacementArchive) &
+              If(
+                  varDossier.Statut.Value in StatutsSuspensifs,
+                  "     |     Suspendu depuis le " & Text(varDossier.DateSuspension, "dd/mm/yyyy") & ", résiliation automatique le " &
+                  Text(DateAdd(varDossier.DateSuspension, DureeSuspensionMois, TimeUnit.Months), "dd/mm/yyyy"),
+                  ""
+              ) &
+              If(varDossier.Statut.Value = "Résilié", "     |     Résilié le " & Text(varDossier.DateResiliation, "dd/mm/yyyy") & " : " & varDossier.MotifResiliation.Value, "")
+            Color: =If(varDossier.Statut.Value = "Résilié", CouleurDanger, varDossier.Statut.Value in StatutsSuspensifs, ColorFade(CouleurAlerte, -40%), CouleurPrimaire)
             Size: =12
+            FontWeight: =FontWeight.Semibold
             PaddingLeft: =12
+            Fill: =If(varDossier.Statut.Value = "Résilié", ColorFade(CouleurDanger, 88%), varDossier.Statut.Value in StatutsSuspensifs, ColorFade(CouleurAlerte, 82%), ColorFade(CouleurPrimaire, 90%))
             X: =20
-            Y: =130
+            Y: =124
             Width: =Parent.Width - 40
-            Height: =34
-
-      # =====================================================================
-      # Colonne gauche : souscripteur, affectation, commentaires
-      # =====================================================================
-      - recPanneauGauche:
+            Height: =40
+      - btnOnglet1:
+          Control: Classic/Button@2.2.0
+          Properties:
+            Text: ="Identification"
+            OnSelect: =Set(varOnglet, 1)
+            Fill: =If(varOnglet = 1, CouleurPrimaire, Color.White)
+            Color: =If(varOnglet = 1, Color.White, CouleurPrimaire)
+            Size: =12
+            BorderColor: =CouleurPrimaire
+            BorderThickness: =1
+            X: =20
+            Y: =172
+            Width: =222
+            Height: =38
+      - btnOnglet2:
+          Control: Classic/Button@2.2.0
+          Properties:
+            Text: ="Visite médicale et acceptation"
+            OnSelect: =Set(varOnglet, 2)
+            Fill: =If(varOnglet = 2, CouleurPrimaire, Color.White)
+            Color: =If(varOnglet = 2, Color.White, CouleurPrimaire)
+            Size: =12
+            BorderColor: =CouleurPrimaire
+            BorderThickness: =1
+            X: =246
+            Y: =172
+            Width: =222
+            Height: =38
+      - btnOnglet3:
+          Control: Classic/Button@2.2.0
+          Properties:
+            Text: ="Classement et encaissement"
+            OnSelect: =Set(varOnglet, 3)
+            Fill: =If(varOnglet = 3, CouleurPrimaire, Color.White)
+            Color: =If(varOnglet = 3, Color.White, CouleurPrimaire)
+            Size: =12
+            BorderColor: =CouleurPrimaire
+            BorderThickness: =1
+            X: =472
+            Y: =172
+            Width: =222
+            Height: =38
+      - btnOnglet4:
+          Control: Classic/Button@2.2.0
+          Properties:
+            Text: ="Police et archives"
+            OnSelect: =Set(varOnglet, 4)
+            Fill: =If(varOnglet = 4, CouleurPrimaire, Color.White)
+            Color: =If(varOnglet = 4, Color.White, CouleurPrimaire)
+            Size: =12
+            BorderColor: =CouleurPrimaire
+            BorderThickness: =1
+            X: =698
+            Y: =172
+            Width: =222
+            Height: =38
+      - recOnglets:
           Control: Rectangle@2.3.0
           Properties:
             Fill: =CouleurCarte
             BorderColor: =CouleurBordure
             BorderThickness: =1
             X: =20
-            Y: =172
-            Width: =410
-            Height: =Parent.Height - 188
-      - lblSectionContrat:
-          Control: Label@2.5.1
-          Properties:
-            Text: ="Souscripteur et contrat"
-            Color: =CouleurPrimaire
-            Size: =14
-            FontWeight: =FontWeight.Semibold
-            X: =36
-            Y: =180
-            Width: =380
-            Height: =28
-      - lblInfosContrat:
-          Control: Label@2.5.1
-          Properties:
-            Text: |-
-              ="Né(e) le " & Coalesce(Text(varDossier.DateNaissance, "dd/mm/yyyy"), "-") & "   ·   Tél. " & Coalesce(varDossier.Telephone, "-") & Char(10) &
-              "Produit : " & varDossier.Produit.Value & Char(10) &
-              "Capital : " & Coalesce(Text(varDossier.CapitalAssure, "#,##0", "fr-FR"), "-") & "   ·   Prime : " & Coalesce(Text(varDossier.PrimeAnnuelle, "#,##0", "fr-FR"), "-") & Char(10) &
-              "Réseau : " & varDossier.ReseauCommercial.Value & If(IsBlank(varDossier.Apporteur), "", " (" & varDossier.Apporteur & ")") & Char(10) &
-              "Bordereau : " & Coalesce(varDossier.NumeroBordereau, "-") & Char(10) &
-              "Reçu le " & Text(varDossier.DateReception, "dd/mm/yyyy") & " par " & Coalesce(varDossier.ReceptionnePar.DisplayName, "-")
-            Color: =CouleurTexte
-            Size: =12
-            VerticalAlign: =VerticalAlign.Top
-            X: =36
             Y: =210
-            Width: =380
-            Height: =130
-      - lblGestionnaire:
+            Width: =902
+            Height: =Parent.Height - 226
+      - lblCodeProduit:
           Control: Label@2.5.1
           Properties:
-            Text: ="Gestionnaire"
-            Color: =CouleurTexte
-            Size: =12
+            Text: ="Code produit"
+            Color: =CouleurTexteDoux
+            Size: =11
+            Visible: =varOnglet = 1
             X: =36
-            Y: =346
-            Width: =380
-            Height: =22
-      - cmbGestionnaire:
+            Y: =220
+            Width: =270
+            Height: =20
+      - cmbCodeProduit:
           Control: Classic/ComboBox@2.4.0
           Properties:
-            Items: =Filter(EquipeProduction, Actif)
+            Items: =Filter(Produits, Actif)
             DisplayFields: =["Title"]
             SearchFields: =["Title"]
             SelectMultiple: =false
-            InputTextPlaceholder: ="Non affecté"
-            DefaultSelectedItems: =Filter(EquipeProduction, Membre.Email = varDossier.AffecteA.Email)
-            DisplayMode: =If(varDossier.Statut.Value in ["Archivé", "Résilié"], DisplayMode.View, DisplayMode.Edit)
+            InputTextPlaceholder: ="Choisir"
+            DefaultSelectedItems: =Filter(Produits, Title = varDossier.CodeProduit)
+            DisplayMode: =If(EstResponsable, DisplayMode.Edit, DisplayMode.View)
+            X: =36
+            Y: =240
+            Width: =270
+            Height: =34
+            Visible: =varOnglet = 1
+      - lblSuffixe:
+          Control: Label@2.5.1
+          Properties:
+            Text: ="Suite du n° de police"
+            Color: =CouleurTexteDoux
+            Size: =11
+            Visible: =varOnglet = 1
+            X: =336
+            Y: =220
+            Width: =270
+            Height: =20
+      - txtSuffixe:
+          Control: Classic/TextInput@2.3.2
+          Properties:
+            Default: =varDossier.NumeroBIA
+            Size: =12
+            DisplayMode: =If(EstResponsable, DisplayMode.Edit, DisplayMode.View)
+            X: =336
+            Y: =240
+            Width: =270
+            Height: =34
+            Visible: =varOnglet = 1
+      - lblLotInfo:
+          Control: Label@2.5.1
+          Properties:
+            Text: |-
+              ="Lot : " & Coalesce(varDossier.RefLot, "-") & Char(10) & "Famille : " & varDossier.Famille & Char(10) & "Saisi par " & Coalesce(LookUp(colEquipe, Email = varDossier.SaisiParEmail).Title, varDossier.SaisiParEmail, "-")
+            Color: =CouleurTexte
+            Size: =11
+            Visible: =varOnglet = 1
+            X: =636
+            Y: =220
+            Width: =270
+            Height: =56
+      - lblNom:
+          Control: Label@2.5.1
+          Properties:
+            Text: ="Nom"
+            Color: =CouleurTexteDoux
+            Size: =11
+            Visible: =varOnglet = 1
+            X: =36
+            Y: =284
+            Width: =270
+            Height: =20
+      - txtNom:
+          Control: Classic/TextInput@2.3.2
+          Properties:
+            Default: =varDossier.NomSouscripteur
+            Size: =12
+            DisplayMode: =If((!IsBlank(MonProfil) && (EstResponsable || !(varDossier.Statut.Value in ["Archivé", "Résilié"]))), DisplayMode.Edit, DisplayMode.View)
+            X: =36
+            Y: =304
+            Width: =270
+            Height: =34
+            Visible: =varOnglet = 1
+      - lblPrenoms:
+          Control: Label@2.5.1
+          Properties:
+            Text: ="Prénoms"
+            Color: =CouleurTexteDoux
+            Size: =11
+            Visible: =varOnglet = 1
+            X: =336
+            Y: =284
+            Width: =270
+            Height: =20
+      - txtPrenoms:
+          Control: Classic/TextInput@2.3.2
+          Properties:
+            Default: =varDossier.PrenomsSouscripteur
+            Size: =12
+            DisplayMode: =If((!IsBlank(MonProfil) && (EstResponsable || !(varDossier.Statut.Value in ["Archivé", "Résilié"]))), DisplayMode.Edit, DisplayMode.View)
+            X: =336
+            Y: =304
+            Width: =270
+            Height: =34
+            Visible: =varOnglet = 1
+      - lblNaissance:
+          Control: Label@2.5.1
+          Properties:
+            Text: ="Date de naissance"
+            Color: =CouleurTexteDoux
+            Size: =11
+            Visible: =varOnglet = 1
+            X: =636
+            Y: =284
+            Width: =270
+            Height: =20
+      - dteNaissance:
+          Control: Classic/DatePicker@2.6.0
+          Properties:
+            DefaultDate: =varDossier.DateNaissance
+            Format: =DateTimeFormat.ShortDate
+            Size: =12
+            DisplayMode: =If((!IsBlank(MonProfil) && (EstResponsable || !(varDossier.Statut.Value in ["Archivé", "Résilié"]))), DisplayMode.Edit, DisplayMode.View)
+            X: =636
+            Y: =304
+            Width: =270
+            Height: =34
+            Visible: =varOnglet = 1
+      - lblTelephone:
+          Control: Label@2.5.1
+          Properties:
+            Text: ="Téléphone"
+            Color: =CouleurTexteDoux
+            Size: =11
+            Visible: =varOnglet = 1
+            X: =36
+            Y: =348
+            Width: =270
+            Height: =20
+      - txtTelephone:
+          Control: Classic/TextInput@2.3.2
+          Properties:
+            Default: =varDossier.Telephone
+            Size: =12
+            DisplayMode: =If((!IsBlank(MonProfil) && (EstResponsable || !(varDossier.Statut.Value in ["Archivé", "Résilié"]))), DisplayMode.Edit, DisplayMode.View)
             X: =36
             Y: =368
-            Width: =378
-            Height: =38
+            Width: =270
+            Height: =34
+            Visible: =varOnglet = 1
+      - lblReseau:
+          Control: Label@2.5.1
+          Properties:
+            Text: ="Réseau / apporteur"
+            Color: =CouleurTexteDoux
+            Size: =11
+            Visible: =varOnglet = 1
+            X: =336
+            Y: =348
+            Width: =270
+            Height: =20
+      - txtReseau:
+          Control: Classic/TextInput@2.3.2
+          Properties:
+            Default: =varDossier.Reseau
+            Size: =12
+            DisplayMode: =If((!IsBlank(MonProfil) && (EstResponsable || !(varDossier.Statut.Value in ["Archivé", "Résilié"]))), DisplayMode.Edit, DisplayMode.View)
+            X: =336
+            Y: =368
+            Width: =270
+            Height: =34
+            Visible: =varOnglet = 1
+      - lblReception:
+          Control: Label@2.5.1
+          Properties:
+            Text: ="Date de réception"
+            Color: =CouleurTexteDoux
+            Size: =11
+            Visible: =varOnglet = 1
+            X: =636
+            Y: =348
+            Width: =270
+            Height: =20
+      - dteReception:
+          Control: Classic/DatePicker@2.6.0
+          Properties:
+            DefaultDate: =varDossier.DateReception
+            Format: =DateTimeFormat.ShortDate
+            Size: =12
+            DisplayMode: =If((!IsBlank(MonProfil) && (EstResponsable || !(varDossier.Statut.Value in ["Archivé", "Résilié"]))), DisplayMode.Edit, DisplayMode.View)
+            X: =636
+            Y: =368
+            Width: =270
+            Height: =34
+            Visible: =varOnglet = 1
+      - lblCapital:
+          Control: Label@2.5.1
+          Properties:
+            Text: ="Capital assuré"
+            Color: =CouleurTexteDoux
+            Size: =11
+            Visible: =varOnglet = 1
+            X: =36
+            Y: =412
+            Width: =270
+            Height: =20
+      - txtCapital:
+          Control: Classic/TextInput@2.3.2
+          Properties:
+            Default: =varDossier.CapitalAssure
+            Size: =12
+            Format: =TextFormat.Number
+            DisplayMode: =If((!IsBlank(MonProfil) && (EstResponsable || !(varDossier.Statut.Value in ["Archivé", "Résilié"]))), DisplayMode.Edit, DisplayMode.View)
+            X: =36
+            Y: =432
+            Width: =270
+            Height: =34
+            Visible: =varOnglet = 1
+      - lblPrime:
+          Control: Label@2.5.1
+          Properties:
+            Text: ="Prime"
+            Color: =CouleurTexteDoux
+            Size: =11
+            Visible: =varOnglet = 1
+            X: =336
+            Y: =412
+            Width: =270
+            Height: =20
+      - txtPrime:
+          Control: Classic/TextInput@2.3.2
+          Properties:
+            Default: =varDossier.Prime
+            Size: =12
+            Format: =TextFormat.Number
+            DisplayMode: =If((!IsBlank(MonProfil) && (EstResponsable || !(varDossier.Statut.Value in ["Archivé", "Résilié"]))), DisplayMode.Edit, DisplayMode.View)
+            X: =336
+            Y: =432
+            Width: =270
+            Height: =34
+            Visible: =varOnglet = 1
       - chkVoletDeces:
           Control: Classic/CheckBox@2.1.0
           Properties:
-            Text: ="Volet décès"
+            Text: ="Volet décès (visite médicale)"
             Default: =varDossier.VoletDeces
-            DisplayMode: =If(varDossier.Statut.Value in ["Archivé", "Résilié"], DisplayMode.View, DisplayMode.Edit)
-            Size: =13
-            X: =36
-            Y: =414
-            Width: =180
-            Height: =34
-      - chkVMRequise:
-          Control: Classic/CheckBox@2.1.0
-          Properties:
-            Text: ="Visite médicale requise"
-            Default: =varDossier.VisiteMedicaleRequise
-            DisplayMode: =If(!chkVoletDeces.Value || varDossier.Statut.Value in ["Archivé", "Résilié"], DisplayMode.Disabled, DisplayMode.Edit)
-            Size: =13
-            X: =216
-            Y: =414
-            Width: =200
-            Height: =34
+            Size: =12
+            DisplayMode: =If(EstResponsable, DisplayMode.Edit, DisplayMode.View)
+            Visible: =varOnglet = 1
+            X: =636
+            Y: =430
+            Width: =270
+            Height: =36
       - lblCommentaires:
           Control: Label@2.5.1
           Properties:
-            Text: ="Commentaires du dossier"
-            Color: =CouleurTexte
-            Size: =12
+            Text: ="Commentaires"
+            Color: =CouleurTexteDoux
+            Size: =11
+            Visible: =varOnglet = 1
             X: =36
-            Y: =456
-            Width: =380
-            Height: =22
+            Y: =476
+            Width: =870
+            Height: =20
       - txtCommentaires:
           Control: Classic/TextInput@2.3.2
           Properties:
             Default: =varDossier.Commentaires
+            Size: =12
             Mode: =TextMode.MultiLine
-            DisplayMode: =If(varDossier.Statut.Value in ["Archivé", "Résilié"], DisplayMode.View, DisplayMode.Edit)
-            Size: =12
+            DisplayMode: =If((!IsBlank(MonProfil) && (EstResponsable || !(varDossier.Statut.Value in ["Archivé", "Résilié"]))), DisplayMode.Edit, DisplayMode.View)
             X: =36
-            Y: =478
-            Width: =378
-            Height: =Parent.Height - 510
-
-      # =====================================================================
-      # Colonne centrale : données de chaque étape
-      # =====================================================================
-      - recPanneauCentre:
-          Control: Rectangle@2.3.0
-          Properties:
-            Fill: =CouleurCarte
-            BorderColor: =CouleurBordure
-            BorderThickness: =1
-            X: =442
-            Y: =172
-            Width: =480
-            Height: =Parent.Height - 188
-
-      # -- Acceptation technique
-      - lblSectionTech:
+            Y: =496
+            Width: =870
+            Height: =Parent.Height - 584
+            Visible: =varOnglet = 1
+      - lblSecAttrib:
           Control: Label@2.5.1
           Properties:
-            Text: ="Acceptation technique"
-            Color: =LookUp(Etapes, Statut = "Acceptation technique").Couleur
+            Text: ="Attribution pour l'acceptation technique (responsable de production)"
+            Color: =CouleurPrimaire
             Size: =13
             FontWeight: =FontWeight.Semibold
-            X: =458
-            Y: =178
-            Width: =440
+            Visible: =varOnglet = 2
+            X: =36
+            Y: =218
+            Width: =870
             Height: =26
-      - lblDecisionTech:
+      - lblAttribue:
           Control: Label@2.5.1
           Properties:
-            Text: ="Décision"
+            Text: ="Attribué à"
             Color: =CouleurTexteDoux
             Size: =11
-            X: =458
-            Y: =204
-            Width: =215
+            Visible: =varOnglet = 2
+            X: =36
+            Y: =246
+            Width: =570
             Height: =20
-      - drpDecisionTech:
-          Control: Classic/DropDown@2.3.1
+      - cmbAttribue:
+          Control: Classic/ComboBox@2.4.0
           Properties:
-            Items: =Choices(Bulletins.DecisionTechnique)
-            AllowEmptySelection: =true
-            Default: =varDossier.DecisionTechnique.Value
-            DisplayMode: =If(varDossier.Statut.Value in ["Archivé", "Résilié"], DisplayMode.View, DisplayMode.Edit)
-            Size: =12
-            X: =458
-            Y: =224
-            Width: =215
+            Items: =Attributaires
+            DisplayFields: =["Title"]
+            SearchFields: =["Title"]
+            SelectMultiple: =false
+            InputTextPlaceholder: ="Choisir un membre de l'équipe"
+            DefaultSelectedItems: =Filter(EquipeProduction, Email = varDossier.AffecteAEmail)
+            DisplayMode: =If(EstResponsable || MonRole = "Visite médicale", DisplayMode.Edit, DisplayMode.View)
+            X: =36
+            Y: =266
+            Width: =570
             Height: =34
-      - lblDateDecisionTech:
+            Visible: =varOnglet = 2
+      - lblSecVM:
           Control: Label@2.5.1
           Properties:
-            Text: ="Date de décision"
-            Color: =CouleurTexteDoux
-            Size: =11
-            X: =690
-            Y: =204
-            Width: =215
-            Height: =20
-      - dteDecisionTech:
-          Control: Classic/DatePicker@2.6.0
-          Properties:
-            DefaultDate: =varDossier.DateDecisionTechnique
-            Format: =DateTimeFormat.ShortDate
-            DisplayMode: =If(varDossier.Statut.Value in ["Archivé", "Résilié"], DisplayMode.View, DisplayMode.Edit)
-            Size: =12
-            X: =690
-            Y: =224
-            Width: =215
-            Height: =34
-
-      # -- Visite médicale
-      - lblSectionVM:
-          Control: Label@2.5.1
-          Properties:
-            Text: =If(chkVoletDeces.Value, "Visite médicale (volet décès)", "Visite médicale (sans objet, pas de volet décès)")
-            Color: =If(chkVoletDeces.Value, LookUp(Etapes, Statut = "Visite médicale").Couleur, CouleurTexteDoux)
+            Text: |-
+              =If(chkVoletDeces.Value, "Visite médicale (BIA à volet décès, suspendu pendant la VM)", "Visite médicale : sans objet, pas de volet décès")
+            Color: =If(chkVoletDeces.Value, ColorValue("#00897B"), CouleurTexteDoux)
             Size: =13
             FontWeight: =FontWeight.Semibold
-            X: =458
-            Y: =266
-            Width: =440
+            Visible: =varOnglet = 2
+            X: =36
+            Y: =316
+            Width: =870
             Height: =26
       - lblConvocationVM:
           Control: Label@2.5.1
@@ -314,51 +518,56 @@ Screens:
             Text: ="Convocation le"
             Color: =CouleurTexteDoux
             Size: =11
-            X: =458
-            Y: =292
-            Width: =140
+            Visible: =varOnglet = 2
+            X: =36
+            Y: =344
+            Width: =270
             Height: =20
       - dteConvocationVM:
           Control: Classic/DatePicker@2.6.0
           Properties:
             DefaultDate: =varDossier.DateConvocationVM
             Format: =DateTimeFormat.ShortDate
-            DisplayMode: =If(!chkVoletDeces.Value || varDossier.Statut.Value in ["Archivé", "Résilié"], DisplayMode.Disabled, DisplayMode.Edit)
             Size: =12
-            X: =458
-            Y: =312
-            Width: =140
+            DisplayMode: =If((!IsBlank(MonProfil) && (EstResponsable || !(varDossier.Statut.Value in ["Archivé", "Résilié"]))) && chkVoletDeces.Value, DisplayMode.Edit, DisplayMode.Disabled)
+            X: =36
+            Y: =364
+            Width: =270
             Height: =34
-      - lblDateVM:
+            Visible: =varOnglet = 2
+      - lblVisiteMedicale:
           Control: Label@2.5.1
           Properties:
             Text: ="Visite passée le"
             Color: =CouleurTexteDoux
             Size: =11
-            X: =610
-            Y: =292
-            Width: =140
+            Visible: =varOnglet = 2
+            X: =336
+            Y: =344
+            Width: =270
             Height: =20
       - dteVisiteMedicale:
           Control: Classic/DatePicker@2.6.0
           Properties:
             DefaultDate: =varDossier.DateVisiteMedicale
             Format: =DateTimeFormat.ShortDate
-            DisplayMode: =If(!chkVoletDeces.Value || varDossier.Statut.Value in ["Archivé", "Résilié"], DisplayMode.Disabled, DisplayMode.Edit)
             Size: =12
-            X: =610
-            Y: =312
-            Width: =140
+            DisplayMode: =If((!IsBlank(MonProfil) && (EstResponsable || !(varDossier.Statut.Value in ["Archivé", "Résilié"]))) && chkVoletDeces.Value, DisplayMode.Edit, DisplayMode.Disabled)
+            X: =336
+            Y: =364
+            Width: =270
             Height: =34
+            Visible: =varOnglet = 2
       - lblResultatVM:
           Control: Label@2.5.1
           Properties:
             Text: ="Résultat"
             Color: =CouleurTexteDoux
             Size: =11
-            X: =762
-            Y: =292
-            Width: =143
+            Visible: =varOnglet = 2
+            X: =636
+            Y: =344
+            Width: =270
             Height: =20
       - drpResultatVM:
           Control: Classic/DropDown@2.3.1
@@ -366,265 +575,480 @@ Screens:
             Items: =Choices(Bulletins.ResultatVM)
             AllowEmptySelection: =true
             Default: =varDossier.ResultatVM.Value
-            DisplayMode: =If(!chkVoletDeces.Value || varDossier.Statut.Value in ["Archivé", "Résilié"], DisplayMode.Disabled, DisplayMode.Edit)
             Size: =12
-            X: =762
-            Y: =312
-            Width: =143
+            DisplayMode: =If((!IsBlank(MonProfil) && (EstResponsable || !(varDossier.Statut.Value in ["Archivé", "Résilié"]))) && chkVoletDeces.Value, DisplayMode.Edit, DisplayMode.Disabled)
+            X: =636
+            Y: =364
+            Width: =270
             Height: =34
-
-      # -- Encaissement
-      - lblSectionEncaissement:
+            Visible: =varOnglet = 2
+      - lblSecAccept:
+          Control: Label@2.5.1
+          Properties:
+            Text: ="Acceptation technique"
+            Color: =ColorValue("#0288D1")
+            Size: =13
+            FontWeight: =FontWeight.Semibold
+            Visible: =varOnglet = 2
+            X: =36
+            Y: =418
+            Width: =870
+            Height: =26
+      - lblDecisionTech:
+          Control: Label@2.5.1
+          Properties:
+            Text: ="Décision"
+            Color: =CouleurTexteDoux
+            Size: =11
+            Visible: =varOnglet = 2
+            X: =36
+            Y: =446
+            Width: =270
+            Height: =20
+      - drpDecisionTech:
+          Control: Classic/DropDown@2.3.1
+          Properties:
+            Items: =Choices(Bulletins.DecisionTechnique)
+            AllowEmptySelection: =true
+            Default: =varDossier.DecisionTechnique.Value
+            Size: =12
+            DisplayMode: =If((!IsBlank(MonProfil) && (EstResponsable || !(varDossier.Statut.Value in ["Archivé", "Résilié"]))), DisplayMode.Edit, DisplayMode.View)
+            X: =36
+            Y: =466
+            Width: =270
+            Height: =34
+            Visible: =varOnglet = 2
+      - lblDateDecision:
+          Control: Label@2.5.1
+          Properties:
+            Text: ="Date de décision"
+            Color: =CouleurTexteDoux
+            Size: =11
+            Visible: =varOnglet = 2
+            X: =336
+            Y: =446
+            Width: =270
+            Height: =20
+      - dteDecisionTech:
+          Control: Classic/DatePicker@2.6.0
+          Properties:
+            DefaultDate: =varDossier.DateDecisionTechnique
+            Format: =DateTimeFormat.ShortDate
+            Size: =12
+            DisplayMode: =If((!IsBlank(MonProfil) && (EstResponsable || !(varDossier.Statut.Value in ["Archivé", "Résilié"]))), DisplayMode.Edit, DisplayMode.View)
+            X: =336
+            Y: =466
+            Width: =270
+            Height: =34
+            Visible: =varOnglet = 2
+      - lblSecClassement:
+          Control: Label@2.5.1
+          Properties:
+            Text: ="Classement après acceptation, selon le mode de paiement"
+            Color: =CouleurPrimaire
+            Size: =13
+            FontWeight: =FontWeight.Semibold
+            Visible: =varOnglet = 3
+            X: =36
+            Y: =218
+            Width: =870
+            Height: =26
+      - lblModePaiement:
+          Control: Label@2.5.1
+          Properties:
+            Text: ="Mode de paiement"
+            Color: =CouleurTexteDoux
+            Size: =11
+            Visible: =varOnglet = 3
+            X: =36
+            Y: =246
+            Width: =270
+            Height: =20
+      - drpModePaiement:
+          Control: Classic/DropDown@2.3.1
+          Properties:
+            Items: =Choices(Bulletins.ModePaiement)
+            AllowEmptySelection: =true
+            Default: =varDossier.ModePaiement.Value
+            Size: =12
+            DisplayMode: =If((!IsBlank(MonProfil) && (EstResponsable || !(varDossier.Statut.Value in ["Archivé", "Résilié"]))), DisplayMode.Edit, DisplayMode.View)
+            X: =36
+            Y: =266
+            Width: =270
+            Height: =34
+            Visible: =varOnglet = 3
+      - lblOrganisme:
+          Control: Label@2.5.1
+          Properties:
+            Text: =If(drpModePaiement.Selected.Value = "OPS", "Entreprise payeuse", "Banque (organisme payeur)")
+            Color: =CouleurTexteDoux
+            Size: =11
+            Visible: =varOnglet = 3
+            X: =336
+            Y: =246
+            Width: =570
+            Height: =20
+      - txtOrganisme:
+          Control: Classic/TextInput@2.3.2
+          Properties:
+            Default: =varDossier.OrganismePayeur
+            Size: =12
+            DisplayMode: =If((!IsBlank(MonProfil) && (EstResponsable || !(varDossier.Statut.Value in ["Archivé", "Résilié"]))), DisplayMode.Edit, DisplayMode.View)
+            X: =336
+            Y: =266
+            Width: =570
+            Height: =34
+            Visible: =varOnglet = 3
+      - lblPlacard:
+          Control: Label@2.5.1
+          Properties:
+            Text: ="Placard"
+            Color: =CouleurTexteDoux
+            Size: =11
+            Visible: =varOnglet = 3
+            X: =36
+            Y: =310
+            Width: =270
+            Height: =20
+      - txtPlacard:
+          Control: Classic/TextInput@2.3.2
+          Properties:
+            Default: =varDossier.Placard
+            Size: =12
+            DisplayMode: =If((!IsBlank(MonProfil) && (EstResponsable || !(varDossier.Statut.Value in ["Archivé", "Résilié"]))), DisplayMode.Edit, DisplayMode.View)
+            X: =36
+            Y: =330
+            Width: =270
+            Height: =34
+            Visible: =varOnglet = 3
+      - lblBoite:
+          Control: Label@2.5.1
+          Properties:
+            Text: ="N° de boîte"
+            Color: =CouleurTexteDoux
+            Size: =11
+            Visible: =varOnglet = 3
+            X: =336
+            Y: =310
+            Width: =270
+            Height: =20
+      - txtBoite:
+          Control: Classic/TextInput@2.3.2
+          Properties:
+            Default: =varDossier.NumeroBoite
+            Size: =12
+            DisplayMode: =If((!IsBlank(MonProfil) && (EstResponsable || !(varDossier.Statut.Value in ["Archivé", "Résilié"]))), DisplayMode.Edit, DisplayMode.View)
+            X: =336
+            Y: =330
+            Width: =270
+            Height: =34
+            Visible: =varOnglet = 3
+      - lblRegleClassement:
+          Control: Label@2.5.1
+          Properties:
+            Text: |-
+              =Switch(
+                  drpModePaiement.Selected.Value,
+                  "APB", "APB (banque organisme payeur) : le BIA est conservé dans une boîte d'archive numérotée, rangée dans le placard dédié. Placard et n° de boîte obligatoires.",
+                  "OPS", "OPS (entreprise payeuse) : classement par entreprise, puis par produit (" & varDossier.CodeProduit & ").",
+                  "OVP", "OVP (banque organisme payeur) : indiquez la banque. Placard et boîte conseillés pour retrouver le BIA.",
+                  "Choisissez le mode de paiement pour voir la règle de classement."
+              )
+            Color: =CouleurTexte
+            Size: =10
+            Wrap: =true
+            Visible: =varOnglet = 3
+            X: =636
+            Y: =310
+            Width: =270
+            Height: =90
+      - lblSecEncaissement:
           Control: Label@2.5.1
           Properties:
             Text: ="Encaissement de la prime"
-            Color: =ColorFade(LookUp(Etapes, Statut = "Attente encaissement").Couleur, -30%)
+            Color: =ColorFade(ColorValue("#F9A825"), -30%)
             Size: =13
             FontWeight: =FontWeight.Semibold
-            X: =458
-            Y: =354
-            Width: =250
+            Visible: =varOnglet = 3
+            X: =36
+            Y: =410
+            Width: =400
             Height: =26
       - chkEncaisse:
           Control: Classic/CheckBox@2.1.0
           Properties:
             Text: ="Prime encaissée"
             Default: =varDossier.Encaisse
-            DisplayMode: =If(varDossier.Statut.Value in ["Archivé", "Résilié"], DisplayMode.View, DisplayMode.Edit)
             Size: =12
-            X: =720
-            Y: =352
-            Width: =185
-            Height: =30
+            DisplayMode: =If((!IsBlank(MonProfil) && (EstResponsable || !(varDossier.Statut.Value in ["Archivé", "Résilié"]))), DisplayMode.Edit, DisplayMode.View)
+            Visible: =varOnglet = 3
+            X: =336
+            Y: =406
+            Width: =270
+            Height: =34
       - lblDateEncaissement:
           Control: Label@2.5.1
           Properties:
             Text: ="Encaissée le"
             Color: =CouleurTexteDoux
             Size: =11
-            X: =458
-            Y: =382
-            Width: =215
+            Visible: =varOnglet = 3
+            X: =36
+            Y: =446
+            Width: =270
             Height: =20
       - dteEncaissement:
           Control: Classic/DatePicker@2.6.0
           Properties:
             DefaultDate: =varDossier.DateEncaissement
             Format: =DateTimeFormat.ShortDate
-            DisplayMode: =If(!chkEncaisse.Value || varDossier.Statut.Value in ["Archivé", "Résilié"], DisplayMode.Disabled, DisplayMode.Edit)
             Size: =12
-            X: =458
-            Y: =402
-            Width: =215
+            DisplayMode: =If((!IsBlank(MonProfil) && (EstResponsable || !(varDossier.Statut.Value in ["Archivé", "Résilié"]))), DisplayMode.Edit, DisplayMode.View)
+            X: =36
+            Y: =466
+            Width: =270
             Height: =34
+            Visible: =varOnglet = 3
       - lblRefEncaissement:
           Control: Label@2.5.1
           Properties:
-            Text: ="Référence (reçu, chèque, virement)"
+            Text: ="Référence (reçu, virement, prélèvement)"
             Color: =CouleurTexteDoux
             Size: =11
-            X: =690
-            Y: =382
-            Width: =215
+            Visible: =varOnglet = 3
+            X: =336
+            Y: =446
+            Width: =570
             Height: =20
       - txtRefEncaissement:
           Control: Classic/TextInput@2.3.2
           Properties:
             Default: =varDossier.ReferenceEncaissement
-            DisplayMode: =If(!chkEncaisse.Value || varDossier.Statut.Value in ["Archivé", "Résilié"], DisplayMode.Disabled, DisplayMode.Edit)
             Size: =12
-            X: =690
-            Y: =402
-            Width: =215
+            DisplayMode: =If((!IsBlank(MonProfil) && (EstResponsable || !(varDossier.Statut.Value in ["Archivé", "Résilié"]))), DisplayMode.Edit, DisplayMode.View)
+            X: =336
+            Y: =466
+            Width: =570
             Height: =34
-
-      # -- Police
-      - lblSectionPolice:
+            Visible: =varOnglet = 3
+      - lblSecPolice:
           Control: Label@2.5.1
           Properties:
             Text: ="Édition de la police"
-            Color: =LookUp(Etapes, Statut = "Police éditée").Couleur
+            Color: =ColorValue("#43A047")
             Size: =13
             FontWeight: =FontWeight.Semibold
-            X: =458
-            Y: =444
-            Width: =440
+            Visible: =varOnglet = 4
+            X: =36
+            Y: =218
+            Width: =870
             Height: =26
-      - lblNumeroPolice:
+      - lblEditionPolice:
           Control: Label@2.5.1
           Properties:
-            Text: ="N° de police"
+            Text: ="Police éditée le"
             Color: =CouleurTexteDoux
             Size: =11
-            X: =458
-            Y: =470
-            Width: =215
-            Height: =20
-      - txtNumeroPolice:
-          Control: Classic/TextInput@2.3.2
-          Properties:
-            Default: =varDossier.NumeroPolice
-            DisplayMode: =If(varDossier.Statut.Value in ["Archivé", "Résilié"], DisplayMode.View, DisplayMode.Edit)
-            Size: =12
-            X: =458
-            Y: =490
-            Width: =215
-            Height: =34
-      - lblDateEditionPolice:
-          Control: Label@2.5.1
-          Properties:
-            Text: ="Éditée le"
-            Color: =CouleurTexteDoux
-            Size: =11
-            X: =690
-            Y: =470
-            Width: =215
+            Visible: =varOnglet = 4
+            X: =36
+            Y: =246
+            Width: =270
             Height: =20
       - dteEditionPolice:
           Control: Classic/DatePicker@2.6.0
           Properties:
             DefaultDate: =varDossier.DateEditionPolice
             Format: =DateTimeFormat.ShortDate
-            DisplayMode: =If(varDossier.Statut.Value in ["Archivé", "Résilié"], DisplayMode.View, DisplayMode.Edit)
             Size: =12
-            X: =690
-            Y: =490
-            Width: =215
+            DisplayMode: =If((!IsBlank(MonProfil) && (EstResponsable || !(varDossier.Statut.Value in ["Archivé", "Résilié"]))), DisplayMode.Edit, DisplayMode.View)
+            X: =36
+            Y: =266
+            Width: =270
             Height: =34
-
-      # -- Archives
-      - lblSectionArchives:
+            Visible: =varOnglet = 4
+      - lblTransmission:
           Control: Label@2.5.1
           Properties:
-            Text: ="Archives"
-            Color: =LookUp(Etapes, Statut = "Archivé").Couleur
-            Size: =13
-            FontWeight: =FontWeight.Semibold
-            X: =458
-            Y: =532
-            Width: =440
-            Height: =26
-      - lblDateTransmission:
-          Control: Label@2.5.1
-          Properties:
-            Text: ="Transmis le"
+            Text: ="Transmise aux archives le"
             Color: =CouleurTexteDoux
             Size: =11
-            X: =458
-            Y: =558
-            Width: =140
+            Visible: =varOnglet = 4
+            X: =336
+            Y: =246
+            Width: =270
             Height: =20
       - dteTransmissionArchives:
           Control: Classic/DatePicker@2.6.0
           Properties:
             DefaultDate: =varDossier.DateTransmissionArchives
             Format: =DateTimeFormat.ShortDate
-            DisplayMode: =If(varDossier.Statut.Value = "Archivé" || varDossier.Statut.Value = "Résilié", DisplayMode.View, DisplayMode.Edit)
             Size: =12
-            X: =458
-            Y: =578
-            Width: =140
+            DisplayMode: =If((!IsBlank(MonProfil) && (EstResponsable || !(varDossier.Statut.Value in ["Archivé", "Résilié"]))), DisplayMode.Edit, DisplayMode.View)
+            X: =336
+            Y: =266
+            Width: =270
             Height: =34
-      - lblBoiteArchive:
+            Visible: =varOnglet = 4
+      - lblSecArchives:
           Control: Label@2.5.1
           Properties:
-            Text: ="N° de boîte"
+            Text: |-
+              ="Archives : numérisation et archivage physique"
+            Color: =ColorValue("#455A64")
+            Size: =13
+            FontWeight: =FontWeight.Semibold
+            Visible: =varOnglet = 4
+            X: =36
+            Y: =318
+            Width: =870
+            Height: =26
+      - chkNumerise:
+          Control: Classic/CheckBox@2.1.0
+          Properties:
+            Text: ="BIA numérisé"
+            Default: =varDossier.Numerise
+            Size: =12
+            DisplayMode: =If((!IsBlank(MonProfil) && (EstResponsable || !(varDossier.Statut.Value in ["Archivé", "Résilié"]))), DisplayMode.Edit, DisplayMode.View)
+            Visible: =varOnglet = 4
+            X: =36
+            Y: =350
+            Width: =270
+            Height: =34
+      - lblArchivage:
+          Control: Label@2.5.1
+          Properties:
+            Text: ="Archivé le"
             Color: =CouleurTexteDoux
             Size: =11
-            X: =610
-            Y: =558
-            Width: =140
+            Visible: =varOnglet = 4
+            X: =36
+            Y: =392
+            Width: =270
             Height: =20
-      - txtBoiteArchive:
-          Control: Classic/TextInput@2.3.2
+      - dteArchivage:
+          Control: Classic/DatePicker@2.6.0
           Properties:
-            Default: =varDossier.NumeroBoiteArchive
-            DisplayMode: =If(varDossier.Statut.Value in ["Archivé", "Résilié"], DisplayMode.View, DisplayMode.Edit)
+            DefaultDate: =varDossier.DateArchivage
+            Format: =DateTimeFormat.ShortDate
             Size: =12
-            X: =610
-            Y: =578
-            Width: =140
+            DisplayMode: =If((!IsBlank(MonProfil) && (EstResponsable || !(varDossier.Statut.Value in ["Archivé", "Résilié"]))), DisplayMode.Edit, DisplayMode.View)
+            X: =36
+            Y: =412
+            Width: =270
             Height: =34
+            Visible: =varOnglet = 4
       - lblEmplacementArchive:
           Control: Label@2.5.1
           Properties:
-            Text: ="Emplacement"
+            Text: ="Emplacement aux archives (boîte, rayon...)"
             Color: =CouleurTexteDoux
             Size: =11
-            X: =762
-            Y: =558
-            Width: =143
+            Visible: =varOnglet = 4
+            X: =336
+            Y: =392
+            Width: =570
             Height: =20
       - txtEmplacementArchive:
           Control: Classic/TextInput@2.3.2
           Properties:
             Default: =varDossier.EmplacementArchive
-            HintText: ="Rayon, étagère..."
-            DisplayMode: =If(varDossier.Statut.Value in ["Archivé", "Résilié"], DisplayMode.View, DisplayMode.Edit)
             Size: =12
-            X: =762
-            Y: =578
-            Width: =143
+            DisplayMode: =If((!IsBlank(MonProfil) && (EstResponsable || !(varDossier.Statut.Value in ["Archivé", "Résilié"]))), DisplayMode.Edit, DisplayMode.View)
+            X: =336
+            Y: =412
+            Width: =570
             Height: =34
-
+            Visible: =varOnglet = 4
       - btnEnregistrerDossier:
           Control: Classic/Button@2.2.0
           Properties:
-            Text: ="Enregistrer les informations"
-            Visible: =!(varDossier.Statut.Value in ["Archivé", "Résilié"])
+            Text: ="Enregistrer les modifications"
+            OnSelect: |-
+              =With(
+                  {avant: varDossier.AffecteAEmail},
+                  If(
+                      If(
+                  EstResponsable && !IsBlank(cmbCodeProduit.Selected) && Upper(Substitute(cmbCodeProduit.Selected.Title, ".", "") & "." & Trim(txtSuffixe.Text)) <> varDossier.Title &&
+                  !IsBlank(LookUp(Bulletins, Title = Upper(Substitute(cmbCodeProduit.Selected.Title, ".", "") & "." & Trim(txtSuffixe.Text)), ID)),
+                  Notify("Le n° de police " & Upper(Substitute(cmbCodeProduit.Selected.Title, ".", "") & "." & Trim(txtSuffixe.Text)) & " existe déjà.", NotificationType.Error); false,
+                  IfError(
+                      Set(
+                          varDossier,
+                          Patch(
+                              Bulletins,
+                              varDossier,
+                              {
+                                  Title: If(EstResponsable && !IsBlank(cmbCodeProduit.Selected) && !IsBlank(Trim(txtSuffixe.Text)), Upper(Substitute(cmbCodeProduit.Selected.Title, ".", "") & "." & Trim(txtSuffixe.Text)), varDossier.Title),
+                                  CodeProduit: If(EstResponsable && !IsBlank(cmbCodeProduit.Selected), Upper(Substitute(cmbCodeProduit.Selected.Title, ".", "")), varDossier.CodeProduit),
+                                  NumeroBIA: If(EstResponsable && !IsBlank(Trim(txtSuffixe.Text)), Upper(Trim(txtSuffixe.Text)), varDossier.NumeroBIA),
+                                  Famille: If(EstResponsable && !IsBlank(cmbCodeProduit.Selected), cmbCodeProduit.Selected.Famille.Value, varDossier.Famille),
+                                  NomSouscripteur: Upper(Trim(txtNom.Text)),
+                                  PrenomsSouscripteur: Trim(txtPrenoms.Text),
+                                  DateNaissance: dteNaissance.SelectedDate,
+                                  Telephone: Trim(txtTelephone.Text),
+                                  Reseau: Trim(txtReseau.Text),
+                                  DateReception: Coalesce(dteReception.SelectedDate, varDossier.DateReception),
+                                  CapitalAssure: Value(txtCapital.Text),
+                                  Prime: Value(txtPrime.Text),
+                                  VoletDeces: chkVoletDeces.Value,
+                                  Commentaires: txtCommentaires.Text,
+                                  AffecteAEmail: If(IsBlank(cmbAttribue.Selected), varDossier.AffecteAEmail, Lower(cmbAttribue.Selected.Email)),
+                                  DateConvocationVM: dteConvocationVM.SelectedDate,
+                                  DateVisiteMedicale: dteVisiteMedicale.SelectedDate,
+                                  ResultatVM: drpResultatVM.Selected,
+                                  DecisionTechnique: drpDecisionTech.Selected,
+                                  DateDecisionTechnique: dteDecisionTech.SelectedDate,
+                                  ModePaiement: drpModePaiement.Selected,
+                                  OrganismePayeur: Trim(txtOrganisme.Text),
+                                  Placard: Trim(txtPlacard.Text),
+                                  NumeroBoite: Trim(txtBoite.Text),
+                                  Encaisse: chkEncaisse.Value,
+                                  DateEncaissement: dteEncaissement.SelectedDate,
+                                  ReferenceEncaissement: Trim(txtRefEncaissement.Text),
+                                  DateEditionPolice: dteEditionPolice.SelectedDate,
+                                  DateTransmissionArchives: dteTransmissionArchives.SelectedDate,
+                                  Numerise: chkNumerise.Value,
+                                  DateArchivage: dteArchivage.SelectedDate,
+                                  EmplacementArchive: Trim(txtEmplacementArchive.Text)
+                              }
+                          )
+                      );
+                      true,
+                      Notify("Enregistrement impossible : " & FirstError.Message, NotificationType.Error); false
+                  )
+              ),
+                      Collect(
+                          HistoriqueBulletins,
+                          {
+                              Title: varDossier.Title,
+                              BulletinId: varDossier.ID,
+                              Action: If(
+                                  varDossier.AffecteAEmail <> Coalesce(avant, ""),
+                                  "Attribué à " & Coalesce(LookUp(colEquipe, Email = varDossier.AffecteAEmail).Title, varDossier.AffecteAEmail, "-"),
+                                  "Modification des informations"
+                              ),
+                              AncienStatut: varDossier.Statut.Value,
+                              NouveauStatut: varDossier.Statut.Value,
+                              DateAction: Now(),
+                              ActeurEmail: MoiEmail,
+                              ActeurNom: Coalesce(MonProfil.Title, User().FullName),
+                              DetenteurEmail: varDossier.DetenteurEmail,
+                              Commentaire: ""
+                          }
+                      );
+                      Notify("Informations enregistrées.", NotificationType.Success)
+                  )
+              )
             Fill: =Color.White
             Color: =CouleurPrimaire
+            Size: =12
             BorderColor: =CouleurPrimaire
             BorderThickness: =1
-            Size: =12
-            X: =458
+            Visible: =(!IsBlank(MonProfil) && (EstResponsable || !(varDossier.Statut.Value in ["Archivé", "Résilié"])))
+            X: =36
             Y: =Parent.Height - 66
-            Width: =447
-            Height: =40
-            OnSelect: |-
-              =Set(
-                  varDossier,
-                  Patch(
-                      Bulletins,
-                      varDossier,
-                      {
-                          AffecteA: If(
-                              IsBlank(cmbGestionnaire.Selected),
-                              Blank(),
-                              {
-                                  '@odata.type': "#Microsoft.Azure.Connectors.SharePoint.SPListExpandedUser",
-                                  Claims: "i:0#.f|membership|" & Lower(cmbGestionnaire.Selected.Membre.Email),
-                                  DisplayName: cmbGestionnaire.Selected.Membre.DisplayName,
-                                  Email: cmbGestionnaire.Selected.Membre.Email,
-                                  Department: "",
-                                  JobTitle: "",
-                                  Picture: ""
-                              }
-                          ),
-                          VoletDeces: chkVoletDeces.Value,
-                          VisiteMedicaleRequise: chkVoletDeces.Value && chkVMRequise.Value,
-                          Commentaires: txtCommentaires.Text,
-                          DecisionTechnique: drpDecisionTech.Selected,
-                          DateDecisionTechnique: dteDecisionTech.SelectedDate,
-                          DateConvocationVM: dteConvocationVM.SelectedDate,
-                          DateVisiteMedicale: dteVisiteMedicale.SelectedDate,
-                          ResultatVM: drpResultatVM.Selected,
-                          Encaisse: chkEncaisse.Value,
-                          DateEncaissement: dteEncaissement.SelectedDate,
-                          ReferenceEncaissement: txtRefEncaissement.Text,
-                          NumeroPolice: Trim(txtNumeroPolice.Text),
-                          DateEditionPolice: dteEditionPolice.SelectedDate,
-                          DateTransmissionArchives: dteTransmissionArchives.SelectedDate,
-                          NumeroBoiteArchive: Trim(txtBoiteArchive.Text),
-                          EmplacementArchive: Trim(txtEmplacementArchive.Text)
-                      }
-                  )
-              );
-              If(IsEmpty(Errors(Bulletins)), Notify("Informations enregistrées.", NotificationType.Success))
-
-      # =====================================================================
-      # Colonne droite : passage d'étape et historique
-      # =====================================================================
+            Width: =870
+            Height: =42
       - recPanneauDroit:
           Control: Rectangle@2.3.0
           Properties:
@@ -638,7 +1062,7 @@ Screens:
       - lblSectionAction:
           Control: Label@2.5.1
           Properties:
-            Text: =If(varDossier.Statut.Value in ["Archivé", "Résilié"], "Dossier clos", "Faire avancer le dossier")
+            Text: =If(varDossier.Statut.Value in ["Archivé", "Résilié"], "Dossier clos", "Faire avancer le BIA")
             Color: =CouleurPrimaire
             Size: =14
             FontWeight: =FontWeight.Semibold
@@ -649,14 +1073,21 @@ Screens:
       - lblCible:
           Control: Label@2.5.1
           Properties:
-            Text: =If(varDossier.Statut.Value = "Suspendu", "Reprendre au statut " & varDossier.StatutAvantInterruption & " ou résilier", "Étape suivante")
+            Text: |-
+              =If(
+                  IsBlank(MonProfil), "Vous n'êtes pas déclaré dans l'équipe : consultation seule.",
+                  IsBlank(drpCible.Selected.Value), "Aucune action prévue pour votre rôle (" & MonRole & ") à cette étape.",
+                  varDossier.Statut.Value = "Suspendu", "Reprendre au statut " & varDossier.StatutAvantInterruption & " ou résilier",
+                  "Étape suivante"
+              )
             Color: =CouleurTexteDoux
             Size: =11
+            Wrap: =true
             Visible: =!(varDossier.Statut.Value in ["Archivé", "Résilié"])
             X: =950
             Y: =208
             Width: =recPanneauDroit.Width - 32
-            Height: =20
+            Height: =36
       - drpCible:
           Control: Classic/DropDown@2.3.1
           Properties:
@@ -664,41 +1095,53 @@ Screens:
               =ForAll(
                   If(
                       varDossier.Statut.Value = "Suspendu",
-                      Table(
-                          {De: "Suspendu", Vers: varDossier.StatutAvantInterruption},
-                          {De: "Suspendu", Vers: "Résilié"}
+                      If(
+                          EstResponsable || ("|" & MonRole & "|") in RolesReprise,
+                          Table(
+                              {De: "Suspendu", Vers: varDossier.StatutAvantInterruption, Roles: ""},
+                              {De: "Suspendu", Vers: "Résilié", Roles: ""}
+                          ),
+                          Filter(Transitions, false)
                       ),
-                      Filter(Transitions, De = varDossier.Statut.Value, Vers <> "Visite médicale" || chkVoletDeces.Value)
+                      Filter(
+                          Transitions,
+                          De = varDossier.Statut.Value,
+                          EstResponsable || ("|" & MonRole & "|") in Roles,
+                          Vers <> "Visite médicale" || chkVoletDeces.Value,
+                          !(De = "Production validée" && Vers = "Acceptation technique" && chkVoletDeces.Value)
+                      )
                   ),
                   {Value: ThisRecord.Vers}
               )
-            Visible: =!(varDossier.Statut.Value in ["Archivé", "Résilié"])
-            Size: =13
+            AllowEmptySelection: =false
+            Default: =""
+            Size: =12
+            Visible: =!(varDossier.Statut.Value in ["Archivé", "Résilié"]) && !IsBlank(MonProfil)
             X: =950
-            Y: =228
+            Y: =246
             Width: =recPanneauDroit.Width - 32
             Height: =36
       - lblMotif:
           Control: Label@2.5.1
           Properties:
             Text: =If(drpCible.Selected.Value = "Suspendu", "Motif de suspension", "Motif de résiliation")
-            Visible: =drpCible.Selected.Value in ["Suspendu", "Résilié"] && drpCible.Visible
             Color: =CouleurTexteDoux
             Size: =11
+            Visible: =drpCible.Visible && drpCible.Selected.Value in ["Suspendu", "Résilié"]
             X: =950
-            Y: =272
+            Y: =288
             Width: =recPanneauDroit.Width - 32
             Height: =20
       - drpMotifSuspension:
           Control: Classic/DropDown@2.3.1
           Properties:
-            Items: =Choices(Bulletins.MotifSuspension)
+            Items: =Filter(Choices(Bulletins.MotifSuspension), Value <> "Visite médicale")
             AllowEmptySelection: =true
             Default: =""
-            Visible: =drpCible.Selected.Value = "Suspendu" && drpCible.Visible
             Size: =12
+            Visible: =drpCible.Visible && drpCible.Selected.Value = "Suspendu"
             X: =950
-            Y: =292
+            Y: =308
             Width: =recPanneauDroit.Width - 32
             Height: =34
       - drpMotifResiliation:
@@ -707,193 +1150,211 @@ Screens:
             Items: =Choices(Bulletins.MotifResiliation)
             AllowEmptySelection: =true
             Default: =""
-            Visible: =drpCible.Selected.Value = "Résilié" && drpCible.Visible
             Size: =12
+            Visible: =drpCible.Visible && drpCible.Selected.Value = "Résilié"
             X: =950
-            Y: =292
+            Y: =308
             Width: =recPanneauDroit.Width - 32
             Height: =34
       - lblCommentaireAction:
           Control: Label@2.5.1
           Properties:
             Text: ="Commentaire pour l'historique"
-            Visible: =drpCible.Visible
             Color: =CouleurTexteDoux
             Size: =11
+            Visible: =drpCible.Visible
             X: =950
-            Y: =334
+            Y: =348
             Width: =recPanneauDroit.Width - 32
             Height: =20
       - txtCommentaireAction:
           Control: Classic/TextInput@2.3.2
           Properties:
             Default: =""
+            Size: =12
             Mode: =TextMode.MultiLine
             Visible: =drpCible.Visible
-            Size: =12
             X: =950
-            Y: =354
+            Y: =368
             Width: =recPanneauDroit.Width - 32
-            Height: =60
+            Height: =54
       - btnValiderEtape:
           Control: Classic/Button@2.2.0
           Properties:
             Text: |-
               =If(IsBlank(drpCible.Selected.Value), "Aucune étape possible", "Valider : " & drpCible.Selected.Value)
-            Visible: =drpCible.Visible
-            DisplayMode: =If(IsBlank(drpCible.Selected.Value), DisplayMode.Disabled, DisplayMode.Edit)
-            Fill: =If(drpCible.Selected.Value = "Résilié", CouleurDanger, drpCible.Selected.Value = "Suspendu", CouleurAlerte, CouleurSucces)
-            Color: =Color.White
-            Size: =13
-            X: =950
-            Y: =424
-            Width: =recPanneauDroit.Width - 32
-            Height: =42
             OnSelect: |-
-              =// 1. On enregistre d'abord ce qui a été saisi dans la colonne centrale
-              Set(
-                  varDossier,
-                  Patch(
-                      Bulletins,
-                      varDossier,
-                      {
-                          AffecteA: If(
-                              IsBlank(cmbGestionnaire.Selected),
-                              Blank(),
-                              {
-                                  '@odata.type': "#Microsoft.Azure.Connectors.SharePoint.SPListExpandedUser",
-                                  Claims: "i:0#.f|membership|" & Lower(cmbGestionnaire.Selected.Membre.Email),
-                                  DisplayName: cmbGestionnaire.Selected.Membre.DisplayName,
-                                  Email: cmbGestionnaire.Selected.Membre.Email,
-                                  Department: "",
-                                  JobTitle: "",
-                                  Picture: ""
-                              }
-                          ),
-                          VoletDeces: chkVoletDeces.Value,
-                          VisiteMedicaleRequise: chkVoletDeces.Value && chkVMRequise.Value,
-                          Commentaires: txtCommentaires.Text,
-                          DecisionTechnique: drpDecisionTech.Selected,
-                          DateDecisionTechnique: dteDecisionTech.SelectedDate,
-                          DateConvocationVM: dteConvocationVM.SelectedDate,
-                          DateVisiteMedicale: dteVisiteMedicale.SelectedDate,
-                          ResultatVM: drpResultatVM.Selected,
-                          Encaisse: chkEncaisse.Value,
-                          DateEncaissement: dteEncaissement.SelectedDate,
-                          ReferenceEncaissement: txtRefEncaissement.Text,
-                          NumeroPolice: Trim(txtNumeroPolice.Text),
-                          DateEditionPolice: dteEditionPolice.SelectedDate,
-                          DateTransmissionArchives: dteTransmissionArchives.SelectedDate,
-                          NumeroBoiteArchive: Trim(txtBoiteArchive.Text),
-                          EmplacementArchive: Trim(txtEmplacementArchive.Text)
-                      }
-                  )
-              );
-              // 2. On vérifie les règles de passage vers l'étape choisie
-              With(
-                  {
-                      ancien: varDossier.Statut.Value,
-                      cible: drpCible.Selected.Value,
-                      d: varDossier
-                  },
-                  With(
-                      {
-                          erreur: Switch(
-                              cible,
-                              "Acceptation technique",
-                                  If(IsBlank(d.AffecteA.Email), "Affectez d'abord le dossier à un gestionnaire."),
-                              "Visite médicale",
-                                  If(
-                                      !d.VoletDeces, "La visite médicale ne concerne que les contrats avec volet décès.",
-                                      IsBlank(d.DecisionTechnique.Value) || d.DecisionTechnique.Value = "Refusé",
-                                      "Renseignez une décision technique favorable avant l'envoi en visite médicale."
-                                  ),
-                              "Attente encaissement",
-                                  If(
-                                      ancien = "Acceptation technique" && d.VisiteMedicaleRequise,
-                                      "Contrat avec volet décès et visite médicale requise : passez d'abord par l'étape Visite médicale.",
-                                      !(d.DecisionTechnique.Value in ["Accepté", "Accepté avec surprime"]),
-                                      "La décision technique doit être Accepté ou Accepté avec surprime.",
-                                      ancien = "Visite médicale" && IsBlank(d.DateVisiteMedicale),
-                                      "Saisissez la date de la visite médicale.",
-                                      ancien = "Visite médicale" && !(d.ResultatVM.Value in ["Favorable", "Favorable avec surprime"]),
-                                      "Le résultat de la visite médicale doit être favorable. Sinon, résiliez pour refus médical."
-                                  ),
-                              "Police éditée",
-                                  If(
-                                      !d.Encaisse, "Prime non encaissée : la police ne peut pas être éditée.",
-                                      IsBlank(d.NumeroPolice), "Saisissez le numéro de police.",
-                                      IsBlank(d.DateEditionPolice), "Saisissez la date d'édition de la police."
-                                  ),
-                              "Transmis aux archives",
-                                  If(IsBlank(d.DateTransmissionArchives), "Saisissez la date de transmission aux archives."),
-                              "Archivé",
-                                  If(IsBlank(d.NumeroBoiteArchive), "Saisissez le numéro de boîte d'archive."),
-                              "Suspendu",
-                                  If(IsBlank(drpMotifSuspension.Selected.Value), "Choisissez un motif de suspension."),
-                              "Résilié",
-                                  If(IsBlank(drpMotifResiliation.Selected.Value), "Choisissez un motif de résiliation."),
-                              If(IsBlank(cible), "Choisissez une étape.")
-                          )
-                      },
-                      If(
-                          !IsBlank(erreur),
-                          Notify(erreur, NotificationType.Error),
-
-                          // 3. Changement de statut + trace dans l'historique
-                          Set(
-                              varDossier,
-                              Patch(
-                                  Bulletins,
-                                  d,
-                                  {
-                                      Statut: {Value: cible},
-                                      DateChangementStatut: Now(),
-                                      StatutAvantInterruption: If(cible in ["Suspendu", "Résilié"] && ancien <> "Suspendu", ancien, d.StatutAvantInterruption),
-                                      DateSuspension: If(cible = "Suspendu", Today(), d.DateSuspension),
-                                      MotifSuspension: If(cible = "Suspendu", drpMotifSuspension.Selected, d.MotifSuspension),
-                                      DateResiliation: If(cible = "Résilié", Today(), d.DateResiliation),
-                                      MotifResiliation: If(cible = "Résilié", drpMotifResiliation.Selected, d.MotifResiliation)
-                                  }
-                              )
-                          );
+              =// 1. On enregistre ce qui a été saisi dans les onglets
+              If(
+                  If(
+                  EstResponsable && !IsBlank(cmbCodeProduit.Selected) && Upper(Substitute(cmbCodeProduit.Selected.Title, ".", "") & "." & Trim(txtSuffixe.Text)) <> varDossier.Title &&
+                  !IsBlank(LookUp(Bulletins, Title = Upper(Substitute(cmbCodeProduit.Selected.Title, ".", "") & "." & Trim(txtSuffixe.Text)), ID)),
+                  Notify("Le n° de police " & Upper(Substitute(cmbCodeProduit.Selected.Title, ".", "") & "." & Trim(txtSuffixe.Text)) & " existe déjà.", NotificationType.Error); false,
+                  IfError(
+                      Set(
+                          varDossier,
                           Patch(
-                              HistoriqueBulletins,
-                              Defaults(HistoriqueBulletins),
+                              Bulletins,
+                              varDossier,
                               {
-                                  Title: d.Title,
-                                  BulletinId: d.ID,
-                                  AncienStatut: ancien,
-                                  NouveauStatut: cible,
-                                  DateAction: Now(),
-                                  Acteur: MoiPersonne,
-                                  Commentaire: Switch(
-                                      cible,
-                                      "Suspendu", "Motif : " & drpMotifSuspension.Selected.Value & ". ",
-                                      "Résilié", "Motif : " & drpMotifResiliation.Selected.Value & ". ",
-                                      ""
-                                  ) & txtCommentaireAction.Text
+                                  Title: If(EstResponsable && !IsBlank(cmbCodeProduit.Selected) && !IsBlank(Trim(txtSuffixe.Text)), Upper(Substitute(cmbCodeProduit.Selected.Title, ".", "") & "." & Trim(txtSuffixe.Text)), varDossier.Title),
+                                  CodeProduit: If(EstResponsable && !IsBlank(cmbCodeProduit.Selected), Upper(Substitute(cmbCodeProduit.Selected.Title, ".", "")), varDossier.CodeProduit),
+                                  NumeroBIA: If(EstResponsable && !IsBlank(Trim(txtSuffixe.Text)), Upper(Trim(txtSuffixe.Text)), varDossier.NumeroBIA),
+                                  Famille: If(EstResponsable && !IsBlank(cmbCodeProduit.Selected), cmbCodeProduit.Selected.Famille.Value, varDossier.Famille),
+                                  NomSouscripteur: Upper(Trim(txtNom.Text)),
+                                  PrenomsSouscripteur: Trim(txtPrenoms.Text),
+                                  DateNaissance: dteNaissance.SelectedDate,
+                                  Telephone: Trim(txtTelephone.Text),
+                                  Reseau: Trim(txtReseau.Text),
+                                  DateReception: Coalesce(dteReception.SelectedDate, varDossier.DateReception),
+                                  CapitalAssure: Value(txtCapital.Text),
+                                  Prime: Value(txtPrime.Text),
+                                  VoletDeces: chkVoletDeces.Value,
+                                  Commentaires: txtCommentaires.Text,
+                                  AffecteAEmail: If(IsBlank(cmbAttribue.Selected), varDossier.AffecteAEmail, Lower(cmbAttribue.Selected.Email)),
+                                  DateConvocationVM: dteConvocationVM.SelectedDate,
+                                  DateVisiteMedicale: dteVisiteMedicale.SelectedDate,
+                                  ResultatVM: drpResultatVM.Selected,
+                                  DecisionTechnique: drpDecisionTech.Selected,
+                                  DateDecisionTechnique: dteDecisionTech.SelectedDate,
+                                  ModePaiement: drpModePaiement.Selected,
+                                  OrganismePayeur: Trim(txtOrganisme.Text),
+                                  Placard: Trim(txtPlacard.Text),
+                                  NumeroBoite: Trim(txtBoite.Text),
+                                  Encaisse: chkEncaisse.Value,
+                                  DateEncaissement: dteEncaissement.SelectedDate,
+                                  ReferenceEncaissement: Trim(txtRefEncaissement.Text),
+                                  DateEditionPolice: dteEditionPolice.SelectedDate,
+                                  DateTransmissionArchives: dteTransmissionArchives.SelectedDate,
+                                  Numerise: chkNumerise.Value,
+                                  DateArchivage: dteArchivage.SelectedDate,
+                                  EmplacementArchive: Trim(txtEmplacementArchive.Text)
                               }
-                          );
-                          Reset(drpCible);
-                          Reset(drpMotifSuspension);
-                          Reset(drpMotifResiliation);
-                          Reset(txtCommentaireAction);
-                          Notify("Dossier " & d.Title & " : " & ancien & " vers " & cible, NotificationType.Success)
+                          )
+                      );
+                      true,
+                      Notify("Enregistrement impossible : " & FirstError.Message, NotificationType.Error); false
+                  )
+              ),
+                  // 2. On vérifie les règles de passage vers l'étape choisie
+                  With(
+                      {ancien: varDossier.Statut.Value, cible: drpCible.Selected.Value, d: varDossier},
+                      With(
+                          {
+                              erreur: Switch(
+                                  cible,
+                                  "Visite médicale",
+                                      If(!d.VoletDeces, "La visite médicale ne concerne que les BIA avec volet décès."),
+                                  "Acceptation technique",
+                                      If(
+                                          IsBlank(d.AffecteAEmail), "Attribuez d'abord le BIA à un membre de l'équipe (onglet Visite médicale et acceptation).",
+                                          ancien = "Visite médicale" && IsBlank(d.DateVisiteMedicale), "Saisissez la date de la visite médicale.",
+                                          ancien = "Visite médicale" && !(d.ResultatVM.Value in ["Favorable", "Favorable avec surprime"]),
+                                          "Le résultat de la visite médicale doit être favorable. Sinon, résiliez pour refus médical."
+                                      ),
+                                  "Attente encaissement",
+                                      If(
+                                          !(d.DecisionTechnique.Value in ["Accepté", "Accepté avec surprime"]), "La décision technique doit être Accepté ou Accepté avec surprime.",
+                                          IsBlank(d.ModePaiement.Value), "Choisissez le mode de paiement (APB, OPS ou OVP) dans l'onglet Classement.",
+                                          IsBlank(d.OrganismePayeur), If(d.ModePaiement.Value = "OPS", "Indiquez l'entreprise payeuse.", "Indiquez la banque (organisme payeur)."),
+                                          d.ModePaiement.Value = "APB" && (IsBlank(d.Placard) || IsBlank(d.NumeroBoite)), "APB : indiquez le placard et le n° de la boîte de classement."
+                                      ),
+                                  "Édition police",
+                                      If(!d.Encaisse || IsBlank(d.DateEncaissement), "La prime doit être encaissée (case cochée et date) avant l'envoi à l'édition."),
+                                  "Transmis aux archives",
+                                      If(IsBlank(d.DateEditionPolice), "Saisissez la date d'édition de la police."),
+                                  "Archivé",
+                                      If(!d.Numerise, "Cochez Numérisé avant l'archivage.", IsBlank(d.EmplacementArchive), "Indiquez l'emplacement aux archives (boîte, rayon)."),
+                                  "Suspendu",
+                                      If(IsBlank(drpMotifSuspension.Selected.Value), "Choisissez un motif de suspension."),
+                                  "Résilié",
+                                      If(IsBlank(drpMotifResiliation.Selected.Value), "Choisissez un motif de résiliation."),
+                                  If(IsBlank(cible), "Choisissez une étape.")
+                              ),
+                              detenteur: Coalesce(
+                                  Switch(
+                                      cible,
+                                      "Production validée", MoiEmail,
+                                      "Visite médicale", EmailMedical,
+                                      "Acceptation technique", d.AffecteAEmail,
+                                      "Attente encaissement", d.AffecteAEmail,
+                                      "Édition police", EmailEdition,
+                                      "Transmis aux archives", EmailArchives,
+                                      "Archivé", EmailArchives,
+                                      d.DetenteurEmail
+                                  ),
+                                  d.DetenteurEmail
+                              )
+                          },
+                          If(
+                              !IsBlank(erreur),
+                              Notify(erreur, NotificationType.Error),
+
+                              // 3. Changement d'étape, nouveau détenteur, trace dans l'historique
+                              Set(
+                                  varDossier,
+                                  Patch(
+                                      Bulletins,
+                                      d,
+                                      {
+                                          Statut: {Value: cible},
+                                          DateChangementStatut: Now(),
+                                          DetenteurEmail: detenteur,
+                                          StatutAvantInterruption: If(cible in ["Suspendu", "Résilié"] && ancien <> "Suspendu", ancien, d.StatutAvantInterruption),
+                                          DateSuspension: If(cible in StatutsSuspensifs && !(ancien in StatutsSuspensifs), Today(), d.DateSuspension),
+                                          MotifSuspension: If(cible = "Suspendu", drpMotifSuspension.Selected, cible = "Visite médicale", {Value: "Visite médicale"}, d.MotifSuspension),
+                                          DateTransmissionArchives: If(cible = "Transmis aux archives" && IsBlank(d.DateTransmissionArchives), Today(), d.DateTransmissionArchives),
+                                          DateArchivage: If(cible = "Archivé" && IsBlank(d.DateArchivage), Today(), d.DateArchivage),
+                                          DateResiliation: If(cible = "Résilié", Today(), d.DateResiliation),
+                                          MotifResiliation: If(cible = "Résilié", drpMotifResiliation.Selected, d.MotifResiliation)
+                                      }
+                                  )
+                              );
+                              Collect(
+                                  HistoriqueBulletins,
+                                  {
+                                      Title: d.Title,
+                                      BulletinId: d.ID,
+                                      Action: "Passage à l'étape " & cible,
+                                      AncienStatut: ancien,
+                                      NouveauStatut: cible,
+                                      DateAction: Now(),
+                                      ActeurEmail: MoiEmail,
+                                      ActeurNom: Coalesce(MonProfil.Title, User().FullName),
+                                      DetenteurEmail: detenteur,
+                                      Commentaire: Switch(
+                                          cible,
+                                          "Suspendu", "Motif : " & drpMotifSuspension.Selected.Value & ". ",
+                                          "Résilié", "Motif : " & drpMotifResiliation.Selected.Value & ". ",
+                                          ""
+                                      ) & txtCommentaireAction.Text
+                                  }
+                              );
+                              Reset(drpCible); Reset(drpMotifSuspension); Reset(drpMotifResiliation); Reset(txtCommentaireAction);
+                              Notify(d.Title & " : " & ancien & " vers " & cible & ". Le BIA est maintenant chez " & Coalesce(LookUp(colEquipe, Email = detenteur).Title, detenteur, "-") & ".", NotificationType.Success)
+                          )
                       )
                   )
               )
-
-      # -- Historique
+            Fill: =If(drpCible.Selected.Value = "Résilié", CouleurDanger, drpCible.Selected.Value = "Suspendu", CouleurAlerte, CouleurSucces)
+            Color: =Color.White
+            Size: =12
+            Visible: =drpCible.Visible
+            DisplayMode: =If(IsBlank(drpCible.Selected.Value), DisplayMode.Disabled, DisplayMode.Edit)
+            X: =950
+            Y: =430
+            Width: =recPanneauDroit.Width - 32
+            Height: =42
       - lblSectionHistorique:
           Control: Label@2.5.1
           Properties:
-            Text: ="Historique"
+            Text: |-
+              ="Historique : qui a fait quoi"
             Color: =CouleurPrimaire
             Size: =14
             FontWeight: =FontWeight.Semibold
             X: =950
-            Y: =478
+            Y: =482
             Width: =recPanneauDroit.Width - 32
             Height: =28
       - galHistorique:
@@ -901,20 +1362,20 @@ Screens:
           Variant: Vertical
           Properties:
             Items: =SortByColumns(Filter(HistoriqueBulletins, BulletinId = varDossier.ID), "DateAction", SortOrder.Descending)
-            TemplateSize: =62
+            TemplateSize: =64
             TemplatePadding: =0
             X: =942
-            Y: =506
+            Y: =510
             Width: =recPanneauDroit.Width - 16
-            Height: =Parent.Height - 530
+            Height: =Parent.Height - 534
           Children:
-            - lblHistoStatut:
+            - lblHistoAction:
                 Control: Label@2.5.1
                 Properties:
-                  Text: =If(IsBlank(ThisItem.AncienStatut), ThisItem.NouveauStatut, ThisItem.AncienStatut & " > " & ThisItem.NouveauStatut)
-                  Color: =Coalesce(LookUp(Etapes, Statut = ThisItem.NouveauStatut).Couleur, CouleurTexte)
+                  Text: =ThisItem.Action
+                  Color: =If(ThisItem.AncienStatut = ThisItem.NouveauStatut, CouleurTexte, Coalesce(LookUp(Etapes, Statut = ThisItem.NouveauStatut).Couleur, CouleurTexteDoux))
+                  Size: =11
                   FontWeight: =FontWeight.Semibold
-                  Size: =12
                   X: =8
                   Y: =2
                   Width: =Parent.TemplateWidth - 16
@@ -922,11 +1383,11 @@ Screens:
             - lblHistoQui:
                 Control: Label@2.5.1
                 Properties:
-                  Text: =Text(ThisItem.DateAction, "dd/mm/yyyy hh:mm") & "  ·  " & ThisItem.Acteur.DisplayName
+                  Text: =Text(ThisItem.DateAction, "dd/mm/yyyy hh:mm") & "  ·  par " & Coalesce(ThisItem.ActeurNom, ThisItem.ActeurEmail) & "  ·  BIA chez " & Coalesce(LookUp(colEquipe, Email = ThisItem.DetenteurEmail).Title, ThisItem.DetenteurEmail, "-")
                   Color: =CouleurTexteDoux
-                  Size: =10
+                  Size: =9
                   X: =8
-                  Y: =20
+                  Y: =22
                   Width: =Parent.TemplateWidth - 16
                   Height: =18
             - lblHistoCommentaire:
@@ -934,15 +1395,16 @@ Screens:
                 Properties:
                   Text: =ThisItem.Commentaire
                   Color: =CouleurTexte
-                  Size: =10
+                  Size: =9
                   X: =8
-                  Y: =38
+                  Y: =40
                   Width: =Parent.TemplateWidth - 16
                   Height: =20
             - recHistoSep:
                 Control: Rectangle@2.3.0
                 Properties:
                   Fill: =CouleurBordure
+                  X: =0
                   Y: =Parent.TemplateHeight - 1
                   Width: =Parent.TemplateWidth
                   Height: =1

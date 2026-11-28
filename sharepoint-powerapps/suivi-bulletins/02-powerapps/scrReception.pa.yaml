@@ -1,4 +1,4 @@
-# Saisie de la réception physique d'un bulletin venant du réseau commercial.
+# Saisie d'un BIA : n° de police = code produit + "." + suite, rattaché à son lot de transmission.
 Screens:
   scrReception:
     Properties:
@@ -8,6 +8,8 @@ Screens:
           Control: Rectangle@2.3.0
           Properties:
             Fill: =CouleurPrimaire
+            X: =0
+            Y: =0
             Width: =Parent.Width
             Height: =64
       - icoRetourRec:
@@ -23,451 +25,495 @@ Screens:
       - lblTitreRec:
           Control: Label@2.5.1
           Properties:
-            Text: ="Réception d'un bulletin d'adhésion"
+            Text: ="Saisie d'un BIA reçu"
             Color: =Color.White
-            Size: =20
+            Size: =19
             FontWeight: =FontWeight.Semibold
             X: =64
-            Width: =700
+            Y: =0
+            Width: =900
             Height: =64
-
-      # ===== Colonne 1 : réception =========================================
-      - lblSectionRec1:
+      - lblRecSec1:
           Control: Label@2.5.1
           Properties:
-            Text: ="Réception"
+            Text: ="Réception et identification"
             Color: =CouleurPrimaire
-            Size: =15
+            Size: =14
             FontWeight: =FontWeight.Semibold
             X: =24
-            Y: =80
+            Y: =76
+            Width: =420
+            Height: =28
+      - lblRecLot:
+          Control: Label@2.5.1
+          Properties:
+            Text: ="Lot / fichier de transmission"
+            Color: =CouleurTexteDoux
+            Size: =11
+            X: =24
+            Y: =108
+            Width: =420
+            Height: =20
+      - cmbRecLot:
+          Control: Classic/ComboBox@2.4.0
+          Properties:
+            Items: =Filter(LotsTransmission, StatutLot.Value = "En contrôle" || StatutLot.Value = "Écart signalé")
+            DisplayFields: =["Title"]
+            SearchFields: =["Title"]
+            SelectMultiple: =false
+            InputTextPlaceholder: ="Choisir le lot (conseillé)"
+            DefaultSelectedItems: =Filter(LotsTransmission, ID = varLotSaisie.ID)
+            X: =24
+            Y: =128
+            Width: =420
+            Height: =36
+      - lblRecProduit:
+          Control: Label@2.5.1
+          Properties:
+            Text: ="Code produit *"
+            Color: =CouleurTexteDoux
+            Size: =11
+            X: =24
+            Y: =174
+            Width: =200
+            Height: =20
+      - cmbRecProduit:
+          Control: Classic/ComboBox@2.4.0
+          Properties:
+            Items: =Filter(Produits, Actif)
+            DisplayFields: =["Title", "Libelle"]
+            SearchFields: =["Title", "Libelle"]
+            SelectMultiple: =false
+            InputTextPlaceholder: ="ex. VSE2"
+            DefaultSelectedItems: =Blank()
+            X: =24
+            Y: =194
+            Width: =200
+            Height: =36
+      - lblRecSuffixe:
+          Control: Label@2.5.1
+          Properties:
+            Text: ="Suite du n° de police *"
+            Color: =CouleurTexteDoux
+            Size: =11
+            X: =244
+            Y: =174
+            Width: =200
+            Height: =20
+      - txtRecSuffixe:
+          Control: Classic/TextInput@2.3.2
+          Properties:
+            Default: =""
+            Size: =12
+            HintText: ="chiffres / lettres"
+            X: =244
+            Y: =194
+            Width: =200
+            Height: =36
+      - lblRecPolice:
+          Control: Label@2.5.1
+          Properties:
+            Text: |-
+              =If(IsBlank(cmbRecProduit.Selected), "Choisissez le code produit", "N° de police : " & Upper(Substitute(cmbRecProduit.Selected.Title, ".", "") & "." & Trim(txtRecSuffixe.Text)) & "   ·   " & cmbRecProduit.Selected.Famille.Value)
+            Color: =CouleurPrimaire
+            Size: =13
+            FontWeight: =FontWeight.Semibold
+            X: =24
+            Y: =236
             Width: =420
             Height: =30
-      - lblRecNumero:
-          Control: Label@2.5.1
-          Properties:
-            Text: ="N° de bulletin *"
-            Color: =CouleurTexte
-            Size: =12
-            X: =24
-            Y: =116
-            Width: =420
-            Height: =22
-      - txtRecNumero:
-          Control: Classic/TextInput@2.3.2
-          Properties:
-            Default: =""
-            HintText: ="Numéro imprimé sur le bulletin"
-            Size: =13
-            X: =24
-            Y: =138
-            Width: =420
-            Height: =38
-      - lblRecBordereau:
-          Control: Label@2.5.1
-          Properties:
-            Text: ="N° de bordereau du réseau"
-            Color: =CouleurTexte
-            Size: =12
-            X: =24
-            Y: =186
-            Width: =420
-            Height: =22
-      - txtRecBordereau:
-          Control: Classic/TextInput@2.3.2
-          Properties:
-            Default: =""
-            Size: =13
-            X: =24
-            Y: =208
-            Width: =420
-            Height: =38
       - lblRecDate:
           Control: Label@2.5.1
           Properties:
             Text: ="Date de réception *"
-            Color: =CouleurTexte
-            Size: =12
+            Color: =CouleurTexteDoux
+            Size: =11
             X: =24
-            Y: =256
-            Width: =420
-            Height: =22
+            Y: =274
+            Width: =200
+            Height: =20
       - dteRecReception:
           Control: Classic/DatePicker@2.6.0
           Properties:
-            DefaultDate: =Today()
+            DefaultDate: =Coalesce(cmbRecLot.Selected.DateReception, Today())
             Format: =DateTimeFormat.ShortDate
-            Size: =13
+            Size: =12
             X: =24
-            Y: =278
-            Width: =420
-            Height: =38
+            Y: =294
+            Width: =200
+            Height: =36
       - lblRecReseau:
           Control: Label@2.5.1
           Properties:
-            Text: ="Réseau commercial *"
-            Color: =CouleurTexte
-            Size: =12
-            X: =24
-            Y: =326
-            Width: =420
-            Height: =22
-      - drpRecReseau:
-          Control: Classic/DropDown@2.3.1
-          Properties:
-            Items: =Choices(Bulletins.ReseauCommercial)
-            AllowEmptySelection: =true
-            Default: =""
-            Size: =13
-            X: =24
-            Y: =348
-            Width: =420
-            Height: =38
-      - lblRecApporteur:
-          Control: Label@2.5.1
-          Properties:
-            Text: ="Apporteur (nom ou code)"
-            Color: =CouleurTexte
-            Size: =12
-            X: =24
-            Y: =396
-            Width: =420
-            Height: =22
-      - txtRecApporteur:
+            Text: ="Réseau / apporteur"
+            Color: =CouleurTexteDoux
+            Size: =11
+            X: =244
+            Y: =274
+            Width: =200
+            Height: =20
+      - txtRecReseau:
           Control: Classic/TextInput@2.3.2
           Properties:
-            Default: =""
-            Size: =13
-            X: =24
-            Y: =418
-            Width: =420
-            Height: =38
-      - lblRecProduit:
+            Default: =cmbRecLot.Selected.Reseau
+            Size: =12
+            X: =244
+            Y: =294
+            Width: =200
+            Height: =36
+      - lblRecCompteLot:
           Control: Label@2.5.1
           Properties:
-            Text: ="Produit *"
+            Text: |-
+              =If(IsBlank(cmbRecLot.Selected), "", "Déjà saisis dans ce lot : " & CountRows(Filter(Bulletins, LotId = cmbRecLot.Selected.ID)) & " / " & cmbRecLot.Selected.NbAnnonces)
             Color: =CouleurTexte
             Size: =12
             X: =24
-            Y: =466
+            Y: =340
             Width: =420
-            Height: =22
-      - drpRecProduit:
-          Control: Classic/DropDown@2.3.1
-          Properties:
-            Items: =Choices(Bulletins.Produit)
-            AllowEmptySelection: =true
-            Default: =""
-            Size: =13
-            X: =24
-            Y: =488
-            Width: =420
-            Height: =38
-
-      # ===== Colonne 2 : souscripteur ======================================
-      - lblSectionRec2:
+            Height: =26
+      - lblRecSec2:
           Control: Label@2.5.1
           Properties:
             Text: ="Souscripteur"
             Color: =CouleurPrimaire
-            Size: =15
+            Size: =14
             FontWeight: =FontWeight.Semibold
             X: =472
-            Y: =80
+            Y: =76
             Width: =420
-            Height: =30
+            Height: =28
       - lblRecNom:
           Control: Label@2.5.1
           Properties:
             Text: ="Nom *"
-            Color: =CouleurTexte
-            Size: =12
+            Color: =CouleurTexteDoux
+            Size: =11
             X: =472
-            Y: =116
+            Y: =108
             Width: =420
-            Height: =22
+            Height: =20
       - txtRecNom:
           Control: Classic/TextInput@2.3.2
           Properties:
             Default: =""
-            Size: =13
+            Size: =12
             X: =472
-            Y: =138
+            Y: =128
             Width: =420
-            Height: =38
+            Height: =36
       - lblRecPrenoms:
           Control: Label@2.5.1
           Properties:
             Text: ="Prénoms"
-            Color: =CouleurTexte
-            Size: =12
+            Color: =CouleurTexteDoux
+            Size: =11
             X: =472
-            Y: =186
+            Y: =174
             Width: =420
-            Height: =22
+            Height: =20
       - txtRecPrenoms:
           Control: Classic/TextInput@2.3.2
           Properties:
             Default: =""
-            Size: =13
+            Size: =12
             X: =472
-            Y: =208
+            Y: =194
             Width: =420
-            Height: =38
+            Height: =36
       - lblRecNaissance:
           Control: Label@2.5.1
           Properties:
             Text: ="Date de naissance"
-            Color: =CouleurTexte
-            Size: =12
+            Color: =CouleurTexteDoux
+            Size: =11
             X: =472
-            Y: =256
-            Width: =420
-            Height: =22
+            Y: =240
+            Width: =200
+            Height: =20
       - dteRecNaissance:
           Control: Classic/DatePicker@2.6.0
           Properties:
             DefaultDate: =Blank()
             Format: =DateTimeFormat.ShortDate
-            Size: =13
+            Size: =12
             X: =472
-            Y: =278
-            Width: =420
-            Height: =38
-      - lblRecTelephone:
+            Y: =260
+            Width: =200
+            Height: =36
+      - lblRecTel:
           Control: Label@2.5.1
           Properties:
             Text: ="Téléphone"
-            Color: =CouleurTexte
-            Size: =12
-            X: =472
-            Y: =326
-            Width: =420
-            Height: =22
+            Color: =CouleurTexteDoux
+            Size: =11
+            X: =692
+            Y: =240
+            Width: =200
+            Height: =20
       - txtRecTelephone:
           Control: Classic/TextInput@2.3.2
           Properties:
             Default: =""
-            Size: =13
-            X: =472
-            Y: =348
-            Width: =420
-            Height: =38
+            Size: =12
+            X: =692
+            Y: =260
+            Width: =200
+            Height: =36
       - lblRecCapital:
           Control: Label@2.5.1
           Properties:
             Text: ="Capital assuré"
-            Color: =CouleurTexte
-            Size: =12
+            Color: =CouleurTexteDoux
+            Size: =11
             X: =472
-            Y: =396
+            Y: =306
             Width: =200
-            Height: =22
+            Height: =20
       - txtRecCapital:
           Control: Classic/TextInput@2.3.2
           Properties:
             Default: =""
+            Size: =12
             Format: =TextFormat.Number
-            Size: =13
             X: =472
-            Y: =418
+            Y: =326
             Width: =200
-            Height: =38
+            Height: =36
       - lblRecPrime:
           Control: Label@2.5.1
           Properties:
-            Text: ="Prime annuelle"
-            Color: =CouleurTexte
-            Size: =12
+            Text: ="Prime"
+            Color: =CouleurTexteDoux
+            Size: =11
             X: =692
-            Y: =396
+            Y: =306
             Width: =200
-            Height: =22
+            Height: =20
       - txtRecPrime:
           Control: Classic/TextInput@2.3.2
           Properties:
             Default: =""
+            Size: =12
             Format: =TextFormat.Number
-            Size: =13
             X: =692
-            Y: =418
+            Y: =326
             Width: =200
-            Height: =38
-
-      # ===== Colonne 3 : traitement ========================================
-      - lblSectionRec3:
+            Height: =36
+      - lblRecSec3:
           Control: Label@2.5.1
           Properties:
             Text: ="Traitement"
             Color: =CouleurPrimaire
-            Size: =15
+            Size: =14
             FontWeight: =FontWeight.Semibold
             X: =920
-            Y: =80
+            Y: =76
             Width: =420
-            Height: =30
-      - lblRecGestionnaire:
-          Control: Label@2.5.1
-          Properties:
-            Text: ="Affecter à un gestionnaire"
-            Color: =CouleurTexte
-            Size: =12
-            X: =920
-            Y: =116
-            Width: =420
-            Height: =22
-      - cmbRecGestionnaire:
-          Control: Classic/ComboBox@2.4.0
-          Properties:
-            Items: =Filter(EquipeProduction, Actif)
-            DisplayFields: =["Title"]
-            SearchFields: =["Title"]
-            SelectMultiple: =false
-            InputTextPlaceholder: ="Choisir un membre de l'équipe"
-            DefaultSelectedItems: =Blank()
-            X: =920
-            Y: =138
-            Width: =420
-            Height: =38
+            Height: =28
       - chkRecVoletDeces:
           Control: Classic/CheckBox@2.1.0
           Properties:
-            Text: ="Le contrat comporte un volet décès"
-            Default: =false
-            Size: =13
+            Text: ="Le BIA comporte un volet décès"
+            Default: =cmbRecProduit.Selected.VoletDeces
+            Size: =12
+            X: =920
+            Y: =108
+            Width: =420
+            Height: =34
+      - lblRecAideDeces:
+          Control: Label@2.5.1
+          Properties:
+            Text: |-
+              =If(chkRecVoletDeces.Value, "Après validation de la production, ce BIA sera suspendu pour visite médicale.", "Sans visite médicale : il sera attribué à un gestionnaire pour l'acceptation technique.")
+            Color: =CouleurTexteDoux
+            Size: =11
+            Wrap: =true
+            X: =920
+            Y: =144
+            Width: =420
+            Height: =44
+      - lblRecComment:
+          Control: Label@2.5.1
+          Properties:
+            Text: ="Commentaire (pièces jointes, anomalies...)"
+            Color: =CouleurTexteDoux
+            Size: =11
             X: =920
             Y: =196
             Width: =420
-            Height: =36
-      - chkRecVMRequise:
-          Control: Classic/CheckBox@2.1.0
-          Properties:
-            Text: ="Visite médicale requise"
-            Default: =chkRecVoletDeces.Value
-            DisplayMode: =If(chkRecVoletDeces.Value, DisplayMode.Edit, DisplayMode.Disabled)
-            Size: =13
-            X: =920
-            Y: =236
-            Width: =420
-            Height: =36
-      - lblRecCommentaire:
-          Control: Label@2.5.1
-          Properties:
-            Text: ="Commentaire (pièces jointes au bulletin, anomalies...)"
-            Color: =CouleurTexte
-            Size: =12
-            X: =920
-            Y: =286
-            Width: =420
-            Height: =22
+            Height: =20
       - txtRecCommentaire:
           Control: Classic/TextInput@2.3.2
           Properties:
             Default: =""
+            Size: =12
             Mode: =TextMode.MultiLine
-            Size: =13
             X: =920
-            Y: =308
+            Y: =216
             Width: =420
-            Height: =218
-
-      # ===== Boutons =======================================================
+            Height: =150
       - btnRecAnnuler:
           Control: Classic/Button@2.2.0
           Properties:
             Text: ="Annuler"
-            OnSelect: |-
-              =Reset(txtRecNumero); Reset(txtRecBordereau); Reset(dteRecReception); Reset(drpRecReseau);
-              Reset(txtRecApporteur); Reset(drpRecProduit); Reset(txtRecNom); Reset(txtRecPrenoms);
-              Reset(dteRecNaissance); Reset(txtRecTelephone); Reset(txtRecCapital); Reset(txtRecPrime);
-              Reset(cmbRecGestionnaire); Reset(chkRecVoletDeces); Reset(chkRecVMRequise); Reset(txtRecCommentaire);
-              Back()
+            OnSelect: =Reset(txtRecSuffixe); Reset(txtRecNom); Reset(txtRecPrenoms); Reset(dteRecNaissance); Reset(txtRecTelephone); Reset(txtRecCapital); Reset(txtRecPrime); Reset(chkRecVoletDeces); Reset(txtRecCommentaire); Back()
             Fill: =Color.White
-            Color: =CouleurTexte
-            BorderColor: =CouleurBordure
+            Color: =CouleurTexteDoux
+            Size: =12
+            BorderColor: =CouleurTexteDoux
             BorderThickness: =1
-            Size: =13
-            X: =Parent.Width - 464
-            Y: =Parent.Height - 76
+            X: =Parent.Width - 704
+            Y: =Parent.Height - 72
             Width: =200
-            Height: =48
+            Height: =46
+      - btnRecSuivant:
+          Control: Classic/Button@2.2.0
+          Properties:
+            Text: ="Enregistrer et saisir le suivant"
+            OnSelect: |-
+              =With(
+                  {police: Upper(Substitute(cmbRecProduit.Selected.Title, ".", "") & "." & Trim(txtRecSuffixe.Text))},
+                  If(
+                      IsBlank(cmbRecProduit.Selected) || IsBlank(Trim(txtRecSuffixe.Text)) || IsBlank(Trim(txtRecNom.Text)) || IsBlank(dteRecReception.SelectedDate),
+                      Notify("Obligatoire : code produit, suffixe du n° de police, nom du souscripteur, date de réception.", NotificationType.Error),
+
+                      !IsMatch(Trim(txtRecSuffixe.Text), "^[A-Za-z0-9/-]+$"),
+                      Notify("Le suffixe ne contient que des lettres et des chiffres. Ne tapez pas le point : il est ajouté après le code produit.", NotificationType.Error),
+
+                      !IsBlank(LookUp(Bulletins, Title = police, ID)),
+                      Notify("Le n° de police " & police & " est déjà enregistré.", NotificationType.Error),
+
+                      Set(
+                          varDossier,
+                          Patch(
+                              Bulletins,
+                              Defaults(Bulletins),
+                              {
+                                  Title: police,
+                                  CodeProduit: Upper(Substitute(cmbRecProduit.Selected.Title, ".", "")),
+                                  NumeroBIA: Upper(Trim(txtRecSuffixe.Text)),
+                                  Famille: cmbRecProduit.Selected.Famille.Value,
+                                  LotId: cmbRecLot.Selected.ID,
+                                  RefLot: cmbRecLot.Selected.Title,
+                                  DateReception: dteRecReception.SelectedDate,
+                                  Reseau: Trim(txtRecReseau.Text),
+                                  SaisiParEmail: MoiEmail,
+                                  NomSouscripteur: Upper(Trim(txtRecNom.Text)),
+                                  PrenomsSouscripteur: Trim(txtRecPrenoms.Text),
+                                  DateNaissance: dteRecNaissance.SelectedDate,
+                                  Telephone: Trim(txtRecTelephone.Text),
+                                  CapitalAssure: Value(txtRecCapital.Text),
+                                  Prime: Value(txtRecPrime.Text),
+                                  VoletDeces: chkRecVoletDeces.Value,
+                                  Statut: {Value: "Reçu"},
+                                  DateChangementStatut: Now(),
+                                  DetenteurEmail: Coalesce(EmailResponsable, MoiEmail),
+                                  Commentaires: txtRecCommentaire.Text
+                              }
+                          )
+                      );
+                      Collect(
+                          HistoriqueBulletins,
+                          {
+                              Title: varDossier.Title,
+                              BulletinId: varDossier.ID,
+                              Action: "Réception physique" & If(IsBlank(cmbRecLot.Selected), "", " (lot " & cmbRecLot.Selected.Title & ")"),
+                              AncienStatut: "",
+                              NouveauStatut: "Reçu",
+                              DateAction: Now(),
+                              ActeurEmail: MoiEmail,
+                              ActeurNom: Coalesce(MonProfil.Title, User().FullName),
+                              DetenteurEmail: varDossier.DetenteurEmail,
+                              Commentaire: txtRecCommentaire.Text
+                          }
+                      );
+                      Notify("BIA " & varDossier.Title & " enregistré.", NotificationType.Success);
+                      Reset(txtRecSuffixe); Reset(txtRecNom); Reset(txtRecPrenoms); Reset(dteRecNaissance); Reset(txtRecTelephone); Reset(txtRecCapital); Reset(txtRecPrime); Reset(chkRecVoletDeces); Reset(txtRecCommentaire);
+                      SetFocus(txtRecSuffixe)
+                  )
+              )
+            Fill: =Color.White
+            Color: =CouleurSucces
+            Size: =12
+            BorderColor: =CouleurSucces
+            BorderThickness: =1
+            X: =Parent.Width - 492
+            Y: =Parent.Height - 72
+            Width: =250
+            Height: =46
+            DisplayMode: =If(IsBlank(MonProfil), DisplayMode.Disabled, DisplayMode.Edit)
       - btnRecEnregistrer:
           Control: Classic/Button@2.2.0
           Properties:
-            Text: ="Enregistrer la réception"
+            Text: ="Enregistrer"
+            OnSelect: |-
+              =With(
+                  {police: Upper(Substitute(cmbRecProduit.Selected.Title, ".", "") & "." & Trim(txtRecSuffixe.Text))},
+                  If(
+                      IsBlank(cmbRecProduit.Selected) || IsBlank(Trim(txtRecSuffixe.Text)) || IsBlank(Trim(txtRecNom.Text)) || IsBlank(dteRecReception.SelectedDate),
+                      Notify("Obligatoire : code produit, suffixe du n° de police, nom du souscripteur, date de réception.", NotificationType.Error),
+
+                      !IsMatch(Trim(txtRecSuffixe.Text), "^[A-Za-z0-9/-]+$"),
+                      Notify("Le suffixe ne contient que des lettres et des chiffres. Ne tapez pas le point : il est ajouté après le code produit.", NotificationType.Error),
+
+                      !IsBlank(LookUp(Bulletins, Title = police, ID)),
+                      Notify("Le n° de police " & police & " est déjà enregistré.", NotificationType.Error),
+
+                      Set(
+                          varDossier,
+                          Patch(
+                              Bulletins,
+                              Defaults(Bulletins),
+                              {
+                                  Title: police,
+                                  CodeProduit: Upper(Substitute(cmbRecProduit.Selected.Title, ".", "")),
+                                  NumeroBIA: Upper(Trim(txtRecSuffixe.Text)),
+                                  Famille: cmbRecProduit.Selected.Famille.Value,
+                                  LotId: cmbRecLot.Selected.ID,
+                                  RefLot: cmbRecLot.Selected.Title,
+                                  DateReception: dteRecReception.SelectedDate,
+                                  Reseau: Trim(txtRecReseau.Text),
+                                  SaisiParEmail: MoiEmail,
+                                  NomSouscripteur: Upper(Trim(txtRecNom.Text)),
+                                  PrenomsSouscripteur: Trim(txtRecPrenoms.Text),
+                                  DateNaissance: dteRecNaissance.SelectedDate,
+                                  Telephone: Trim(txtRecTelephone.Text),
+                                  CapitalAssure: Value(txtRecCapital.Text),
+                                  Prime: Value(txtRecPrime.Text),
+                                  VoletDeces: chkRecVoletDeces.Value,
+                                  Statut: {Value: "Reçu"},
+                                  DateChangementStatut: Now(),
+                                  DetenteurEmail: Coalesce(EmailResponsable, MoiEmail),
+                                  Commentaires: txtRecCommentaire.Text
+                              }
+                          )
+                      );
+                      Collect(
+                          HistoriqueBulletins,
+                          {
+                              Title: varDossier.Title,
+                              BulletinId: varDossier.ID,
+                              Action: "Réception physique" & If(IsBlank(cmbRecLot.Selected), "", " (lot " & cmbRecLot.Selected.Title & ")"),
+                              AncienStatut: "",
+                              NouveauStatut: "Reçu",
+                              DateAction: Now(),
+                              ActeurEmail: MoiEmail,
+                              ActeurNom: Coalesce(MonProfil.Title, User().FullName),
+                              DetenteurEmail: varDossier.DetenteurEmail,
+                              Commentaire: txtRecCommentaire.Text
+                          }
+                      );
+                      Notify("BIA " & varDossier.Title & " enregistré.", NotificationType.Success);
+                      Reset(txtRecSuffixe); Reset(txtRecNom); Reset(txtRecPrenoms); Reset(dteRecNaissance); Reset(txtRecTelephone); Reset(txtRecCapital); Reset(txtRecPrime); Reset(chkRecVoletDeces); Reset(txtRecCommentaire);
+                      Navigate(scrDetail, ScreenTransition.None)
+                  )
+              )
             Fill: =CouleurSucces
             Color: =Color.White
-            Size: =13
-            X: =Parent.Width - 244
-            Y: =Parent.Height - 76
-            Width: =220
-            Height: =48
-            OnSelect: |-
-              =If(
-                  IsBlank(Trim(txtRecNumero.Text)) || IsBlank(Trim(txtRecNom.Text)) || IsBlank(dteRecReception.SelectedDate) ||
-                  IsBlank(drpRecReseau.Selected.Value) || IsBlank(drpRecProduit.Selected.Value),
-                  Notify("Champs obligatoires manquants (n° de bulletin, nom, date de réception, réseau, produit).", NotificationType.Error),
-
-                  !IsBlank(LookUp(Bulletins, Title = Upper(Trim(txtRecNumero.Text)), ID)),
-                  Notify("Le bulletin " & Upper(Trim(txtRecNumero.Text)) & " est déjà enregistré.", NotificationType.Error),
-
-                  Set(
-                      varDossier,
-                      Patch(
-                          Bulletins,
-                          Defaults(Bulletins),
-                          {
-                              Title: Upper(Trim(txtRecNumero.Text)),
-                              NumeroBordereau: Trim(txtRecBordereau.Text),
-                              DateReception: dteRecReception.SelectedDate,
-                              ReseauCommercial: drpRecReseau.Selected,
-                              Apporteur: Trim(txtRecApporteur.Text),
-                              Produit: drpRecProduit.Selected,
-                              NomSouscripteur: Upper(Trim(txtRecNom.Text)),
-                              PrenomsSouscripteur: Trim(txtRecPrenoms.Text),
-                              DateNaissance: dteRecNaissance.SelectedDate,
-                              Telephone: Trim(txtRecTelephone.Text),
-                              CapitalAssure: Value(txtRecCapital.Text),
-                              PrimeAnnuelle: Value(txtRecPrime.Text),
-                              VoletDeces: chkRecVoletDeces.Value,
-                              VisiteMedicaleRequise: chkRecVoletDeces.Value && chkRecVMRequise.Value,
-                              Statut: {Value: "Reçu"},
-                              DateChangementStatut: Now(),
-                              ReceptionnePar: MoiPersonne,
-                              AffecteA: If(
-                                  IsBlank(cmbRecGestionnaire.Selected),
-                                  Blank(),
-                                  {
-                                      '@odata.type': "#Microsoft.Azure.Connectors.SharePoint.SPListExpandedUser",
-                                      Claims: "i:0#.f|membership|" & Lower(cmbRecGestionnaire.Selected.Membre.Email),
-                                      DisplayName: cmbRecGestionnaire.Selected.Membre.DisplayName,
-                                      Email: cmbRecGestionnaire.Selected.Membre.Email,
-                                      Department: "",
-                                      JobTitle: "",
-                                      Picture: ""
-                                  }
-                              ),
-                              Commentaires: txtRecCommentaire.Text
-                          }
-                      )
-                  );
-                  Patch(
-                      HistoriqueBulletins,
-                      Defaults(HistoriqueBulletins),
-                      {
-                          Title: varDossier.Title,
-                          BulletinId: varDossier.ID,
-                          AncienStatut: "",
-                          NouveauStatut: "Reçu",
-                          DateAction: Now(),
-                          Acteur: MoiPersonne,
-                          Commentaire: "Réception physique du bulletin" & If(IsBlank(txtRecBordereau.Text), "", " (bordereau " & txtRecBordereau.Text & ")")
-                      }
-                  );
-                  Notify("Bulletin " & varDossier.Title & " enregistré.", NotificationType.Success);
-                  Reset(txtRecNumero); Reset(txtRecBordereau); Reset(dteRecReception); Reset(drpRecReseau);
-                  Reset(txtRecApporteur); Reset(drpRecProduit); Reset(txtRecNom); Reset(txtRecPrenoms);
-                  Reset(dteRecNaissance); Reset(txtRecTelephone); Reset(txtRecCapital); Reset(txtRecPrime);
-                  Reset(cmbRecGestionnaire); Reset(chkRecVoletDeces); Reset(chkRecVMRequise); Reset(txtRecCommentaire);
-                  Navigate(scrDetail, ScreenTransition.None)
-              )
+            Size: =12
+            DisplayMode: =If(IsBlank(MonProfil), DisplayMode.Disabled, DisplayMode.Edit)
+            X: =Parent.Width - 230
+            Y: =Parent.Height - 72
+            Width: =206
+            Height: =46

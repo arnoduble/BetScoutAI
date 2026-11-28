@@ -1,0 +1,324 @@
+# Gestion des acteurs : l'e-mail est composé à partir du nom et des prénoms.
+Screens:
+  scrEquipe:
+    Properties:
+      Fill: =CouleurFond
+    Children:
+      - recBandeauEq:
+          Control: Rectangle@2.3.0
+          Properties:
+            Fill: =CouleurPrimaire
+            X: =0
+            Y: =0
+            Width: =Parent.Width
+            Height: =64
+      - icoRetourEq:
+          Control: Classic/Icon@2.5.0
+          Properties:
+            Icon: =Icon.ArrowLeft
+            Color: =Color.White
+            OnSelect: =Navigate(scrAccueil, ScreenTransition.None)
+            X: =16
+            Y: =12
+            Width: =40
+            Height: =40
+      - lblTitreEq:
+          Control: Label@2.5.1
+          Properties:
+            Text: |-
+              ="Équipe production : acteurs, rôles et e-mails"
+            Color: =Color.White
+            Size: =19
+            FontWeight: =FontWeight.Semibold
+            X: =64
+            Y: =0
+            Width: =900
+            Height: =64
+      - recEqGauche:
+          Control: Rectangle@2.3.0
+          Properties:
+            Fill: =CouleurCarte
+            BorderColor: =CouleurBordure
+            BorderThickness: =1
+            X: =20
+            Y: =76
+            Width: =640
+            Height: =Parent.Height - 92
+      - galEquipe:
+          Control: Gallery@2.15.0
+          Variant: Vertical
+          Properties:
+            Items: =SortByColumns(EquipeProduction, "Title", SortOrder.Ascending)
+            TemplateSize: =56
+            TemplatePadding: =0
+            OnSelect: =Set(varMembre, ThisItem)
+            X: =28
+            Y: =84
+            Width: =624
+            Height: =Parent.Height - 108
+          Children:
+            - recEqSel:
+                Control: Rectangle@2.3.0
+                Properties:
+                  Fill: =If(ThisItem.ID = varMembre.ID, ColorFade(CouleurPrimaire, 90%), Color.Transparent)
+                  OnSelect: =Select(Parent)
+                  X: =0
+                  Y: =0
+                  Width: =Parent.TemplateWidth
+                  Height: =Parent.TemplateHeight
+            - lblEqNom:
+                Control: Label@2.5.1
+                Properties:
+                  Text: =ThisItem.Title
+                  Color: =If(ThisItem.Actif, CouleurTexte, CouleurTexteDoux)
+                  Size: =13
+                  FontWeight: =FontWeight.Semibold
+                  OnSelect: =Select(Parent)
+                  X: =10
+                  Y: =4
+                  Width: =330
+                  Height: =26
+            - lblEqMail:
+                Control: Label@2.5.1
+                Properties:
+                  Text: =ThisItem.Email
+                  Color: =CouleurTexteDoux
+                  Size: =10
+                  OnSelect: =Select(Parent)
+                  X: =10
+                  Y: =28
+                  Width: =330
+                  Height: =22
+            - lblEqRole:
+                Control: Label@2.5.1
+                Properties:
+                  Text: =ThisItem.Role.Value & If(ThisItem.Actif, "", "  (inactif)")
+                  Color: =CouleurPrimaire
+                  Size: =12
+                  Align: =Align.Right
+                  OnSelect: =Select(Parent)
+                  X: =350
+                  Y: =0
+                  Width: =260
+                  Height: =Parent.TemplateHeight
+            - recEqSep:
+                Control: Rectangle@2.3.0
+                Properties:
+                  Fill: =CouleurBordure
+                  X: =0
+                  Y: =Parent.TemplateHeight - 1
+                  Width: =Parent.TemplateWidth
+                  Height: =1
+      - recEqDroite:
+          Control: Rectangle@2.3.0
+          Properties:
+            Fill: =CouleurCarte
+            BorderColor: =CouleurBordure
+            BorderThickness: =1
+            X: =672
+            Y: =76
+            Width: =Parent.Width - 692
+            Height: =Parent.Height - 92
+      - lblEqForm:
+          Control: Label@2.5.1
+          Properties:
+            Text: |-
+              =If(IsBlank(varMembre), "Nouveau membre", "Modifier : " & varMembre.Title)
+            Color: =CouleurPrimaire
+            Size: =14
+            FontWeight: =FontWeight.Semibold
+            X: =688
+            Y: =84
+            Width: =600
+            Height: =28
+      - lblEqNomL:
+          Control: Label@2.5.1
+          Properties:
+            Text: ="Nom *"
+            Color: =CouleurTexteDoux
+            Size: =11
+            X: =688
+            Y: =120
+            Width: =300
+            Height: =20
+      - txtEqNom:
+          Control: Classic/TextInput@2.3.2
+          Properties:
+            Default: =varMembre.Nom
+            Size: =12
+            X: =688
+            Y: =140
+            Width: =300
+            Height: =36
+      - lblEqPrenomsL:
+          Control: Label@2.5.1
+          Properties:
+            Text: ="Prénoms *"
+            Color: =CouleurTexteDoux
+            Size: =11
+            X: =1000
+            Y: =120
+            Width: =Parent.Width - 1036
+            Height: =20
+      - txtEqPrenoms:
+          Control: Classic/TextInput@2.3.2
+          Properties:
+            Default: =varMembre.Prenoms
+            Size: =12
+            X: =1000
+            Y: =140
+            Width: =Parent.Width - 1036
+            Height: =36
+      - lblEqMailL:
+          Control: Label@2.5.1
+          Properties:
+            Text: |-
+              ="E-mail (composé automatiquement : " & FormatEmail & "@" & DomaineMail & ", modifiable)"
+            Color: =CouleurTexteDoux
+            Size: =11
+            X: =688
+            Y: =186
+            Width: =620
+            Height: =20
+      - txtEqMail:
+          Control: Classic/TextInput@2.3.2
+          Properties:
+            Default: |-
+              =If(
+                  !IsBlank(varMembre.Email),
+                  varMembre.Email,
+                  With(
+                      {
+                          p: First(Split(Trim(txtEqPrenoms.Text), " ")).Value,
+                          n: Substitute(Substitute(Trim(txtEqNom.Text), " ", ""), "'", "")
+                      },
+                      If(
+                          IsBlank(p) || IsBlank(n),
+                          "",
+                          Lower(
+                              Concat(
+                                  Split(If(FormatEmail = "nom.prenom", n & "." & p, p & "." & n), ""),
+                                  Switch(
+                                      Lower(Value),
+                                      "é", "e", "è", "e", "ê", "e", "ë", "e", "à", "a", "â", "a", "ä", "a",
+                                      "ç", "c", "î", "i", "ï", "i", "ô", "o", "ö", "o", "ù", "u", "û", "u", "ü", "u",
+                                      Value
+                                  )
+                              )
+                          ) & "@" & DomaineMail
+                      )
+                  )
+              )
+            Size: =12
+            X: =688
+            Y: =206
+            Width: =Parent.Width - 724
+            Height: =36
+      - lblEqRoleL:
+          Control: Label@2.5.1
+          Properties:
+            Text: ="Rôle *"
+            Color: =CouleurTexteDoux
+            Size: =11
+            X: =688
+            Y: =252
+            Width: =300
+            Height: =20
+      - drpEqRole:
+          Control: Classic/DropDown@2.3.1
+          Properties:
+            Items: =Choices(EquipeProduction.Role)
+            AllowEmptySelection: =false
+            Default: =Coalesce(varMembre.Role.Value, "Gestionnaire")
+            Size: =12
+            X: =688
+            Y: =272
+            Width: =300
+            Height: =36
+      - chkEqActif:
+          Control: Classic/CheckBox@2.1.0
+          Properties:
+            Text: ="Actif"
+            Default: =If(IsBlank(varMembre), true, varMembre.Actif)
+            Size: =12
+            X: =1000
+            Y: =274
+            Width: =200
+            Height: =34
+      - lblEqAide:
+          Control: Label@2.5.1
+          Properties:
+            Text: |-
+              ="Rôles : Responsable production (réception, contrôle des lots, attribution) · Gestionnaire (acceptation, classement, encaissement) · Visite médicale · Édition police · Archives (numérisation et archivage)."
+            Color: =CouleurTexteDoux
+            Size: =10
+            Wrap: =true
+            X: =688
+            Y: =320
+            Width: =Parent.Width - 724
+            Height: =60
+      - btnEqNouveau:
+          Control: Classic/Button@2.2.0
+          Properties:
+            Text: ="Nouveau membre"
+            OnSelect: =Set(varMembre, Blank()); Reset(txtEqNom); Reset(txtEqPrenoms); Reset(txtEqMail); Reset(drpEqRole); Reset(chkEqActif)
+            Fill: =Color.White
+            Color: =CouleurPrimaire
+            Size: =12
+            BorderColor: =CouleurPrimaire
+            BorderThickness: =1
+            Visible: =(EstResponsable || IsBlank(EmailResponsable))
+            X: =688
+            Y: =392
+            Width: =200
+            Height: =40
+      - btnEqEnregistrer:
+          Control: Classic/Button@2.2.0
+          Properties:
+            Text: ="Enregistrer"
+            OnSelect: |-
+              =With(
+                  {mail: Lower(Trim(txtEqMail.Text))},
+                  If(
+                      IsBlank(Trim(txtEqNom.Text)) || IsBlank(Trim(txtEqPrenoms.Text)) || !IsMatch(mail, Match.Email),
+                      Notify("Nom, prénoms et un e-mail valide sont obligatoires.", NotificationType.Error),
+                      !IsBlank(LookUp(EquipeProduction, Email = mail && ID <> Coalesce(varMembre.ID, -1), ID)),
+                      Notify("Cet e-mail est déjà utilisé par un autre membre.", NotificationType.Error),
+                      Set(
+                          varMembre,
+                          Patch(
+                              EquipeProduction,
+                              If(IsBlank(varMembre), Defaults(EquipeProduction), varMembre),
+                              {
+                                  Title: Trim(txtEqPrenoms.Text) & " " & Upper(Trim(txtEqNom.Text)),
+                                  Nom: Upper(Trim(txtEqNom.Text)),
+                                  Prenoms: Trim(txtEqPrenoms.Text),
+                                  Email: mail,
+                                  Role: drpEqRole.Selected,
+                                  Actif: chkEqActif.Value
+                              }
+                          )
+                      );
+                      ClearCollect(colEquipe, EquipeProduction);
+                      Notify(varMembre.Title & " enregistré.", NotificationType.Success)
+                  )
+              )
+            Fill: =CouleurSucces
+            Color: =Color.White
+            Size: =12
+            Visible: =(EstResponsable || IsBlank(EmailResponsable))
+            X: =900
+            Y: =392
+            Width: =200
+            Height: =40
+      - lblEqLecture:
+          Control: Label@2.5.1
+          Properties:
+            Text: ="Seul le responsable de production peut modifier l'équipe."
+            Color: =CouleurTexteDoux
+            Size: =12
+            Visible: =!(EstResponsable || IsBlank(EmailResponsable))
+            X: =688
+            Y: =392
+            Width: =600
+            Height: =40
