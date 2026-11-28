@@ -1195,4 +1195,19 @@ try {
   }
 } catch { /* */ }
 
+// iPhone dans Safari : explique comment installer l'appli sur l'ecran d'accueil
+try {
+  const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  const standalone = window.navigator.standalone === true || window.matchMedia('(display-mode: standalone)').matches;
+  const native = window.Capacitor?.isNativePlatform?.();
+  const last = +localStorage.getItem('bs_ios_hint') || 0;
+  if (ios && !standalone && !native && Date.now() - last > 3 * 86400000) {
+    const d = document.createElement('div');
+    d.className = 'ios-hint';
+    d.innerHTML = `<div class="grow"><b>Installe IA PronoBet sur ton iPhone</b><div class="small">Touche <b>Partager</b> <svg viewBox="0 0 24 24" width="16" height="16" style="vertical-align:-3px"><path d="M12 3v12M8 7l4-4 4 4M5 11v9h14v-9" stroke="#e5263a" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg> en bas de Safari, puis <b>« Sur l'écran d'accueil »</b>.</div></div><button aria-label="Fermer">✕</button>`;
+    d.querySelector('button').onclick = () => { d.remove(); try { localStorage.setItem('bs_ios_hint', String(Date.now())); } catch { /* */ } };
+    document.body.appendChild(d);
+  }
+} catch { /* */ }
+
 route();

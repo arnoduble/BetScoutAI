@@ -1,0 +1,47 @@
+name: Site web (iPhone)
+
+# Publie la version web sur GitHub Pages et met a jour les donnees de matchs.
+# La planification ne fonctionne que depuis la branche principale (main).
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '17 */3 * * *'   # toutes les 3 heures
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Preparer le site et copier les donnees de matchs
+        run: |
+          mkdir -p site
+          cp -r www/. site/
+          node scripts/mirror-data.mjs site/data/fd
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+      - id: deployment
+        uses: actions/deploy-pages@v4

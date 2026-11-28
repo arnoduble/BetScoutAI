@@ -275,3 +275,6 @@ body.has-mcbar .view { padding-bottom: calc(170px + var(--safe-bottom)); }
 .slipbar .btn { font-size: 17px; padding: 15px; }
 .slipbar .btn:disabled { background: #f3a3ab; opacity: 1; }
 body.has-slip .view { padding-bottom: calc(290px + var(--safe-bottom)); }
+.ios-hint { position: fixed; left: 12px; right: 12px; bottom: calc(70px + var(--safe-bottom)); z-index: 40; background: #fff; border-radius: 16px;
+  box-shadow: 0 8px 24px rgba(16,24,40,.18); padding: 12px 14px; display: flex; gap: 10px; align-items: flex-start; border-top: 4px solid var(--brand); }
+.ios-hint button { background: var(--card2); border: 0; border-radius: 50%; width: 28px; height: 28px; flex: none; }

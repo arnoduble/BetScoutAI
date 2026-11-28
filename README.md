@@ -8,6 +8,12 @@ Chaque push déclenche la compilation dans GitHub Actions (workflow `Build APK`)
 L'APK est publié dans la release **apk-latest** du dépôt (onglet *Releases*), fichier `IA-PronoBet.apk`.
 Sur le téléphone : télécharger le fichier, l'ouvrir, autoriser « Installer des applis inconnues ». Les versions suivantes s'installent par-dessus (même clé de signature).
 
+## iPhone (version web)
+
+Le site est publié sur GitHub Pages : **https://arnoduble.github.io/BetScoutAI/**
+Sur l'iPhone, ouvre ce lien dans **Safari**, touche **Partager** puis **« Sur l'écran d'accueil »**. L'appli s'ouvre ensuite en plein écran avec son icône.
+Le workflow `Site web (iPhone)` publie le site et recopie les données de football-data.co.uk toutes les 3 heures (un navigateur ne peut pas les lire directement). Il tourne depuis la branche `main`.
+
 ## Fonctionnalités
 
 - **Matchs** : matchs à venir par championnat avec probabilités 1/N/2, buts attendus, pronostic principal et indice de confiance.

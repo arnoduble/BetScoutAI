@@ -191,9 +191,16 @@ async function webGet(url, timeout) {
 }
 
 /** Telecharge un fichier texte : natif d'abord, puis fetch ; ancienne adresse du site en secours. */
+// version web (navigateur / iPhone) : copie des fichiers football-data publiee avec le site
+const isWeb = () => !isNative() && typeof location !== 'undefined' && /^https?:$/.test(location.protocol);
+const mirrorUrl = (url) => new URL('data/fd/' + url.slice(FD.length + 1), document.baseURI).href;
+
 async function fetchText(url, timeout = 25000) {
   const urls = [url];
-  if (url.startsWith(FD + '/')) urls.push(FD_ALT + url.slice(FD.length));
+  if (url.startsWith(FD + '/')) {
+    urls.push(FD_ALT + url.slice(FD.length));
+    if (isWeb()) urls.unshift(mirrorUrl(url));
+  }
   const errors = [];
   for (const u of urls) {
     const t0 = Date.now();
@@ -220,7 +227,7 @@ export async function diagnose() {
   const y = new Date().getUTCFullYear();
   const cur = seasonCode().fd;
   const tests = [
-    ['football-data : matchs a venir', `${FD}/fixtures.csv`],
+    ['football-data : matchs à venir', `${FD}/fixtures.csv`],
     ['football-data : Ligue 1', `${FD}/mmz4281/${cur}/F1.csv`],
     ['ESPN : Ligue des Champions', `https://site.api.espn.com/apis/site/v2/sports/soccer/uefa.champions/scoreboard?dates=${y}&limit=1000`],
     ['GitHub openfootball (secours)', `${OF}/${seasonCode().of}/fr.1.json`],
