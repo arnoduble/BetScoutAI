@@ -5,6 +5,7 @@ import { standings, seasonStart, teamForm, teamTrends, headToHead, backtest } fr
 import { candidates, safest, valueBets, PROFILES, buildCoupon, bookOdds } from './picks.js';
 import { store, matchKey, DEFAULT_SETTINGS } from './store.js';
 import { euroPriors, DOMESTIC_FOR_CUPS } from './euro.js';
+import { systemStats, systemReturn, montanteCoupon, montantePlan } from './systems.js';
 import { cornerModel, expectedCorners, buildEngine, jointProb, legProbs, autoCombi, COMBI_PROFILES, COMBI_MARGIN, settleCombi, legLabel } from './mycombi.js';
 
 const DAY = 86400000;
@@ -496,7 +497,7 @@ async function viewTop() {
   const ranges = [[1, "Aujourd'hui"], [2, '48 h'], [3, '3 jours'], [7, '7 jours']];
   $view.innerHTML = `<h2>🔥 Sélections de l'IA</h2>
     <div class="chips">${ranges.map(([d, l]) => `<button class="chip ${state.topRange === d ? 'on' : ''}" data-range="${d}">${l}</button>`).join('')}</div>
-    <div class="seg">${[['coupons', 'Coupons IA'], ['mycombi', 'MyCombi'], ['safe', 'Plus sûrs'], ['value', 'Value']].map(([k, l]) => `<button data-tt="${k}" class="${state.topTab === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+    <div class="seg scroll">${[['coupons', 'Coupons IA'], ['synthese', 'Synthèse'], ['montante', 'Montante'], ['mycombi', 'MyCombi'], ['safe', 'Plus sûrs'], ['value', 'Value']].map(([k, l]) => `<button data-tt="${k}" class="${state.topTab === k ? 'on' : ''}">${l}</button>`).join('')}</div>
     <div id="topc">${loader('Analyse de tous les championnats...')}</div>`;
   $view.querySelectorAll('[data-range]').forEach(b => b.onclick = () => { state.topRange = +b.dataset.range; viewTop(); });
   $view.querySelectorAll('[data-tt]').forEach(b => b.onclick = () => { state.topTab = b.dataset.tt; viewTop(); });
@@ -559,6 +560,10 @@ async function viewTop() {
         <button class="btn block mt" data-usecp="mycombi">Utiliser ce coupon</button></div>`;
     }
     html += '<p class="small muted">~ = cote estimée (cote juste moins une marge bookmaker moyenne). Vérifie la cote réelle chez ton bookmaker.</p>';
+  } else if (state.topTab === 'synthese') {
+    html += '<div id="syn"></div>';
+  } else if (state.topTab === 'montante') {
+    html += '<div id="mont"></div>';
   } else if (state.topTab === 'mycombi') {
     const pr = COMBI_PROFILES.find(x => x.id === state.mcProfile) || COMBI_PROFILES[1];
     html += `<div class="chips">${COMBI_PROFILES.map(x => `<button class="chip ${x.id === pr.id ? 'on' : ''}" data-mcp="${x.id}">${x.name} (≥ ${pct(x.minP)})</button>`).join('')}</div>`;
@@ -576,6 +581,8 @@ async function viewTop() {
   }
   if (state.top.failed.length) html += `<p class="small muted">Non chargés : ${state.top.failed.map(c => leagueByCode(c)?.name).join(', ')}</p>`;
   box.innerHTML = html;
+  if (state.topTab === 'synthese') renderSynthese(cands);
+  if (state.topTab === 'montante') renderMontante();
   box.querySelectorAll('[data-mcp]').forEach(b => b.onclick = () => { state.mcProfile = b.dataset.mcp; viewTop(); });
   box.querySelectorAll('[data-mcadd]').forEach(b => b.onclick = () => {
     const x = state.topCombis?.[+b.dataset.mcadd.slice(3)];
@@ -605,6 +612,195 @@ function topCombis(entries, pr) {
     if (cb && cb.fair >= 1.4) out.push({ e, cb, q: cb.p * Math.log(cb.fair) * (1 + 0.05 * cb.legs.length) });
   }
   return out.sort((a, b) => b.q - a.q);
+}
+
+// ---------- COUPON SYNTHESE ----------
+function renderSynthese(cands) {
+  const box = document.getElementById('syn');
+  if (!box) return;
+  const all = safest(cands, 0.5, 20);
+  const syn = state.syn ||= { n: 6, errors: 0 };
+  if (all.length < 3) { box.innerHTML = '<div class="empty">Pas assez de sélections fiables sur cette période.</div>'; return; }
+  syn.n = Math.min(Math.max(3, syn.n), all.length);
+  if (syn.errors > 0 && syn.n - syn.errors < 2) syn.errors = 0;
+  const picks = all.slice(0, syn.n);
+  const st = systemStats(picks.map(c => ({ p: c.market.p, odds: c.odds })), syn.errors);
+  const combined = picks.reduce((a, c) => a * c.odds, 1);
+  const col = st.pAny >= 0.5 ? 'var(--accent)' : st.pAny >= 0.2 ? '#c27c00' : 'var(--red)';
+  const s = store.settings;
+  const stake0 = syn.stake ?? Math.round(s.bankroll * 0.02 * 100) / 100;
+  const sysOpts = [[0, 'Combiné'], [1, `Système ${syn.n - 1}/${syn.n}`], [2, `Système ${syn.n - 2}/${syn.n}`]].filter(([e]) => syn.n - e >= 2);
+  box.innerHTML = `<div class="card">
+    <div class="field"><label>Nombre de sélections : <b>${syn.n}</b> (les plus sûres de tous tes championnats)</label>
+      <input type="range" id="syn-n" min="3" max="${all.length}" value="${syn.n}"></div>
+    <div class="seg">${sysOpts.map(([e, l]) => `<button data-err="${e}" class="${syn.errors === e ? 'on' : ''}">${l}</button>`).join('')}</div>
+    <div class="center" style="margin:6px 0 10px"><div class="small muted">Vraie chance de gagner</div>
+      <div style="font-size:40px;font-weight:900;font-style:italic;color:${col}">${pct(st.pAny, 1)}</div>
+      <div class="small muted">soit environ 1 fois sur ${Math.max(1, Math.round(1 / st.pAny))}</div></div>
+    <div class="grid3">
+      <div class="stat"><b>${fmtOdds(syn.errors ? st.allWin : combined)}</b><span>${syn.errors ? 'Gain x si tout passe' : 'Cote totale'}</span></div>
+      <div class="stat"><b>${st.combos}</b><span>Combinaison${st.combos > 1 ? 's' : ''}</span></div>
+      <div class="stat"><b style="color:${st.ev >= 0 ? 'var(--accent)' : 'var(--red)'}">${st.ev >= 0 ? '+' : ''}${pct(st.ev)}</b><span>Bilan attendu</span></div></div>
+    ${syn.errors ? `<p class="small muted">Système : ta mise est répartie sur ${st.combos} combinaisons de ${st.m} sélections. Tu gagnes quelque chose si au moins ${st.m} sélections sur ${syn.n} passent (${syn.errors} erreur${syn.errors > 1 ? 's' : ''} couverte${syn.errors > 1 ? 's' : ''}). Si exactement ${st.m} passent, tu récupères au pire x${fmtOdds(st.worst)} ta mise${st.worst < 1 ? ' : <b>moins que ta mise</b>' : ''}.</p>`
+      : `<p class="small muted">Combiné : toutes les sélections doivent passer. Chance d'avoir tout bon : ${pct(st.pAll, 1)}.</p>`}
+    ${st.pAny < 0.2 ? '<div class="warn">Moins d\'une chance sur 5 : réduis le nombre de sélections ou passe en système.</div>' : ''}
+    <div class="field mt"><label>Mise totale (${esc(s.currency)})</label><input id="syn-stake" inputmode="decimal" value="${stake0}"></div>
+    <div class="${syn.errors ? '' : 'grid2'}">${syn.errors ? '' : '<button class="btn secondary" id="syn-coupon">Mettre dans le coupon</button>'}<button class="btn ${syn.errors ? 'block' : ''}" id="syn-save">Enregistrer dans le suivi</button></div>
+    <p class="small muted">Corrige les cotes chez ton bookmaker : ~ = cote estimée.</p></div>
+    <div class="card">${picks.map(c => selRow(c)).join('')}</div>`;
+  const n = document.getElementById('syn-n');
+  n.oninput = () => { syn.n = +n.value; renderSynthese(cands); };
+  box.querySelectorAll('[data-err]').forEach(b => b.onclick = () => { syn.errors = +b.dataset.err; renderSynthese(cands); });
+  document.getElementById('syn-stake').oninput = (e) => { syn.stake = e.target.value; };
+  document.getElementById('syn-coupon')?.addEventListener('click', () => { store.saveCoupon(picks.map(toSelection)); updateBadge(); location.hash = '#/coupon'; });
+  document.getElementById('syn-save').onclick = () => {
+    const stake = parseFloat(String(document.getElementById('syn-stake').value).replace(',', '.'));
+    if (!(stake > 0)) { toast('Mise invalide'); return; }
+    const bets = store.bets;
+    bets.unshift({ id: Date.now(), placed: Date.now(), stake, odds: syn.errors ? st.allWin : combined, p: st.pAny, status: 'pending',
+      system: syn.errors ? st.m : undefined, selections: picks.map(c => ({ ...toSelection(c), status: null })) });
+    store.saveBets(bets); toast('Enregistré dans le suivi'); location.hash = '#/suivi';
+  };
+  box.querySelectorAll('[data-open]').forEach(a => a.onclick = () => {
+    const [code, k] = a.dataset.open.split('§');
+    const idx = state.leagues[code]?.data.fixtures.findIndex(f => matchKey(code, f) === k);
+    if (idx >= 0) location.hash = `#/match/${code}/${idx}`;
+  });
+}
+
+// ---------- MONTANTE ----------
+function montanteSuggestion(target, exclude = []) {
+  const now = Date.now();
+  for (const h of [36, 72, 120]) {
+    const entries = (state.top?.entries || []).filter(e => !exclude.includes(e.key) && e.fixture.date > now + 30 * 60000 && e.fixture.date < now + h * 3600000);
+    if (!entries.length) continue;
+    const c = montanteCoupon(safest(candidates(entries), 0.6, 40), target);
+    if (c) return c;
+  }
+  return null;
+}
+
+/** Total encaisse si toutes les etapes restantes passent. */
+function montanteGoal(M) {
+  const plan = montantePlan(M.stake, M.odds, M.steps - M.step + 1, M.secure);
+  const last = plan[plan.length - 1];
+  return last.ret - (last.ret - last.stake) * M.secure + last.banked + M.banked;
+}
+
+async function renderMontante() {
+  const box = document.getElementById('mont');
+  if (!box) return;
+  const M = store.montante, s = store.settings, cur = s.currency;
+  const m2 = (v) => `${v.toFixed(2)} ${esc(cur)}`;
+  const histHtml = (M.history || []).slice().reverse().map(h => `<div class="row small" style="padding:4px 0"><span>${h.status === 'won' ? '✅' : h.status === 'lost' ? '❌' : '⏳'}</span><span class="grow">Étape ${h.step} · mise ${m2(h.stake)} @ ${fmtOdds(h.odds)}</span><span class="muted">${new Date(h.date).toLocaleDateString('fr-FR')}</span></div>`).join('');
+
+  if (!M.active) {
+    const cfg = state.montCfg ||= { stake: Math.round(s.bankroll * 0.02 * 100) / 100, odds: 1.5, steps: 10, secure: 0 };
+    const sug = montanteSuggestion(cfg.odds);
+    const pStep = sug ? sug.p : 0.7;
+    const plan = montantePlan(cfg.stake, cfg.odds, cfg.steps, cfg.secure, pStep);
+    const last = plan[plan.length - 1];
+    box.innerHTML = `${M.result ? `<div class="card"><b>Dernière montante : ${M.result.status === 'won' ? 'réussie 🎉' : M.result.status === 'stopped' ? 'arrêtée' : 'perdue'}</b><p class="small">Bilan : <b style="color:${M.result.profit >= 0 ? 'var(--accent)' : 'var(--red)'}">${M.result.profit >= 0 ? '+' : ''}${m2(M.result.profit)}</b> après ${M.result.steps} étape(s).</p>${histHtml}</div>` : ''}
+    <div class="card"><b>Nouvelle montante</b>
+      <p class="small muted">Chaque jour, l'IA propose un coupon à cote ~${fmtOdds(cfg.odds)} avec ses sélections les plus sûres. Si tu gagnes, tu remises tout (ou presque) le lendemain.</p>
+      <div class="grid2"><div class="field"><label>Mise de départ (${esc(cur)})</label><input id="mt-stake" inputmode="decimal" value="${cfg.stake}"></div>
+      <div class="field"><label>Cote par étape</label><select id="mt-odds">${[1.3, 1.4, 1.5, 1.6, 1.8, 2].map(o => `<option ${o === cfg.odds ? 'selected' : ''}>${o}</option>`).join('')}</select></div>
+      <div class="field"><label>Nombre d'étapes (jours)</label><select id="mt-steps">${[10, 12, 14, 15, 20].map(o => `<option ${o === cfg.steps ? 'selected' : ''}>${o}</option>`).join('')}</select></div>
+      <div class="field"><label>Mettre de côté à chaque gain</label><select id="mt-sec">${[[0, 'Rien (tout remiser)'], [0.25, '25 % du bénéfice'], [0.5, '50 % du bénéfice']].map(([v, l]) => `<option value="${v}" ${v === cfg.secure ? 'selected' : ''}>${l}</option>`).join('')}</select></div></div>
+      <div class="center"><div class="small muted">Si toutes les étapes passent</div><span class="odd" style="font-size:22px">${m2(last.ret - (last.ret - last.stake) * cfg.secure + last.banked)}</span>
+        <div class="small mt">Chance d'aller au bout : <b style="color:${last.pCum >= 0.2 ? '#c27c00' : 'var(--red)'}">${pct(last.pCum, 1)}</b> <span class="muted">(estimée à ${pct(pStep)} par étape)</span></div></div>
+      <div class="warn mt">Une montante se perd en entier au premier coupon raté. ${cfg.secure ? 'La part mise de côté reste acquise.' : 'Pense à mettre de côté une partie des gains.'} Ne joue que ce que tu acceptes de perdre.</div>
+      <table class="mt"><tr><th>Étape</th><th>Mise</th><th>Gain</th>${cfg.secure ? '<th>De côté</th>' : ''}<th>Chance</th></tr>
+        ${plan.map(r => `<tr><td>${r.step}</td><td>${r.stake.toFixed(0)}</td><td><b>${r.ret.toFixed(0)}</b></td>${cfg.secure ? `<td>${r.banked.toFixed(0)}</td>` : ''}<td class="muted">${pct(r.pCum)}</td></tr>`).join('')}</table>
+      <button class="btn block mt" id="mt-start">Démarrer la montante</button></div>`;
+    const upd = () => {
+      cfg.stake = parseFloat(String(document.getElementById('mt-stake').value).replace(',', '.')) || cfg.stake;
+      cfg.odds = +document.getElementById('mt-odds').value; cfg.steps = +document.getElementById('mt-steps').value; cfg.secure = +document.getElementById('mt-sec').value;
+      renderMontante();
+    };
+    ['mt-odds', 'mt-steps', 'mt-sec'].forEach(id => { document.getElementById(id).onchange = upd; });
+    document.getElementById('mt-stake').onchange = upd;
+    document.getElementById('mt-start').onclick = () => {
+      store.saveMontante({ active: true, start: Date.now(), startStake: cfg.stake, stake: cfg.stake, odds: cfg.odds, steps: cfg.steps, secure: cfg.secure, banked: 0, step: 1, pending: null, history: [] });
+      renderMontante();
+    };
+    return;
+  }
+
+  // montante en cours
+  const head = `<div class="card"><div class="row between"><b class="mc-logo" style="font-size:16px">Montante</b><span class="pill red">Étape ${M.step}/${M.steps}</span></div>
+    <div class="grid3 mt"><div class="stat"><b>${m2(M.stake)}</b><span>Mise du jour</span></div><div class="stat"><b>${m2(M.banked)}</b><span>Mis de côté</span></div>
+    <div class="stat"><b>${m2(montanteGoal(M))}</b><span>Objectif final</span></div></div></div>`;
+  let body = '';
+  if (M.pending) {
+    const P = M.pending;
+    body = `<div class="card coupon-card"><div class="row between"><b>Coupon de l'étape ${M.step}</b><span class="odd">${fmtOdds(P.odds)}</span></div>
+      ${P.sels.map(x => `<div class="sel"><span>${x.status === 'won' ? '✅' : x.status === 'lost' ? '❌' : x.status === 'void' ? '↩️' : '⏳'}</span><div class="grow" style="min-width:0"><div class="small muted ellipsis">${leagueByCode(x.league)?.flag ?? ''} ${esc(short(x.home))} - ${esc(short(x.away))} · ${esc(dayLabel(x.date))} ${tFmt.format(new Date(x.date))}</div><b>${esc(x.label)}</b></div><b>${fmtOdds(x.odds)}</b></div>`).join('')}
+      <p class="small muted">Proba IA ${pct(P.p, 1)} · mise ${m2(M.stake)} · gain ${m2(M.stake * P.odds)}</p>
+      <button class="btn block" id="mt-check">↻ Vérifier le résultat</button>
+      <div class="grid2 mt"><button class="btn secondary" data-res="won">Gagné</button><button class="btn secondary" data-res="lost">Perdu</button></div></div>`;
+  } else {
+    // jamais un match deja utilise dans une etape precedente
+    const sug = montanteSuggestion(M.odds, M.used || []);
+    state.montSug = sug;
+    body = sug ? `<div class="card coupon-card"><div class="row between"><div><b>Coupon proposé pour l'étape ${M.step}</b><div class="small muted">Les sélections les plus sûres des prochaines heures</div></div><span class="odd">${fmtOdds(sug.odds)}</span></div>
+      ${sug.sels.map(c => selRow(c)).join('')}
+      <p class="small">Chance de passer : <b>${pct(sug.p, 1)}</b></p>
+      <div class="field"><label>Cote réellement jouée chez ton bookmaker</label><input id="mt-real" inputmode="decimal" value="${fmtOdds(sug.odds)}"></div>
+      <button class="btn block" id="mt-validate">Valider ce coupon pour l'étape ${M.step}</button></div>`
+      : '<div class="empty">Pas de coupon assez sûr pour le moment. Reviens plus tard ou élargis tes championnats.</div>';
+  }
+  box.innerHTML = head + body + `<div class="card"><b class="small">Historique</b>${histHtml || '<p class="small muted">Aucune étape jouée.</p>'}
+    <button class="btn danger block mt" id="mt-stop">Arrêter et encaisser</button></div>`;
+
+  const finish = (status) => {
+    const m = store.montante;
+    const total = status === 'lost' ? m.banked : m.stake + m.banked;
+    m.result = { status, profit: total - m.startStake, steps: m.history.length };
+    m.active = false; m.pending = null;
+    store.saveMontante(m);
+  };
+  const applyResult = (res) => {
+    const m = store.montante;
+    const P = m.pending; if (!P) return;
+    const h = m.history.find(x => x.step === m.step && x.status === 'pending');
+    if (h) h.status = res;
+    if (res === 'lost') { store.saveMontante(m); finish('lost'); toast('Étape perdue : montante terminée'); renderMontante(); return; }
+    const ret = m.stake * P.odds, put = (ret - m.stake) * m.secure;
+    m.banked += put; m.stake = ret - put; m.pending = null; m.step++;
+    store.saveMontante(m);
+    if (m.step > m.steps) { finish('won'); toast('Montante réussie 🎉'); } else toast(`Étape gagnée ! Passage à l'étape ${m.step}`);
+    renderMontante();
+  };
+  document.getElementById('mt-validate')?.addEventListener('click', () => {
+    const sug = state.montSug; if (!sug) return;
+    const real = parseFloat(String(document.getElementById('mt-real').value).replace(',', '.'));
+    const m = store.montante;
+    m.pending = { sels: sug.sels.map(c => ({ ...toSelection(c), status: null })), odds: real > 1 ? real : sug.odds, p: sug.p };
+    m.history.push({ step: m.step, stake: m.stake, odds: m.pending.odds, date: Date.now(), status: 'pending' });
+    m.used = [...(m.used || []), ...sug.sels.map(c => c.key)];
+    store.saveMontante(m); toast('Étape validée. Joue ce coupon chez ton bookmaker.'); renderMontante();
+  });
+  document.getElementById('mt-check')?.addEventListener('click', async (e) => {
+    e.target.disabled = true; e.target.textContent = 'Vérification...';
+    const m = store.montante;
+    await settleSels(m.pending.sels);
+    store.saveMontante(m);
+    const st = m.pending.sels.map(x => x.status);
+    if (st.includes('lost')) applyResult('lost');
+    else if (st.every(x => x === 'won' || x === 'void')) applyResult('won');
+    else { toast('Résultats pas encore disponibles'); renderMontante(); }
+  });
+  box.querySelectorAll('[data-res]').forEach(b => b.onclick = () => applyResult(b.dataset.res));
+  document.getElementById('mt-stop').onclick = () => {
+    if (!confirm('Arrêter la montante ? La mise actuelle et la part mise de côté sont considérées comme encaissées.')) return;
+    const m = store.montante; m.history = m.history.filter(h => h.status !== 'pending'); m.pending = null; store.saveMontante(m); finish('stopped'); renderMontante();
+  };
+  box.querySelectorAll('[data-open]').forEach(a => a.onclick = () => {
+    const [code, k] = a.dataset.open.split('§');
+    const idx = state.leagues[code]?.data.fixtures.findIndex(f => matchKey(code, f) === k);
+    if (idx >= 0) location.hash = `#/match/${code}/${idx}`;
+  });
 }
 
 const toSelection = (c) => ({ matchKey: c.key, league: c.league, home: c.fixture.home, away: c.fixture.away, date: c.fixture.date, marketId: c.market.id, label: c.market.label, p: c.market.p, odds: c.odds, estimated: c.estimated });
@@ -703,17 +899,38 @@ function viewCoupon() {
 function betStatus(b) {
   if (b.manual) return b.status;
   const st = b.selections.map(s => s.status);
+  if (b.system) {
+    const lost = st.filter(x => x === 'lost').length;
+    if (lost > b.selections.length - b.system) return 'lost';
+    return st.every(x => x) ? 'won' : 'pending';
+  }
   if (st.includes('lost')) return 'lost';
   if (st.every(s => s === 'won' || s === 'void')) return st.every(s => s === 'void') ? 'void' : 'won';
   return 'pending';
 }
 function betReturn(b) {
+  if (b.status === 'won' && b.system && !b.manual) return b.stake * systemReturn(b.selections, b.system);
   if (b.status === 'won') {
     const o = b.manual ? b.odds : b.selections.filter(s => s.status !== 'void').reduce((x, s) => x * s.odds, 1);
     return b.stake * o;
   }
   if (b.status === 'void') return b.stake;
   return 0;
+}
+
+/** Regle des selections a partir des scores officiels (modifie les objets). */
+async function settleSels(sels) {
+  const codes = [...new Set(sels.filter(s => !s.status).map(s => s.league))];
+  for (const code of codes) {
+    try {
+      const L = await getLeague(code, true);
+      sels.forEach(s => {
+        if (s.status || s.league !== code) return;
+        const r = L.data.results.find(m => m.home === s.home && m.away === s.away && Math.abs(m.date - s.date) < 3 * DAY);
+        if (r) s.status = s.marketId === 'MC' ? settleCombi(s.legs, r) : settle(s.marketId, r);
+      });
+    } catch { /* on reessaiera */ }
+  }
 }
 
 async function settleBets() {
@@ -756,7 +973,7 @@ function viewSuivi() {
       <div class="stat"><b>${money(pendingStake)}</b><span>En jeu</span></div></div>
       ${curve.length >= 2 ? '<canvas id="bk" height="120" class="mt"></canvas>' : ''}
       <button class="btn block mt" id="upd">↻ Vérifier les résultats</button></div>
-    ${bets.length ? bets.map(b => `<div class="card"><div class="row between"><span class="small muted">${new Date(b.placed).toLocaleDateString('fr-FR')} · ${b.selections.length} sélection${b.selections.length > 1 ? 's' : ''}</span>${statusPill[b.status]}</div>
+    ${bets.length ? bets.map(b => `<div class="card"><div class="row between"><span class="small muted">${new Date(b.placed).toLocaleDateString('fr-FR')} · ${b.system ? `Système ${b.system}/${b.selections.length}` : `${b.selections.length} sélection${b.selections.length > 1 ? 's' : ''}`}</span>${statusPill[b.status]}</div>
       ${b.selections.map(x => `<div class="row small" style="padding:4px 0"><span>${selIcon[x.status] ?? '⏳'}</span><span class="grow ellipsis">${esc(short(x.home))} - ${esc(short(x.away))} : <b>${esc(x.label)}</b></span><span>${fmtOdds(x.odds)}</span></div>`).join('')}
       <div class="row between mt"><span>Mise <b>${money(b.stake)}</b> · cote <b>${fmtOdds(b.odds)}</b></span><span>${b.status === 'pending' ? `Gain pot. ${money(b.stake * b.odds)}` : `Retour <b>${money(betReturn(b))}</b>`}</span></div>
       <div class="row mt" style="justify-content:flex-end;gap:6px">

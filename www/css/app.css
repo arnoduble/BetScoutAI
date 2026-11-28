@@ -209,3 +209,6 @@ input[type=range] { padding: 0; accent-color: var(--brand); background: none; }
 canvas { width: 100%; display: block; }
 .hero .verdict .conf circle:first-child { stroke: var(--line); }
 body.has-mcbar .view { padding-bottom: calc(170px + var(--safe-bottom)); }
+.seg.scroll { display: flex; overflow-x: auto; scrollbar-width: none; }
+.seg.scroll::-webkit-scrollbar { display: none; }
+.seg.scroll button { flex: none; padding: 12px 14px 10px; }

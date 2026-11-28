@@ -14,6 +14,8 @@ Sur le téléphone : télécharger le fichier, l'ouvrir, autoriser « Installer 
 - **Fiche match** : plus de 50 marchés (1X2, double chance, remboursé si nul, over/under 0.5 à 5.5, les deux marquent, combinés, buts par équipe, clean sheet, handicaps, mi-temps), scores exacts et carte de chaleur, value bets, forme, tendances, confrontations directes, comparaison modèle / Elo / bookmaker.
 - **MyCombi IA** : plusieurs paris sur le même match (résultat, buts, les 2 marquent, buts par équipe, 1re et 2e mi-temps, corners). La probabilité que tout passe est calculée de façon jointe, en tenant compte des liens entre événements. L'IA propose 3 MyCombi par match (Sûr, Équilibré, Audacieux) et tu peux construire le tien, avec ta cote bookmaker pour voir s'il y a de la valeur.
 - **Top IA** : coupons automatiques Safe, Standard, Ambitieux, Millionnaire et un coupon de MyCombi, onglet MyCombi avec le meilleur MyCombi de chaque match, liste des paris les plus sûrs, value bets triés par espérance de gain.
+- **Coupon synthèse** (Top IA) : de 3 à 20 sélections parmi les plus sûres, avec la vraie chance de gagner, en combiné ou en système (1 ou 2 erreurs couvertes), et le bilan attendu.
+- **Montante** (Top IA) : un coupon par jour à cote ~1,5 (réglable) sur 10 à 20 étapes, avec possibilité de mettre de côté une partie des gains, le plan étape par étape, la chance d'aller au bout et la vérification automatique des résultats.
 - **Analyse** : n'importe quelle affiche d'un championnat, avec tes propres cotes et option terrain neutre.
 - **Coupon** : cote totale, probabilité réelle, espérance, mise conseillée par le critère de Kelly.
 - **Suivi** : historique des paris, vérification automatique des résultats, bankroll, profit, ROI et courbe.
