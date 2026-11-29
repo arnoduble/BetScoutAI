@@ -78,7 +78,7 @@ Les préfixes se gèrent dans l'écran Paramétrage, réservé au responsable de
 
 ### Les e-mails des acteurs
 
-Les acteurs sont désignés par leur nom seul (les prénoms sont facultatifs). Leur e-mail est composé à partir du nom, sans accents ni espaces : `nom@domaine`. Le domaine et le format se règlent dans l'écran Paramétrage (formats `prenom.nom` et `nom.prenom` toujours possibles). L'e-mail reste modifiable dans l'écran Équipe pour les homonymes. Il doit être identique à l'adresse de connexion Microsoft 365 de la personne : l'appli s'en sert pour reconnaître l'utilisateur et son rôle, et les flux pour envoyer les e-mails.
+Les acteurs sont affichés par leur nom seul. Leur e-mail est composé à partir du premier prénom et du nom, sans accents ni espaces : `prenom.nom@domaine`, le format des adresses Outlook de la société. Le prénom ne sert qu'à composer l'e-mail. Le domaine et le format se règlent dans l'écran Paramétrage (`nom.prenom` et `nom` restent possibles). L'e-mail reste modifiable dans l'écran Équipe pour les homonymes. Il doit être identique à l'adresse de connexion Microsoft 365 de la personne : l'appli s'en sert pour reconnaître l'utilisateur et son rôle, et les flux pour envoyer les e-mails.
 
 ---
 
@@ -90,7 +90,7 @@ Il faut être propriétaire du site SharePoint et pouvoir créer des application
 
 Dans `01-sharepoint/` :
 
-1. Copiez `equipe-modele.csv` en `equipe.csv`. Une ligne par personne : Nom, Rôle (Responsable production, Gestionnaire, Visite médicale, Édition police, Archives). Prénoms facultatif. Laissez Email vide pour qu'il soit composé (`nom@domaine`), ou mettez l'adresse exacte.
+1. Copiez `equipe-modele.csv` en `equipe.csv`. Une ligne par personne : Nom, Prénoms, Rôle (Responsable production, Gestionnaire, Visite médicale, Édition police, Archives). Laissez Email vide pour qu'il soit composé (`prenom.nom@domaine`), ou mettez l'adresse Outlook exacte si elle sort de la règle.
 2. Facultatif : copiez `produits-modele.csv` en `produits.csv` pour importer d'un coup une liste de préfixes existante. Sinon, ajoutez-les un par un dans l'écran Paramétrage.
 
 Enregistrez les deux fichiers en CSV UTF-8, séparateur point-virgule. C'est le format par défaut d'Excel en français ("CSV UTF-8").
@@ -112,7 +112,7 @@ cd sharepoint-powerapps\suivi-bulletins\01-sharepoint
 
 `-AvecExemples` crée un lot de test (5 BIA annoncés, 4 saisis) et deux produits TESTE et TESTD. Supprimez-les avant la mise en service.
 
-Le script crée EquipeProduction, Produits, LotsTransmission, Bulletins, HistoriqueBulletins, Parametres et la bibliothèque ExportsBIA. `-FormatEmail` vaut `nom` par défaut (`prenom.nom` ou `nom.prenom` possibles). Ajoutez ensuite les membres de l'équipe au groupe "Membres" du site : c'est ce qui leur donne le droit d'écrire dans les listes.
+Le script crée EquipeProduction, Produits, LotsTransmission, Bulletins, HistoriqueBulletins, Parametres et la bibliothèque ExportsBIA. `-FormatEmail` vaut `prenom.nom` par défaut (`nom.prenom` ou `nom` possibles). Ajoutez ensuite les membres de l'équipe au groupe "Membres" du site : c'est ce qui leur donne le droit d'écrire dans les listes.
 
 Si vous aviez lancé la première version du script sur le même site, supprimez d'abord les listes Bulletins, HistoriqueBulletins et EquipeProduction, ou utilisez un nouveau site.
 

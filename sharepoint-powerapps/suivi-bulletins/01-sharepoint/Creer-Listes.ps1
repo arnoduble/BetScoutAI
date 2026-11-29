@@ -23,7 +23,7 @@
     Domaine des adresses e-mail, ex. votre-societe.ci
 
 .PARAMETER FormatEmail
-    nom (par défaut : nom@domaine), prenom.nom ou nom.prenom
+    prenom.nom (par défaut), nom.prenom ou nom
 
 .PARAMETER FichierEquipe
     CSV (séparateur ;) avec les colonnes Nom;Prenoms;Role;Email. Prenoms est facultatif.
@@ -39,7 +39,7 @@ param(
     [Parameter(Mandatory = $true)] [string] $SiteUrl,
     [Parameter(Mandatory = $true)] [string] $ClientId,
     [Parameter(Mandatory = $true)] [string] $DomaineMail,
-    [ValidateSet('nom', 'prenom.nom', 'nom.prenom')] [string] $FormatEmail = 'nom',
+    [ValidateSet('nom', 'prenom.nom', 'nom.prenom')] [string] $FormatEmail = 'prenom.nom',
     [string] $FichierEquipe = (Join-Path $PSScriptRoot 'equipe.csv'),
     [string] $FichierProduits = (Join-Path $PSScriptRoot 'produits.csv'),
     [switch] $AvecExemples
