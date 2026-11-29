@@ -153,7 +153,7 @@ Screens:
       - lblEqPrenomsL:
           Control: Label@2.5.1
           Properties:
-            Text: ="Prénoms *"
+            Text: ="Prénoms (facultatif)"
             Color: =CouleurTexteDoux
             Size: =11
             X: =1000
@@ -173,7 +173,7 @@ Screens:
           Control: Label@2.5.1
           Properties:
             Text: |-
-              ="E-mail (composé automatiquement : " & FormatEmail & "@" & DomaineMail & ", modifiable)"
+              ="E-mail (composé automatiquement : " & FormatEmail & "@" & DomaineMail & ", modifiable si homonyme)"
             Color: =CouleurTexteDoux
             Size: =11
             X: =688
@@ -193,11 +193,18 @@ Screens:
                           n: Substitute(Substitute(Trim(txtEqNom.Text), " ", ""), "'", "")
                       },
                       If(
-                          IsBlank(p) || IsBlank(n),
+                          IsBlank(n),
                           "",
                           Lower(
                               Concat(
-                                  Split(If(FormatEmail = "nom.prenom", n & "." & p, p & "." & n), ""),
+                                  Split(
+                                      If(
+                                          FormatEmail = "nom" || IsBlank(p), n,
+                                          FormatEmail = "nom.prenom", n & "." & p,
+                                          p & "." & n
+                                      ),
+                                      ""
+                                  ),
                                   Switch(
                                       Lower(Value),
                                       "é", "e", "è", "e", "ê", "e", "ë", "e", "à", "a", "â", "a", "ä", "a",
@@ -280,8 +287,8 @@ Screens:
               =With(
                   {mail: Lower(Trim(txtEqMail.Text))},
                   If(
-                      IsBlank(Trim(txtEqNom.Text)) || IsBlank(Trim(txtEqPrenoms.Text)) || !IsMatch(mail, Match.Email),
-                      Notify("Nom, prénoms et un e-mail valide sont obligatoires.", NotificationType.Error),
+                      IsBlank(Trim(txtEqNom.Text)) || !IsMatch(mail, Match.Email),
+                      Notify("Le nom et un e-mail valide sont obligatoires.", NotificationType.Error),
                       !IsBlank(LookUp(EquipeProduction, Email = mail && ID <> Coalesce(varMembre.ID, -1), ID)),
                       Notify("Cet e-mail est déjà utilisé par un autre membre.", NotificationType.Error),
                       Set(
@@ -290,7 +297,7 @@ Screens:
                               EquipeProduction,
                               If(IsBlank(varMembre), Defaults(EquipeProduction), varMembre),
                               {
-                                  Title: Trim(txtEqPrenoms.Text) & " " & Upper(Trim(txtEqNom.Text)),
+                                  Title: Upper(Trim(txtEqNom.Text)),
                                   Nom: Upper(Trim(txtEqNom.Text)),
                                   Prenoms: Trim(txtEqPrenoms.Text),
                                   Email: mail,

@@ -73,7 +73,7 @@ Screens:
             Size: =12
             X: =24
             Y: =94
-            Width: =196
+            Width: =176
             Height: =42
       - btnAccSaisir:
           Control: Classic/Button@2.2.0
@@ -83,9 +83,9 @@ Screens:
             Fill: =CouleurSucces
             Color: =Color.White
             Size: =12
-            X: =232
+            X: =210
             Y: =94
-            Width: =196
+            Width: =176
             Height: =42
       - btnAccRecherche:
           Control: Classic/Button@2.2.0
@@ -95,9 +95,9 @@ Screens:
             Fill: =CouleurPrimaire
             Color: =Color.White
             Size: =12
-            X: =440
+            X: =396
             Y: =94
-            Width: =196
+            Width: =176
             Height: =42
       - btnAccChezMoi:
           Control: Classic/Button@2.2.0
@@ -112,9 +112,9 @@ Screens:
             Size: =12
             BorderColor: =CouleurPrimaire
             BorderThickness: =1
-            X: =648
+            X: =582
             Y: =94
-            Width: =196
+            Width: =176
             Height: =42
       - btnAccEquipe:
           Control: Classic/Button@2.2.0
@@ -126,9 +126,23 @@ Screens:
             Size: =12
             BorderColor: =CouleurPrimaire
             BorderThickness: =1
-            X: =856
+            X: =768
             Y: =94
-            Width: =196
+            Width: =176
+            Height: =42
+      - btnAccParam:
+          Control: Classic/Button@2.2.0
+          Properties:
+            Text: ="Paramétrage"
+            OnSelect: =Navigate(scrParametres, ScreenTransition.None)
+            Fill: =Color.White
+            Color: =CouleurPrimaire
+            Size: =12
+            BorderColor: =CouleurPrimaire
+            BorderThickness: =1
+            X: =954
+            Y: =94
+            Width: =176
             Height: =42
       - btnAccActualiser:
           Control: Classic/Button@2.2.0
@@ -324,7 +338,10 @@ Screens:
               =SortByColumns(
                   AddColumns(
                       Filter(colEnCours, Statut.Value in StatutsSuspensifs),
-                      FinSuspension, DateAdd(DateSuspension, DureeSuspensionMois, TimeUnit.Months)
+                      FinSuspension, With(
+                          {base: DateAdd(DateSuspension, DureeSuspensionMois, TimeUnit.Months)},
+                          If(Statut.Value = "Visite médicale" && ProlongationVMJusquAu > base, ProlongationVMJusquAu, base)
+                      )
                   ),
                   "FinSuspension", SortOrder.Ascending
               )
@@ -350,7 +367,7 @@ Screens:
             - lblSuspFin:
                 Control: Label@2.5.1
                 Properties:
-                  Text: =If(ThisItem.FinSuspension <= Today(), "Échue, à résilier", "Résiliation le " & Text(ThisItem.FinSuspension, "dd/mm/yyyy"))
+                  Text: =If(ThisItem.FinSuspension <= Today(), If(ThisItem.Statut.Value = "Visite médicale", "Arbitrage du chef d'équipe", "Échue, à résilier"), "Fin le " & Text(ThisItem.FinSuspension, "dd/mm/yyyy"))
                   Color: =If(DateDiff(Today(), ThisItem.FinSuspension, TimeUnit.Days) <= DelaiAlerteJours, CouleurDanger, CouleurTexteDoux)
                   Size: =12
                   Align: =Align.Right

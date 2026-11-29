@@ -120,7 +120,22 @@ Screens:
             FontWeight: =FontWeight.Semibold
             X: =24
             Y: =236
-            Width: =420
+            Width: =290
+            Height: =30
+      - btnRecAjoutPrefixe:
+          Control: Classic/Button@2.2.0
+          Properties:
+            Text: ="+ Nouveau préfixe"
+            OnSelect: =Navigate(scrParametres, ScreenTransition.None)
+            Fill: =Color.White
+            Color: =CouleurPrimaire
+            Size: =10
+            BorderColor: =CouleurPrimaire
+            BorderThickness: =1
+            Visible: =EstResponsable
+            X: =320
+            Y: =236
+            Width: =124
             Height: =30
       - lblRecDate:
           Control: Label@2.5.1

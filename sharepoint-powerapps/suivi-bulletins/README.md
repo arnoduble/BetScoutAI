@@ -13,7 +13,7 @@ Les données sont dans des listes SharePoint, l'écran est une application canva
 | `01-sharepoint/produits-modele.csv` | modèle des codes produit (à copier en `produits.csv`) |
 | `02-powerapps/App.Formulas.pfx` | réglages et règles : rôles, étapes, transitions, délais, domaine e-mail |
 | `02-powerapps/App.OnStart.pfx` | démarrage de l'appli |
-| `02-powerapps/scr*.pa.yaml` | les 6 écrans à coller dans Power Apps Studio |
+| `02-powerapps/scr*.pa.yaml` | les 7 écrans à coller dans Power Apps Studio |
 | `03-power-automate/Flux.md` | les 4 flux, pas à pas |
 
 `equipe.csv` et `produits.csv` sont exclus de Git : les noms et e-mails de l'équipe ne partent pas dans le dépôt.
@@ -33,7 +33,8 @@ stateDiagram-v2
     TransmisArchives --> Archive: numérisé + archivé physiquement
     Archive --> [*]
 
-    VisiteMedicale --> Resilie: refus médical ou 6 mois
+    VisiteMedicale --> Resilie: refus médical, ou 6 mois après arbitrage
+    VisiteMedicale --> VisiteMedicale: arbitrage, prolongation
     ProductionValidee --> Suspendu
     AcceptationTechnique --> Suspendu
     AttenteEncaissement --> Suspendu
@@ -61,17 +62,23 @@ Le responsable de production peut tout faire, et lui seul corrige un n° de poli
 
 ### Classement après acceptation
 
-- APB (banque organisme payeur) : le BIA attend dans une boîte d'archive numérotée, rangée dans un placard dédié. Placard et n° de boîte sont obligatoires.
+- APB et OVP (banque organisme payeur) : le BIA attend dans une boîte d'archive numérotée, rangée dans un placard dédié. Banque, placard et n° de boîte sont obligatoires.
 - OPS (entreprise payeuse) : classement par entreprise puis par produit. L'entreprise est obligatoire ; la fiche affiche "classement OPS ENTREPRISE / CODE".
-- OVP (banque organisme payeur) : la banque est obligatoire, placard et boîte sont conseillés.
+
+### Le délai de 6 mois
+
+- BIA en visite médicale : au bout de 6 mois, le chef d'équipe (rôle Visite médicale) arbitre. Dans la fiche, onglet "Visite médicale et acceptation", il prolonge jusqu'à une date choisie, avec une justification, ou il résilie (motif "Délai de suspension dépassé"). Tant qu'il n'a pas tranché, il reçoit un rappel par semaine et le BIA reste en rouge sur l'accueil.
+- BIA suspendu pour une autre raison : résiliation automatique au bout de 6 mois, avec des rappels à 15, 7 et 1 jour.
 
 ### N° de police
 
-Le n° de police est formé du code produit, d'un point, puis de la suite de chiffres ou de lettres portée sur le BIA, par exemple `VSE2.104587`. À la saisie, on choisit le code dans la liste Produits et on tape seulement la suite : l'appli ajoute le point, met en majuscules et refuse les doublons. Dans la liste Produits, les codes s'écrivent sans le point (`VSE2`).
+Le n° de police est formé du préfixe produit, d'un point, puis de la suite de chiffres ou de lettres portée sur le BIA, par exemple `VSE2.104587`. À la saisie, on choisit le préfixe dans la liste et on tape seulement la suite : l'appli ajoute le point, met en majuscules et refuse les doublons.
+
+Les préfixes se gèrent dans l'écran Paramétrage, réservé au responsable de production : préfixe, libellé, famille, volet décès, actif ou non. Le point final tapé par habitude est retiré automatiquement (`VSE2.` devient `VSE2`). Un préfixe déjà utilisé par des BIA ne se renomme pas : on le désactive et on en crée un nouveau. Depuis la saisie d'un BIA, le bouton "+ Nouveau préfixe" mène directement à cet écran.
 
 ### Les e-mails des acteurs
 
-Chaque acteur est identifié par son e-mail, composé à partir de son nom et de ses prénoms : premier prénom + nom, sans accents ni espaces, au format choisi (`prenom.nom@domaine` ou `nom.prenom@domaine`). Le script et l'écran Équipe appliquent la même règle, et l'e-mail reste modifiable pour les cas particuliers (prénom composé, homonymes). Il doit être identique à l'adresse de connexion Microsoft 365 de la personne : c'est elle que l'appli compare pour reconnaître l'utilisateur et son rôle.
+Les acteurs sont désignés par leur nom seul (les prénoms sont facultatifs). Leur e-mail est composé à partir du nom, sans accents ni espaces : `nom@domaine`. Le domaine et le format se règlent dans l'écran Paramétrage (formats `prenom.nom` et `nom.prenom` toujours possibles). L'e-mail reste modifiable dans l'écran Équipe pour les homonymes. Il doit être identique à l'adresse de connexion Microsoft 365 de la personne : l'appli s'en sert pour reconnaître l'utilisateur et son rôle, et les flux pour envoyer les e-mails.
 
 ---
 
@@ -83,8 +90,8 @@ Il faut être propriétaire du site SharePoint et pouvoir créer des application
 
 Dans `01-sharepoint/` :
 
-1. Copiez `equipe-modele.csv` en `equipe.csv`. Une ligne par personne : Nom, Prénoms, Rôle (Responsable production, Gestionnaire, Visite médicale, Édition police, Archives). Laissez la colonne Email vide pour qu'elle soit composée, ou mettez l'adresse exacte.
-2. Copiez `produits-modele.csv` en `produits.csv` et listez tous vos codes produit avec leur famille (Épargne, Prévoyance décès, Mixte épargne + décès, Autre) et Oui/Non pour le volet décès.
+1. Copiez `equipe-modele.csv` en `equipe.csv`. Une ligne par personne : Nom, Rôle (Responsable production, Gestionnaire, Visite médicale, Édition police, Archives). Prénoms facultatif. Laissez Email vide pour qu'il soit composé (`nom@domaine`), ou mettez l'adresse exacte.
+2. Facultatif : copiez `produits-modele.csv` en `produits.csv` pour importer d'un coup une liste de préfixes existante. Sinon, ajoutez-les un par un dans l'écran Paramétrage.
 
 Enregistrez les deux fichiers en CSV UTF-8, séparateur point-virgule. C'est le format par défaut d'Excel en français ("CSV UTF-8").
 
@@ -100,12 +107,12 @@ Register-PnPEntraIDAppForInteractiveLogin -ApplicationName "PnP Suivi BIA" -Tena
 # Notez le ClientId affiché.
 
 cd sharepoint-powerapps\suivi-bulletins\01-sharepoint
-.\Creer-Listes.ps1 -SiteUrl https://votretenant.sharepoint.com/sites/Production -ClientId <ClientId> -DomaineMail votre-societe.ci -FormatEmail prenom.nom -AvecExemples
+.\Creer-Listes.ps1 -SiteUrl https://votretenant.sharepoint.com/sites/Production -ClientId <ClientId> -DomaineMail votre-societe.ci -AvecExemples
 ```
 
 `-AvecExemples` crée un lot de test (5 BIA annoncés, 4 saisis) et deux produits TESTE et TESTD. Supprimez-les avant la mise en service.
 
-Le script crée EquipeProduction, Produits, LotsTransmission, Bulletins, HistoriqueBulletins et la bibliothèque ExportsBIA. Ajoutez ensuite les membres de l'équipe au groupe "Membres" du site : c'est ce qui leur donne le droit d'écrire dans les listes.
+Le script crée EquipeProduction, Produits, LotsTransmission, Bulletins, HistoriqueBulletins, Parametres et la bibliothèque ExportsBIA. `-FormatEmail` vaut `nom` par défaut (`prenom.nom` ou `nom.prenom` possibles). Ajoutez ensuite les membres de l'équipe au groupe "Membres" du site : c'est ce qui leur donne le droit d'écrire dans les listes.
 
 Si vous aviez lancé la première version du script sur le même site, supprimez d'abord les listes Bulletins, HistoriqueBulletins et EquipeProduction, ou utilisez un nouveau site.
 
@@ -113,12 +120,12 @@ Si vous aviez lancé la première version du script sur le même site, supprimez
 
 1. make.powerapps.com > Créer > Application vide > Application canvas vide, format Tablette. Nom : "Suivi des BIA".
 2. Paramètres > Affichage : 1366 x 768, "Mettre à l'échelle" activé. Paramètres > Général : "Limite de lignes de données" à 2000.
-3. Données > Ajouter des données > SharePoint > votre site : cochez Bulletins, HistoriqueBulletins, LotsTransmission, EquipeProduction et Produits.
+3. Données > Ajouter des données > SharePoint > votre site : cochez Bulletins, HistoriqueBulletins, LotsTransmission, EquipeProduction, Produits et Parametres.
 4. Sélectionnez App dans l'arborescence :
-   - propriété Formulas : collez `App.Formulas.pfx`, puis remplacez `SiteUrl`, `DomaineMail` et `FormatEmail` par vos valeurs ;
+   - propriété Formulas : collez `App.Formulas.pfx`, puis remplacez `SiteUrl` par l'adresse de votre site (le domaine e-mail se règle ensuite dans l'écran Paramétrage) ;
    - propriété OnStart : collez `App.OnStart.pfx`.
 5. Créez le flux ExporterBIA (flux 3 de `Flux.md`) et ajoutez-le à l'appli (volet Power Automate > Ajouter un flux). Sinon le bouton d'export restera en erreur.
-6. Collez les écrans dans cet ordre : scrDetail, scrReception, scrLots, scrRecherche, scrEquipe, scrAccueil. Pour chacun : ouvrez le fichier `.pa.yaml`, copiez tout, cliquez dans l'arborescence des écrans de Studio et faites Ctrl+V. Des erreurs rouges peuvent apparaître tant que tous les écrans ne sont pas collés.
+6. Collez les écrans dans cet ordre : scrDetail, scrReception, scrLots, scrRecherche, scrEquipe, scrParametres, scrAccueil. Pour chacun : ouvrez le fichier `.pa.yaml`, copiez tout, cliquez dans l'arborescence des écrans de Studio et faites Ctrl+V. Des erreurs rouges peuvent apparaître tant que tous les écrans ne sont pas collés.
 7. App > StartScreen : `scrAccueil`. Supprimez Screen1.
 8. Enregistrez, cliquez sur App > Exécuter OnStart, testez, puis Publier.
 
@@ -158,10 +165,12 @@ Avec les données d'exemple :
 1. Lots reçus : TRANSMISSION-TEST-001 affiche 4 sur 5, en orange, et "Valider la production" est grisé. Saisissez un 5e BIA dans le lot : le compteur passe au vert, validez.
 2. Sur TESTD.000003 (volet décès) : l'étape proposée est Visite médicale, pas Acceptation technique. Envoyez-le en VM : le bandeau indique la date de résiliation automatique, le BIA passe chez le service médical.
 3. Connecté avec un compte Gestionnaire : sur un BIA en Production validée, aucune action n'est proposée (c'est le travail du responsable).
-4. Passer en Attente encaissement un BIA en APB sans boîte : refus. Ajouter placard et boîte : accepté. La recherche par n° de boîte le retrouve.
-5. Édition police refusée tant que la prime n'est pas cochée encaissée.
-6. Côté archives : refus tant que "Numérisé" n'est pas coché.
-7. L'historique de chaque fiche montre chaque action, son auteur et le détenteur après l'action.
+4. Passer en Attente encaissement un BIA en APB ou OVP sans boîte : refus. Ajouter placard et boîte : accepté. La recherche par n° de boîte le retrouve.
+5. Arbitrage : dans la liste Bulletins, mettez la date de suspension d'un BIA en visite médicale à plus de 6 mois en arrière. La fiche affiche "délai dépassé : arbitrage". Avec le compte du chef d'équipe, prolongez d'un mois : l'échéance change et l'historique garde la justification.
+6. Édition police refusée tant que la prime n'est pas cochée encaissée.
+7. Côté archives : refus tant que "Numérisé" n'est pas coché.
+8. Paramétrage : ajoutez le préfixe `VSE2.` ; il est enregistré `VSE2` et proposé aussitôt à la saisie.
+9. L'historique de chaque fiche montre chaque action, son auteur et le détenteur après l'action.
 
 ## Points d'attention
 
@@ -169,4 +178,4 @@ Données médicales. La liste garde seulement la date et le résultat de la visi
 
 Volumes. Les recherches sont déléguées à SharePoint : elles marchent quel que soit le nombre de BIA, mais renvoient au plus 2000 résultats (l'appli le signale). Les compteurs de l'accueil portent sur les BIA en cours, ce qui reste en dessous de cette limite.
 
-Réglages. Le délai de suspension, le seuil d'alerte, le domaine e-mail et l'adresse du site sont en tête de `App.Formulas.pfx`. Si vous changez les 6 mois, changez aussi le flux 1 et la colonne calculée "Fin de suspension".
+Réglages. Préfixes produits et e-mails : écran Paramétrage. Délai de suspension, seuil d'alerte et adresse du site : en tête de `App.Formulas.pfx`. Si vous changez les 6 mois, changez aussi le flux 1 et la colonne calculée "Fin de suspension".

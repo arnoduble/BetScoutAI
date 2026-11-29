@@ -4,7 +4,7 @@ Quatre flux complètent l'appli. Tous utilisent des connecteurs standards (Share
 
 | Flux | Indispensable ? | Rôle |
 |---|---|---|
-| 1. Contrôle quotidien des suspensions | oui | résilie les BIA suspendus depuis 6 mois, prévient avant |
+| 1. Contrôle quotidien des suspensions | oui | résilie les BIA suspendus depuis 6 mois ; pour la visite médicale, demande l'arbitrage du chef d'équipe |
 | 2. Prévenir le nouveau détenteur | oui | e-mail à la personne qui reçoit le BIA (dont la transmission aux archives) |
 | 3. ExporterBIA | si vous gardez le bouton "Exporter vers Excel" | crée le fichier CSV et renvoie son lien |
 | 4. Point hebdomadaire | non | tableau des BIA en cours au responsable de production |
@@ -15,7 +15,10 @@ Les noms d'actions dans les expressions sont ceux de l'interface en français. S
 
 ## Flux 1 : contrôle quotidien des suspensions
 
-Le délai de 6 mois court pendant les statuts "Visite médicale" et "Suspendu", à partir de la date de suspension posée par l'appli.
+Le délai de 6 mois court pendant les statuts "Visite médicale" et "Suspendu", à partir de la date de suspension posée par l'appli. Les deux cas sont traités différemment :
+
+- "Suspendu" (pièces manquantes, attente d'encaissement...) : résiliation automatique à 6 mois ;
+- "Visite médicale" : pas de résiliation automatique. Le chef d'équipe (rôle Visite médicale) reçoit une demande d'arbitrage. Dans l'appli, il résilie ou prolonge jusqu'à une date qu'il choisit. Une prolongation repousse l'échéance à cette date.
 
 Type : flux cloud planifié, tous les jours à 06:00 (fuseau horaire du bureau).
 
@@ -27,9 +30,17 @@ Type : flux cloud planifié, tous les jours à 06:00 (fuseau horaire du bureau).
 
 2. "Appliquer à chacun" sur `value`. Dedans :
 
-   - Composer `FinSuspension` :
+   - Composer `FinSuspension` (6 mois, ou la prolongation si elle est plus tardive) :
      ```
-     addToTime(items('Appliquer_à_chacun')?['DateSuspension'], 6, 'Month')
+     if(
+       and(
+         equals(items('Appliquer_à_chacun')?['Statut']?['Value'], 'Visite médicale'),
+         not(empty(items('Appliquer_à_chacun')?['ProlongationVMJusquAu'])),
+         greater(ticks(items('Appliquer_à_chacun')?['ProlongationVMJusquAu']), ticks(addToTime(items('Appliquer_à_chacun')?['DateSuspension'], 6, 'Month')))
+       ),
+       items('Appliquer_à_chacun')?['ProlongationVMJusquAu'],
+       addToTime(items('Appliquer_à_chacun')?['DateSuspension'], 6, 'Month')
+     )
      ```
    - Composer `JoursRestants` :
      ```
@@ -37,7 +48,15 @@ Type : flux cloud planifié, tous les jours à 06:00 (fuseau horaire du bureau).
      ```
    - Condition : `outputs('JoursRestants')` inférieur ou égal à `0`
 
-   Branche Oui (délai dépassé) :
+   Branche Oui (délai dépassé) : ajoutez d'abord une condition `items('Appliquer_à_chacun')?['Statut']?['Value']` est égal à `Visite médicale`.
+
+   Si c'est une visite médicale (arbitrage) :
+   - Condition : `mod(mul(outputs('JoursRestants'), -1), 7)` est égal à `0` (le jour de l'échéance, puis chaque semaine tant que rien n'est décidé).
+   - Si oui, "Envoyer un e-mail (V2)" au chef d'équipe (rôle Visite médicale) :
+     - Objet : `Arbitrage requis : BIA @{items('Appliquer_à_chacun')?['Title']} en visite médicale depuis plus de 6 mois`
+     - Corps : souscripteur, date de suspension, convocation et résultat VM s'ils existent, et la consigne : ouvrir la fiche, onglet "Visite médicale et acceptation", puis prolonger ou résilier.
+
+   Sinon (statut Suspendu), résiliation automatique :
    - "Mettre à jour l'élément" (Bulletins), Id `items('Appliquer_à_chacun')?['ID']` :
      - Titre : `items('Appliquer_à_chacun')?['Title']`
      - Statut Value : `Résilié`
@@ -56,7 +75,7 @@ Type : flux cloud planifié, tous les jours à 06:00 (fuseau horaire du bureau).
    - Objet : `BIA @{items('Appliquer_à_chacun')?['Title']} : résiliation dans @{outputs('JoursRestants')} jour(s)`
    - Corps : statut (visite médicale ou suspension), date de fin `formatDateTime(outputs('FinSuspension'), 'dd/MM/yyyy')`.
 
-Pour qu'un humain valide chaque résiliation, remplacez la branche Oui par un simple e-mail au responsable. Le BIA s'affiche alors en rouge "Échue, à résilier" sur l'accueil de l'appli.
+Sur l'accueil de l'appli, les BIA échus s'affichent en rouge : "Arbitrage du chef d'équipe" pour une visite médicale, "Échue, à résilier" pour une autre suspension. Pour qu'un humain valide aussi ces dernières, remplacez la résiliation automatique par un e-mail au responsable.
 
 ---
 

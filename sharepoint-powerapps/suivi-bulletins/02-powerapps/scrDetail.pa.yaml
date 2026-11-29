@@ -106,8 +106,18 @@ Screens:
               If(IsBlank(varDossier.EmplacementArchive), "", "  ·  archives : " & varDossier.EmplacementArchive) &
               If(
                   varDossier.Statut.Value in StatutsSuspensifs,
-                  "     |     Suspendu depuis le " & Text(varDossier.DateSuspension, "dd/mm/yyyy") & ", résiliation automatique le " &
-                  Text(DateAdd(varDossier.DateSuspension, DureeSuspensionMois, TimeUnit.Months), "dd/mm/yyyy"),
+                  With(
+                      {fin: With(
+                          {base: DateAdd(varDossier.DateSuspension, DureeSuspensionMois, TimeUnit.Months)},
+                          If(varDossier.Statut.Value = "Visite médicale" && varDossier.ProlongationVMJusquAu > base, varDossier.ProlongationVMJusquAu, base)
+                      )},
+                      "     |     Suspendu depuis le " & Text(varDossier.DateSuspension, "dd/mm/yyyy") &
+                      If(
+                          varDossier.Statut.Value = "Visite médicale",
+                          If(fin <= Today(), ", délai dépassé : arbitrage du chef d'équipe", ", arbitrage du chef d'équipe le " & Text(fin, "dd/mm/yyyy")),
+                          ", résiliation automatique le " & Text(fin, "dd/mm/yyyy")
+                      )
+                  ),
                   ""
               ) &
               If(varDossier.Statut.Value = "Résilié", "     |     Résilié le " & Text(varDossier.DateResiliation, "dd/mm/yyyy") & " : " & varDossier.MotifResiliation.Value, "")
@@ -641,6 +651,123 @@ Screens:
             Width: =270
             Height: =34
             Visible: =varOnglet = 2
+      - lblSecArbitrage:
+          Control: Label@2.5.1
+          Properties:
+            Text: |-
+              =With(
+                  {fin: With(
+                          {base: DateAdd(varDossier.DateSuspension, DureeSuspensionMois, TimeUnit.Months)},
+                          If(varDossier.Statut.Value = "Visite médicale" && varDossier.ProlongationVMJusquAu > base, varDossier.ProlongationVMJusquAu, base)
+                      )},
+                  "Arbitrage du chef d'équipe : " &
+                  If(fin <= Today(), "délai dépassé depuis le " & Text(fin, "dd/mm/yyyy") & ", à résilier ou prolonger", "échéance le " & Text(fin, "dd/mm/yyyy"))
+              )
+            Color: |-
+              =If(With(
+                          {base: DateAdd(varDossier.DateSuspension, DureeSuspensionMois, TimeUnit.Months)},
+                          If(varDossier.Statut.Value = "Visite médicale" && varDossier.ProlongationVMJusquAu > base, varDossier.ProlongationVMJusquAu, base)
+                      ) <= Today(), CouleurDanger, CouleurAlerte)
+            Size: =13
+            FontWeight: =FontWeight.Semibold
+            Visible: =varOnglet = 2 && varDossier.Statut.Value = "Visite médicale"
+            X: =36
+            Y: =514
+            Width: =870
+            Height: =26
+      - lblProlongation:
+          Control: Label@2.5.1
+          Properties:
+            Text: ="Prolonger la visite médicale jusqu'au"
+            Color: =CouleurTexteDoux
+            Size: =11
+            Visible: =varOnglet = 2 && varDossier.Statut.Value = "Visite médicale"
+            X: =36
+            Y: =542
+            Width: =270
+            Height: =20
+      - dteProlongation:
+          Control: Classic/DatePicker@2.6.0
+          Properties:
+            DefaultDate: =varDossier.ProlongationVMJusquAu
+            Format: =DateTimeFormat.ShortDate
+            Size: =12
+            Visible: =varOnglet = 2 && varDossier.Statut.Value = "Visite médicale"
+            DisplayMode: =If(PeutArbitrer, DisplayMode.Edit, DisplayMode.Disabled)
+            X: =36
+            Y: =562
+            Width: =270
+            Height: =34
+      - lblArbitrageMotif:
+          Control: Label@2.5.1
+          Properties:
+            Text: ="Justification de l'arbitrage"
+            Color: =CouleurTexteDoux
+            Size: =11
+            Visible: =varOnglet = 2 && varDossier.Statut.Value = "Visite médicale"
+            X: =336
+            Y: =542
+            Width: =570
+            Height: =20
+      - txtArbitrage:
+          Control: Classic/TextInput@2.3.2
+          Properties:
+            Default: =""
+            Size: =12
+            Visible: =varOnglet = 2 && varDossier.Statut.Value = "Visite médicale"
+            DisplayMode: =If(PeutArbitrer, DisplayMode.Edit, DisplayMode.Disabled)
+            X: =336
+            Y: =562
+            Width: =570
+            Height: =34
+      - btnArbitrer:
+          Control: Classic/Button@2.2.0
+          Properties:
+            Text: ="Prolonger"
+            OnSelect: |-
+              =If(
+                  IsBlank(dteProlongation.SelectedDate) || dteProlongation.SelectedDate <= Today(),
+                  Notify("Choisissez une date de fin de prolongation postérieure à aujourd'hui.", NotificationType.Error),
+                  Set(varDossier, Patch(Bulletins, varDossier, {ProlongationVMJusquAu: dteProlongation.SelectedDate}));
+                  Collect(
+                      HistoriqueBulletins,
+                      {
+                          Title: varDossier.Title,
+                          BulletinId: varDossier.ID,
+                          Action: "Arbitrage : visite médicale prolongée jusqu'au " & Text(dteProlongation.SelectedDate, "dd/mm/yyyy"),
+                          AncienStatut: varDossier.Statut.Value,
+                          NouveauStatut: varDossier.Statut.Value,
+                          DateAction: Now(),
+                          ActeurEmail: MoiEmail,
+                          ActeurNom: Coalesce(MonProfil.Title, User().FullName),
+                          DetenteurEmail: varDossier.DetenteurEmail,
+                          Commentaire: txtArbitrage.Text
+                      }
+                  );
+                  Reset(txtArbitrage);
+                  Notify("Prolongation enregistrée jusqu'au " & Text(varDossier.ProlongationVMJusquAu, "dd/mm/yyyy") & ".", NotificationType.Success)
+              )
+            Fill: =CouleurAlerte
+            Color: =Color.White
+            Size: =12
+            Visible: =varOnglet = 2 && varDossier.Statut.Value = "Visite médicale" && PeutArbitrer
+            X: =36
+            Y: =604
+            Width: =270
+            Height: =36
+      - lblArbitrageAide:
+          Control: Label@2.5.1
+          Properties:
+            Text: |-
+              ="Pour résilier : à droite, étape Résilié, motif Délai de suspension dépassé (6 mois)."
+            Color: =CouleurTexteDoux
+            Size: =10
+            Wrap: =true
+            Visible: =varOnglet = 2 && varDossier.Statut.Value = "Visite médicale" && PeutArbitrer
+            X: =336
+            Y: =604
+            Width: =570
+            Height: =36
       - lblSecClassement:
           Control: Label@2.5.1
           Properties:
@@ -751,7 +878,7 @@ Screens:
                   drpModePaiement.Selected.Value,
                   "APB", "APB (banque organisme payeur) : le BIA est conservé dans une boîte d'archive numérotée, rangée dans le placard dédié. Placard et n° de boîte obligatoires.",
                   "OPS", "OPS (entreprise payeuse) : classement par entreprise, puis par produit (" & varDossier.CodeProduit & ").",
-                  "OVP", "OVP (banque organisme payeur) : indiquez la banque. Placard et boîte conseillés pour retrouver le BIA.",
+                  "OVP", "OVP (banque organisme payeur) : même règle que l'APB. Le BIA est conservé dans une boîte d'archive numérotée, rangée dans le placard dédié. Placard et n° de boîte obligatoires.",
                   "Choisissez le mode de paiement pour voir la règle de classement."
               )
             Color: =CouleurTexte
@@ -1257,7 +1384,7 @@ Screens:
                                           !(d.DecisionTechnique.Value in ["Accepté", "Accepté avec surprime"]), "La décision technique doit être Accepté ou Accepté avec surprime.",
                                           IsBlank(d.ModePaiement.Value), "Choisissez le mode de paiement (APB, OPS ou OVP) dans l'onglet Classement.",
                                           IsBlank(d.OrganismePayeur), If(d.ModePaiement.Value = "OPS", "Indiquez l'entreprise payeuse.", "Indiquez la banque (organisme payeur)."),
-                                          d.ModePaiement.Value = "APB" && (IsBlank(d.Placard) || IsBlank(d.NumeroBoite)), "APB : indiquez le placard et le n° de la boîte de classement."
+                                          d.ModePaiement.Value in ["APB", "OVP"] && (IsBlank(d.Placard) || IsBlank(d.NumeroBoite)), d.ModePaiement.Value & " : indiquez le placard et le n° de la boîte de classement."
                                       ),
                                   "Édition police",
                                       If(!d.Encaisse || IsBlank(d.DateEncaissement), "La prime doit être encaissée (case cochée et date) avant l'envoi à l'édition."),

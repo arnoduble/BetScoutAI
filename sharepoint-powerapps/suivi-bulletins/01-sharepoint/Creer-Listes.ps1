@@ -4,11 +4,12 @@
 
 .DESCRIPTION
     Listes créées ou complétées (le script peut être relancé sans risque) :
-      - EquipeProduction    : les acteurs, leur rôle et leur e-mail (composé à partir du nom et des prénoms)
+      - EquipeProduction    : les acteurs (identifiés par leur nom), leur rôle et leur e-mail
       - Produits            : les codes produit (ex. VSE2) et leur famille
       - LotsTransmission    : un élément par envoi du réseau (fichier de transmission + BIA)
       - Bulletins           : un élément par BIA, identifié par son n° de police (CODE.SUFFIXE)
       - HistoriqueBulletins : une ligne par action (qui, quand, quoi, où se trouve le BIA)
+      - Parametres          : domaine e-mail et format, modifiables dans l'appli
     Et une bibliothèque :
       - ExportsBIA          : reçoit les fichiers CSV exportés depuis l'application
 
@@ -22,10 +23,11 @@
     Domaine des adresses e-mail, ex. votre-societe.ci
 
 .PARAMETER FormatEmail
-    prenom.nom (par défaut) ou nom.prenom
+    nom (par défaut : nom@domaine), prenom.nom ou nom.prenom
 
 .PARAMETER FichierEquipe
-    CSV (séparateur ;) avec les colonnes Nom;Prenoms;Role;Email. Email peut rester vide : il est alors composé.
+    CSV (séparateur ;) avec les colonnes Nom;Prenoms;Role;Email. Prenoms est facultatif.
+    Email peut rester vide : il est alors composé à partir du nom.
 
 .PARAMETER FichierProduits
     CSV (séparateur ;) avec les colonnes Code;Libelle;Famille;VoletDeces (Oui/Non).
@@ -37,7 +39,7 @@ param(
     [Parameter(Mandatory = $true)] [string] $SiteUrl,
     [Parameter(Mandatory = $true)] [string] $ClientId,
     [Parameter(Mandatory = $true)] [string] $DomaineMail,
-    [ValidateSet('prenom.nom', 'nom.prenom')] [string] $FormatEmail = 'prenom.nom',
+    [ValidateSet('nom', 'prenom.nom', 'nom.prenom')] [string] $FormatEmail = 'nom',
     [string] $FichierEquipe = (Join-Path $PSScriptRoot 'equipe.csv'),
     [string] $FichierProduits = (Join-Path $PSScriptRoot 'produits.csv'),
     [switch] $AvecExemples
@@ -58,11 +60,12 @@ function Sans-Accents {
     -join ($n.ToCharArray() | Where-Object { [Globalization.CharUnicodeInfo]::GetUnicodeCategory($_) -ne 'NonSpacingMark' })
 }
 
-# Même règle que dans l'application : premier prénom + nom, sans accents, espaces ni apostrophes.
+# Même règle que dans l'application : nom (et éventuellement premier prénom), sans accents, espaces ni apostrophes.
 function Composer-Email {
     param([string] $Nom, [string] $Prenoms)
-    $p = (Sans-Accents ($Prenoms.Trim() -split '\s+')[0]).ToLower() -replace "[^a-z0-9-]", ''
     $n = (Sans-Accents $Nom.Trim()).ToLower() -replace "[^a-z0-9-]", ''
+    if ($FormatEmail -eq 'nom' -or -not $Prenoms) { return "$n@$DomaineMail" }
+    $p = (Sans-Accents ($Prenoms.Trim() -split '\s+')[0]).ToLower() -replace "[^a-z0-9-]", ''
     if ($FormatEmail -eq 'nom.prenom') { return "$n.$p@$DomaineMail" }
     return "$p.$n@$DomaineMail"
 }
@@ -112,9 +115,9 @@ $Statuts = @('Reçu', 'Production validée', 'Visite médicale', 'Acceptation te
 # ---------------------------------------------------------------------------
 $eq = 'EquipeProduction'
 Get-OuCreerListe $eq | Out-Null
-Set-PnPField -List $eq -Identity 'Title' -Values @{ Title = 'Nom complet' } | Out-Null
+Set-PnPField -List $eq -Identity 'Title' -Values @{ Title = 'Nom affiché' } | Out-Null
 Add-Champ $eq (Xml-Texte 'Nom' 'Nom' -Obligatoire)
-Add-Champ $eq (Xml-Texte 'Prenoms' 'Prénoms' -Obligatoire)
+Add-Champ $eq (Xml-Texte 'Prenoms' 'Prénoms')
 Add-Champ $eq (Xml-Texte 'Email' 'E-mail' -Obligatoire)
 Add-Champ $eq (Xml-Choix 'Role' 'Rôle' $Roles -Defaut 'Gestionnaire' -Obligatoire)
 Add-Champ $eq (Xml-OuiNon 'Actif' 'Actif' 1)
@@ -128,7 +131,7 @@ if (Test-Path $FichierEquipe) {
         $existe = Get-PnPListItem -List $eq -Query "<View><Query><Where><Eq><FieldRef Name='Email'/><Value Type='Text'>$(Esc $mail)</Value></Eq></Where></Query></View>"
         if ($existe) { Write-Host "  = $mail"; continue }
         Add-PnPListItem -List $eq -Values @{
-            Title = "$($m.Prenoms.Trim()) $($m.Nom.Trim().ToUpper())"; Nom = $m.Nom.Trim().ToUpper(); Prenoms = $m.Prenoms.Trim()
+            Title = $m.Nom.Trim().ToUpper(); Nom = $m.Nom.Trim().ToUpper(); Prenoms = "$($m.Prenoms)".Trim()
             Email = $mail; Role = $m.Role.Trim(); Actif = $true
         } | Out-Null
         Write-Host "  + $mail ($($m.Role))"
@@ -235,6 +238,7 @@ Add-Champ $bul (Xml-Texte 'EmplacementArchive' 'Emplacement aux archives')
 
 Write-Host 'Suspension et résiliation'
 Add-Champ $bul (Xml-Date 'DateSuspension' 'Date de suspension')
+Add-Champ $bul (Xml-Date 'ProlongationVMJusquAu' "Visite médicale prolongée jusqu'au (arbitrage)")
 Add-Champ $bul (Xml-Choix 'MotifSuspension' 'Motif de suspension' @('Visite médicale', 'Pièces manquantes', 'Attente encaissement', 'Attente avis médecin-conseil', 'Autre'))
 Add-Champ $bul ("<Field Type='Calculated' ResultType='DateTime' Format='DateOnly' Name='DateFinSuspension' StaticName='DateFinSuspension' DisplayName='Fin de suspension (6 mois)'>" +
     "<Formula>=IF(ISBLANK([Date de suspension]),`"`",DATE(YEAR([Date de suspension]),MONTH([Date de suspension])+6,DAY([Date de suspension])))</Formula>" +
@@ -274,12 +278,24 @@ Add-Champ $hist (Xml-Note 'Commentaire' 'Commentaire')
 Set-Index $hist @('BulletinId', 'ActeurEmail')
 
 # ---------------------------------------------------------------------------
-# 6. Bibliothèque des exports Excel
+# 6. Paramètres modifiables depuis l'application
+# ---------------------------------------------------------------------------
+$par = 'Parametres'
+Get-OuCreerListe $par | Out-Null
+Set-PnPField -List $par -Identity 'Title' -Values @{ Title = 'Clé'; Indexed = $true } | Out-Null
+Add-Champ $par (Xml-Texte 'Valeur' 'Valeur')
+if (-not (Get-PnPListItem -List $par -Query "<View><Query><Where><Eq><FieldRef Name='Title'/><Value Type='Text'>DomaineMail</Value></Eq></Where></Query></View>")) {
+    Add-PnPListItem -List $par -Values @{ Title = 'DomaineMail'; Valeur = $DomaineMail } | Out-Null
+    Add-PnPListItem -List $par -Values @{ Title = 'FormatEmail'; Valeur = $FormatEmail } | Out-Null
+}
+
+# ---------------------------------------------------------------------------
+# 7. Bibliothèque des exports Excel
 # ---------------------------------------------------------------------------
 Get-OuCreerListe 'ExportsBIA' 'DocumentLibrary' | Out-Null
 
 # ---------------------------------------------------------------------------
-# 7. Exemples
+# 8. Exemples
 # ---------------------------------------------------------------------------
 if ($AvecExemples) {
     Write-Host 'Ajout de données fictives' -ForegroundColor Cyan
