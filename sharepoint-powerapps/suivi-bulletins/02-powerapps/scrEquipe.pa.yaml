@@ -17,7 +17,8 @@ Screens:
           Properties:
             Icon: =Icon.ArrowLeft
             Color: =Color.White
-            OnSelect: =Navigate(scrAccueil, ScreenTransition.None)
+            OnSelect: |-
+              =Navigate(scrAccueil, ScreenTransition.None)
             X: =16
             Y: =12
             Width: =40
@@ -48,10 +49,12 @@ Screens:
           Control: Gallery@2.15.0
           Variant: Vertical
           Properties:
-            Items: =SortByColumns(EquipeProduction, "Title", SortOrder.Ascending)
+            Items: |-
+              =SortByColumns(EquipeProduction, "Title", SortOrder.Ascending)
             TemplateSize: =56
             TemplatePadding: =0
-            OnSelect: =Set(varMembre, ThisItem)
+            OnSelect: |-
+              =Set(varMembre, ThisItem)
             X: =28
             Y: =84
             Width: =624
@@ -60,7 +63,8 @@ Screens:
             - recEqSel:
                 Control: Rectangle@2.3.0
                 Properties:
-                  Fill: =If(ThisItem.ID = varMembre.ID, ColorFade(CouleurPrimaire, 90%), Color.Transparent)
+                  Fill: |-
+                    =If(ThisItem.ID = varMembre.ID, ColorFade(CouleurPrimaire, 90%), Color.Transparent)
                   OnSelect: =Select(Parent)
                   X: =0
                   Y: =0
@@ -70,7 +74,8 @@ Screens:
                 Control: Label@2.5.1
                 Properties:
                   Text: =ThisItem.Title
-                  Color: =If(ThisItem.Actif, CouleurTexte, CouleurTexteDoux)
+                  Color: |-
+                    =If(ThisItem.Actif, CouleurTexte, CouleurTexteDoux)
                   Size: =13
                   FontWeight: =FontWeight.Semibold
                   OnSelect: =Select(Parent)
@@ -92,7 +97,8 @@ Screens:
             - lblEqRole:
                 Control: Label@2.5.1
                 Properties:
-                  Text: =ThisItem.Role.Value & If(ThisItem.Actif, "", "  (inactif)")
+                  Text: |-
+                    =ThisItem.Role.Value & If(ThisItem.Actif, "", "  (inactif)")
                   Color: =CouleurPrimaire
                   Size: =12
                   Align: =Align.Right
@@ -134,7 +140,8 @@ Screens:
       - lblEqNomL:
           Control: Label@2.5.1
           Properties:
-            Text: ="Nom *"
+            Text: |-
+              ="Nom *"
             Color: =CouleurTexteDoux
             Size: =11
             X: =688
@@ -153,7 +160,8 @@ Screens:
       - lblEqPrenomsL:
           Control: Label@2.5.1
           Properties:
-            Text: ="Prénoms (facultatif)"
+            Text: |-
+              ="Prénoms (facultatif)"
             Color: =CouleurTexteDoux
             Size: =11
             X: =1000
@@ -224,7 +232,8 @@ Screens:
       - lblEqRoleL:
           Control: Label@2.5.1
           Properties:
-            Text: ="Rôle *"
+            Text: |-
+              ="Rôle *"
             Color: =CouleurTexteDoux
             Size: =11
             X: =688
@@ -236,7 +245,8 @@ Screens:
           Properties:
             Items: =Choices(EquipeProduction.Role)
             AllowEmptySelection: =false
-            Default: =Coalesce(varMembre.Role.Value, "Gestionnaire")
+            Default: |-
+              =Coalesce(varMembre.Role.Value, "Gestionnaire")
             Size: =12
             X: =688
             Y: =272
@@ -245,8 +255,10 @@ Screens:
       - chkEqActif:
           Control: Classic/CheckBox@2.1.0
           Properties:
-            Text: ="Actif"
-            Default: =If(IsBlank(varMembre), true, varMembre.Actif)
+            Text: |-
+              ="Actif"
+            Default: |-
+              =If(IsBlank(varMembre), true, varMembre.Actif)
             Size: =12
             X: =1000
             Y: =274
@@ -267,14 +279,17 @@ Screens:
       - btnEqNouveau:
           Control: Classic/Button@2.2.0
           Properties:
-            Text: ="Nouveau membre"
-            OnSelect: =Set(varMembre, Blank()); Reset(txtEqNom); Reset(txtEqPrenoms); Reset(txtEqMail); Reset(drpEqRole); Reset(chkEqActif)
+            Text: |-
+              ="Nouveau membre"
+            OnSelect: |-
+              =Set(varMembre, Blank()); Reset(txtEqNom); Reset(txtEqPrenoms); Reset(txtEqMail); Reset(drpEqRole); Reset(chkEqActif)
             Fill: =Color.White
             Color: =CouleurPrimaire
             Size: =12
             BorderColor: =CouleurPrimaire
             BorderThickness: =1
-            Visible: =(EstResponsable || IsBlank(EmailResponsable))
+            Visible: |-
+              =(EstResponsable || IsBlank(EmailResponsable))
             X: =688
             Y: =392
             Width: =200
@@ -282,7 +297,8 @@ Screens:
       - btnEqEnregistrer:
           Control: Classic/Button@2.2.0
           Properties:
-            Text: ="Enregistrer"
+            Text: |-
+              ="Enregistrer"
             OnSelect: |-
               =With(
                   {mail: Lower(Trim(txtEqMail.Text))},
@@ -313,7 +329,8 @@ Screens:
             Fill: =CouleurSucces
             Color: =Color.White
             Size: =12
-            Visible: =(EstResponsable || IsBlank(EmailResponsable))
+            Visible: |-
+              =(EstResponsable || IsBlank(EmailResponsable))
             X: =900
             Y: =392
             Width: =200
@@ -321,10 +338,12 @@ Screens:
       - lblEqLecture:
           Control: Label@2.5.1
           Properties:
-            Text: ="Seul le responsable de production peut modifier l'équipe."
+            Text: |-
+              ="Seul le responsable de production peut modifier l'équipe."
             Color: =CouleurTexteDoux
             Size: =12
-            Visible: =!(EstResponsable || IsBlank(EmailResponsable))
+            Visible: |-
+              =!(EstResponsable || IsBlank(EmailResponsable))
             X: =688
             Y: =392
             Width: =600

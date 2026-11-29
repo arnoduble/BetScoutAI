@@ -47,7 +47,8 @@ Screens:
       - lblParListe:
           Control: Label@2.5.1
           Properties:
-            Text: ="Préfixes produits (" & CountRows(galProduits.AllItems) & ")"
+            Text: |-
+              ="Préfixes produits (" & CountRows(galProduits.AllItems) & ")"
             Color: =CouleurPrimaire
             Size: =14
             FontWeight: =FontWeight.Semibold
@@ -58,9 +59,11 @@ Screens:
       - txtParFiltre:
           Control: Classic/TextInput@2.3.2
           Properties:
-            Default: =""
+            Default: |-
+              =""
             Size: =12
-            HintText: ="Filtrer..."
+            HintText: |-
+              ="Filtrer..."
             X: =440
             Y: =84
             Width: =204
@@ -79,7 +82,8 @@ Screens:
               )
             TemplateSize: =52
             TemplatePadding: =0
-            OnSelect: =Set(varProduit, ThisItem)
+            OnSelect: |-
+              =Set(varProduit, ThisItem)
             X: =28
             Y: =122
             Width: =624
@@ -88,7 +92,8 @@ Screens:
             - recParSel:
                 Control: Rectangle@2.3.0
                 Properties:
-                  Fill: =If(ThisItem.ID = varProduit.ID, ColorFade(CouleurPrimaire, 90%), Color.Transparent)
+                  Fill: |-
+                    =If(ThisItem.ID = varProduit.ID, ColorFade(CouleurPrimaire, 90%), Color.Transparent)
                   OnSelect: =Select(Parent)
                   X: =0
                   Y: =0
@@ -97,8 +102,10 @@ Screens:
             - lblParCode:
                 Control: Label@2.5.1
                 Properties:
-                  Text: =ThisItem.Title & "."
-                  Color: =If(ThisItem.Actif, CouleurPrimaire, CouleurTexteDoux)
+                  Text: |-
+                    =ThisItem.Title & "."
+                  Color: |-
+                    =If(ThisItem.Actif, CouleurPrimaire, CouleurTexteDoux)
                   Size: =14
                   FontWeight: =FontWeight.Semibold
                   OnSelect: =Select(Parent)
@@ -109,7 +116,8 @@ Screens:
             - lblParLibelle:
                 Control: Label@2.5.1
                 Properties:
-                  Text: =ThisItem.Libelle & Char(10) & ThisItem.Famille.Value & If(ThisItem.VoletDeces, "  ·  volet décès (VM)", "")
+                  Text: |-
+                    =ThisItem.Libelle & Char(10) & ThisItem.Famille.Value & If(ThisItem.VoletDeces, "  ·  volet décès (VM)", "")
                   Color: =CouleurTexte
                   Size: =11
                   OnSelect: =Select(Parent)
@@ -120,7 +128,8 @@ Screens:
             - lblParActif:
                 Control: Label@2.5.1
                 Properties:
-                  Text: =If(ThisItem.Actif, "", "inactif")
+                  Text: |-
+                    =If(ThisItem.Actif, "", "inactif")
                   Color: =CouleurTexteDoux
                   Size: =11
                   Align: =Align.Right
@@ -150,7 +159,8 @@ Screens:
       - lblParForm:
           Control: Label@2.5.1
           Properties:
-            Text: =If(IsBlank(varProduit), "Nouveau préfixe", "Modifier le préfixe " & varProduit.Title)
+            Text: |-
+              =If(IsBlank(varProduit), "Nouveau préfixe", "Modifier le préfixe " & varProduit.Title)
             Color: =CouleurPrimaire
             Size: =14
             FontWeight: =FontWeight.Semibold
@@ -161,7 +171,8 @@ Screens:
       - lblParCodeL:
           Control: Label@2.5.1
           Properties:
-            Text: ="Préfixe (code produit) *"
+            Text: |-
+              ="Préfixe (code produit) *"
             Color: =CouleurTexteDoux
             Size: =11
             X: =688
@@ -173,8 +184,10 @@ Screens:
           Properties:
             Default: =varProduit.Title
             Size: =12
-            HintText: ="ex. VSE2"
-            DisplayMode: =If(EstResponsable, DisplayMode.Edit, DisplayMode.View)
+            HintText: |-
+              ="ex. VSE2"
+            DisplayMode: |-
+              =If(EstResponsable, DisplayMode.Edit, DisplayMode.View)
             X: =688
             Y: =138
             Width: =220
@@ -193,7 +206,8 @@ Screens:
       - lblParLibelleL:
           Control: Label@2.5.1
           Properties:
-            Text: ="Libellé du produit"
+            Text: |-
+              ="Libellé du produit"
             Color: =CouleurTexteDoux
             Size: =11
             X: =688
@@ -205,7 +219,8 @@ Screens:
           Properties:
             Default: =varProduit.Libelle
             Size: =12
-            DisplayMode: =If(EstResponsable, DisplayMode.Edit, DisplayMode.View)
+            DisplayMode: |-
+              =If(EstResponsable, DisplayMode.Edit, DisplayMode.View)
             X: =688
             Y: =202
             Width: =Parent.Width - 724
@@ -213,7 +228,8 @@ Screens:
       - lblParFamilleL:
           Control: Label@2.5.1
           Properties:
-            Text: ="Famille *"
+            Text: |-
+              ="Famille *"
             Color: =CouleurTexteDoux
             Size: =11
             X: =688
@@ -225,9 +241,11 @@ Screens:
           Properties:
             Items: =Choices(Produits.Famille)
             AllowEmptySelection: =false
-            Default: =Coalesce(varProduit.Famille.Value, "Épargne")
+            Default: |-
+              =Coalesce(varProduit.Famille.Value, "Épargne")
             Size: =12
-            DisplayMode: =If(EstResponsable, DisplayMode.Edit, DisplayMode.View)
+            DisplayMode: |-
+              =If(EstResponsable, DisplayMode.Edit, DisplayMode.View)
             X: =688
             Y: =266
             Width: =260
@@ -235,10 +253,13 @@ Screens:
       - chkParDeces:
           Control: Classic/CheckBox@2.1.0
           Properties:
-            Text: ="Volet décès (visite médicale)"
-            Default: =If(IsBlank(varProduit), drpParFamille.Selected.Value in ["Prévoyance décès", "Mixte épargne + décès"], varProduit.VoletDeces)
+            Text: |-
+              ="Volet décès (visite médicale)"
+            Default: |-
+              =If(IsBlank(varProduit), drpParFamille.Selected.Value in ["Prévoyance décès", "Mixte épargne + décès"], varProduit.VoletDeces)
             Size: =12
-            DisplayMode: =If(EstResponsable, DisplayMode.Edit, DisplayMode.View)
+            DisplayMode: |-
+              =If(EstResponsable, DisplayMode.Edit, DisplayMode.View)
             X: =960
             Y: =266
             Width: =260
@@ -246,10 +267,13 @@ Screens:
       - chkParActif:
           Control: Classic/CheckBox@2.1.0
           Properties:
-            Text: ="Actif"
-            Default: =If(IsBlank(varProduit), true, varProduit.Actif)
+            Text: |-
+              ="Actif"
+            Default: |-
+              =If(IsBlank(varProduit), true, varProduit.Actif)
             Size: =12
-            DisplayMode: =If(EstResponsable, DisplayMode.Edit, DisplayMode.View)
+            DisplayMode: |-
+              =If(EstResponsable, DisplayMode.Edit, DisplayMode.View)
             X: =1230
             Y: =266
             Width: =100
@@ -257,8 +281,10 @@ Screens:
       - btnParNouveau:
           Control: Classic/Button@2.2.0
           Properties:
-            Text: ="Nouveau préfixe"
-            OnSelect: =Set(varProduit, Blank()); Reset(txtParCode); Reset(txtParLibelle); Reset(drpParFamille); Reset(chkParDeces); Reset(chkParActif)
+            Text: |-
+              ="Nouveau préfixe"
+            OnSelect: |-
+              =Set(varProduit, Blank()); Reset(txtParCode); Reset(txtParLibelle); Reset(drpParFamille); Reset(chkParDeces); Reset(chkParActif)
             Fill: =Color.White
             Color: =CouleurPrimaire
             Size: =12
@@ -272,7 +298,8 @@ Screens:
       - btnParEnregistrer:
           Control: Classic/Button@2.2.0
           Properties:
-            Text: ="Enregistrer le préfixe"
+            Text: |-
+              ="Enregistrer le préfixe"
             OnSelect: |-
               =With(
                   {code: Upper(Substitute(Substitute(Trim(txtParCode.Text), ".", ""), " ", ""))},
@@ -314,10 +341,12 @@ Screens:
       - lblParLecture:
           Control: Label@2.5.1
           Properties:
-            Text: ="Seul le responsable de production modifie le paramétrage."
+            Text: |-
+              ="Seul le responsable de production modifie le paramétrage."
             Color: =CouleurTexteDoux
             Size: =12
-            Visible: =!EstResponsable
+            Visible: |-
+              =!EstResponsable
             X: =688
             Y: =350
             Width: =600
@@ -335,7 +364,8 @@ Screens:
       - lblParMail:
           Control: Label@2.5.1
           Properties:
-            Text: ="E-mails des acteurs"
+            Text: |-
+              ="E-mails des acteurs"
             Color: =CouleurPrimaire
             Size: =14
             FontWeight: =FontWeight.Semibold
@@ -346,7 +376,8 @@ Screens:
       - lblParDomaineL:
           Control: Label@2.5.1
           Properties:
-            Text: ="Domaine"
+            Text: |-
+              ="Domaine"
             Color: =CouleurTexteDoux
             Size: =11
             X: =688
@@ -358,7 +389,8 @@ Screens:
           Properties:
             Default: =DomaineMail
             Size: =12
-            DisplayMode: =If(EstResponsable, DisplayMode.Edit, DisplayMode.View)
+            DisplayMode: |-
+              =If(EstResponsable, DisplayMode.Edit, DisplayMode.View)
             X: =688
             Y: =480
             Width: =300
@@ -366,7 +398,8 @@ Screens:
       - lblParFormatL:
           Control: Label@2.5.1
           Properties:
-            Text: ="Format"
+            Text: |-
+              ="Format"
             Color: =CouleurTexteDoux
             Size: =11
             X: =1000
@@ -376,11 +409,13 @@ Screens:
       - drpParFormat:
           Control: Classic/DropDown@2.3.1
           Properties:
-            Items: =["nom", "prenom.nom", "nom.prenom"]
+            Items: |-
+              =["nom", "prenom.nom", "nom.prenom"]
             AllowEmptySelection: =false
             Default: =FormatEmail
             Size: =12
-            DisplayMode: =If(EstResponsable, DisplayMode.Edit, DisplayMode.View)
+            DisplayMode: |-
+              =If(EstResponsable, DisplayMode.Edit, DisplayMode.View)
             X: =1000
             Y: =480
             Width: =200
@@ -400,7 +435,8 @@ Screens:
       - btnParMailEnregistrer:
           Control: Classic/Button@2.2.0
           Properties:
-            Text: ="Enregistrer"
+            Text: |-
+              ="Enregistrer"
             OnSelect: |-
               =ForAll(
                   Table(

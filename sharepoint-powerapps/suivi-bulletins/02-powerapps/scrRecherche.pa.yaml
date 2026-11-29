@@ -17,7 +17,8 @@ Screens:
           Properties:
             Icon: =Icon.ArrowLeft
             Color: =Color.White
-            OnSelect: =Navigate(scrAccueil, ScreenTransition.None)
+            OnSelect: |-
+              =Navigate(scrAccueil, ScreenTransition.None)
             X: =16
             Y: =12
             Width: =40
@@ -25,7 +26,8 @@ Screens:
       - lblTitreRch:
           Control: Label@2.5.1
           Properties:
-            Text: ="Rechercher, ajouter ou modifier une police"
+            Text: |-
+              ="Rechercher, ajouter ou modifier une police"
             Color: =Color.White
             Size: =19
             FontWeight: =FontWeight.Semibold
@@ -36,12 +38,15 @@ Screens:
       - btnRchAjouter:
           Control: Classic/Button@2.2.0
           Properties:
-            Text: ="+ Ajouter un BIA"
-            OnSelect: =Set(varLotSaisie, Blank()); Navigate(scrReception, ScreenTransition.None)
+            Text: |-
+              ="+ Ajouter un BIA"
+            OnSelect: |-
+              =Set(varLotSaisie, Blank()); Navigate(scrReception, ScreenTransition.None)
             Fill: =CouleurSucces
             Color: =Color.White
             Size: =12
-            DisplayMode: =If(IsBlank(MonProfil), DisplayMode.Disabled, DisplayMode.Edit)
+            DisplayMode: |-
+              =If(IsBlank(MonProfil), DisplayMode.Disabled, DisplayMode.Edit)
             X: =Parent.Width - 444
             Y: =12
             Width: =200
@@ -49,7 +54,8 @@ Screens:
       - btnRchExporter:
           Control: Classic/Button@2.2.0
           Properties:
-            Text: ="Exporter vers Excel"
+            Text: |-
+              ="Exporter vers Excel"
             OnSelect: |-
               =If(
                   IsEmpty(colResultats),
@@ -105,7 +111,8 @@ Screens:
       - lblRchPolice:
           Control: Label@2.5.1
           Properties:
-            Text: ="N° de police"
+            Text: |-
+              ="N° de police"
             Color: =CouleurTexteDoux
             Size: =11
             X: =24
@@ -115,9 +122,11 @@ Screens:
       - txtRchPolice:
           Control: Classic/TextInput@2.3.2
           Properties:
-            Default: =""
+            Default: |-
+              =""
             Size: =12
-            HintText: ="VSE2.123..."
+            HintText: |-
+              ="VSE2.123..."
             X: =24
             Y: =94
             Width: =190
@@ -125,7 +134,8 @@ Screens:
       - lblRchCode:
           Control: Label@2.5.1
           Properties:
-            Text: ="Code produit"
+            Text: |-
+              ="Code produit"
             Color: =CouleurTexteDoux
             Size: =11
             X: =226
@@ -135,7 +145,8 @@ Screens:
       - txtRchCode:
           Control: Classic/TextInput@2.3.2
           Properties:
-            Default: =""
+            Default: |-
+              =""
             Size: =12
             X: =226
             Y: =94
@@ -144,7 +155,8 @@ Screens:
       - lblRchNom:
           Control: Label@2.5.1
           Properties:
-            Text: ="Nom du souscripteur"
+            Text: |-
+              ="Nom du souscripteur"
             Color: =CouleurTexteDoux
             Size: =11
             X: =358
@@ -154,7 +166,8 @@ Screens:
       - txtRchNom:
           Control: Classic/TextInput@2.3.2
           Properties:
-            Default: =""
+            Default: |-
+              =""
             Size: =12
             X: =358
             Y: =94
@@ -163,7 +176,8 @@ Screens:
       - lblRchStatut:
           Control: Label@2.5.1
           Properties:
-            Text: ="Étape"
+            Text: |-
+              ="Étape"
             Color: =CouleurTexteDoux
             Size: =11
             X: =590
@@ -176,7 +190,8 @@ Screens:
             Items: |-
               =Table({Value: ""}, ForAll(Etapes, {Value: ThisRecord.Statut}))
             AllowEmptySelection: =true
-            Default: =""
+            Default: |-
+              =""
             Size: =12
             X: =590
             Y: =94
@@ -185,7 +200,8 @@ Screens:
       - lblRchMode:
           Control: Label@2.5.1
           Properties:
-            Text: ="Mode de paiement"
+            Text: |-
+              ="Mode de paiement"
             Color: =CouleurTexteDoux
             Size: =11
             X: =812
@@ -195,9 +211,11 @@ Screens:
       - drpRchMode:
           Control: Classic/DropDown@2.3.1
           Properties:
-            Items: =["", "APB", "OPS", "OVP"]
+            Items: |-
+              =["", "APB", "OPS", "OVP"]
             AllowEmptySelection: =true
-            Default: =""
+            Default: |-
+              =""
             Size: =12
             X: =812
             Y: =94
@@ -206,7 +224,8 @@ Screens:
       - lblRchOrganisme:
           Control: Label@2.5.1
           Properties:
-            Text: ="Banque / entreprise payeuse"
+            Text: |-
+              ="Banque / entreprise payeuse"
             Color: =CouleurTexteDoux
             Size: =11
             X: =954
@@ -216,7 +235,8 @@ Screens:
       - txtRchOrganisme:
           Control: Classic/TextInput@2.3.2
           Properties:
-            Default: =""
+            Default: |-
+              =""
             Size: =12
             X: =954
             Y: =94
@@ -225,7 +245,8 @@ Screens:
       - lblRchLot:
           Control: Label@2.5.1
           Properties:
-            Text: ="Fichier de transmission"
+            Text: |-
+              ="Fichier de transmission"
             Color: =CouleurTexteDoux
             Size: =11
             X: =24
@@ -235,7 +256,8 @@ Screens:
       - txtRchLot:
           Control: Classic/TextInput@2.3.2
           Properties:
-            Default: =""
+            Default: |-
+              =""
             Size: =12
             X: =24
             Y: =156
@@ -244,7 +266,8 @@ Screens:
       - lblRchBoite:
           Control: Label@2.5.1
           Properties:
-            Text: ="N° de boîte"
+            Text: |-
+              ="N° de boîte"
             Color: =CouleurTexteDoux
             Size: =11
             X: =226
@@ -254,7 +277,8 @@ Screens:
       - txtRchBoite:
           Control: Classic/TextInput@2.3.2
           Properties:
-            Default: =""
+            Default: |-
+              =""
             Size: =12
             X: =226
             Y: =156
@@ -263,7 +287,8 @@ Screens:
       - lblRchDetenteur:
           Control: Label@2.5.1
           Properties:
-            Text: ="Détenteur actuel"
+            Text: |-
+              ="Détenteur actuel"
             Color: =CouleurTexteDoux
             Size: =11
             X: =358
@@ -274,10 +299,13 @@ Screens:
           Control: Classic/ComboBox@2.4.0
           Properties:
             Items: =colEquipe
-            DisplayFields: =["Title"]
-            SearchFields: =["Title"]
+            DisplayFields: |-
+              =["Title"]
+            SearchFields: |-
+              =["Title"]
             SelectMultiple: =false
-            InputTextPlaceholder: ="Tous"
+            InputTextPlaceholder: |-
+              ="Tous"
             DefaultSelectedItems: =Blank()
             X: =358
             Y: =156
@@ -286,7 +314,8 @@ Screens:
       - lblRchDu:
           Control: Label@2.5.1
           Properties:
-            Text: ="Reçu du"
+            Text: |-
+              ="Reçu du"
             Color: =CouleurTexteDoux
             Size: =11
             X: =590
@@ -306,7 +335,8 @@ Screens:
       - lblRchAu:
           Control: Label@2.5.1
           Properties:
-            Text: ="au"
+            Text: |-
+              ="au"
             Color: =CouleurTexteDoux
             Size: =11
             X: =742
@@ -326,7 +356,8 @@ Screens:
       - btnRchRechercher:
           Control: Classic/Button@2.2.0
           Properties:
-            Text: ="Rechercher"
+            Text: |-
+              ="Rechercher"
             OnSelect: |-
               =ClearCollect(
                   colResultats,
@@ -359,8 +390,10 @@ Screens:
       - btnRchEffacer:
           Control: Classic/Button@2.2.0
           Properties:
-            Text: ="Effacer"
-            OnSelect: =Reset(txtRchPolice); Reset(txtRchCode); Reset(txtRchNom); Reset(drpRchStatut); Reset(drpRchMode); Reset(txtRchOrganisme); Reset(txtRchLot); Reset(txtRchBoite); Reset(cmbRchDetenteur); Reset(dteRchDu); Reset(dteRchAu); Clear(colResultats); Set(varTitreResultats, "")
+            Text: |-
+              ="Effacer"
+            OnSelect: |-
+              =Reset(txtRchPolice); Reset(txtRchCode); Reset(txtRchNom); Reset(drpRchStatut); Reset(drpRchMode); Reset(txtRchOrganisme); Reset(txtRchLot); Reset(txtRchBoite); Reset(cmbRchDetenteur); Reset(dteRchDu); Reset(dteRchAu); Clear(colResultats); Set(varTitreResultats, "")
             Fill: =Color.White
             Color: =CouleurPrimaire
             Size: =12
@@ -373,8 +406,10 @@ Screens:
       - btnRchListeSP:
           Control: Classic/Button@2.2.0
           Properties:
-            Text: ="Liste SharePoint"
-            OnSelect: =Launch(SiteUrl & "/Lists/Bulletins")
+            Text: |-
+              ="Liste SharePoint"
+            OnSelect: |-
+              =Launch(SiteUrl & "/Lists/Bulletins")
             Fill: =Color.White
             Color: =CouleurTexteDoux
             Size: =12
@@ -399,7 +434,8 @@ Screens:
       - lblRchEntete0:
           Control: Label@2.5.1
           Properties:
-            Text: ="N° police"
+            Text: |-
+              ="N° police"
             Color: =CouleurTexteDoux
             Size: =10
             FontWeight: =FontWeight.Semibold
@@ -410,7 +446,8 @@ Screens:
       - lblRchEntete1:
           Control: Label@2.5.1
           Properties:
-            Text: ="Souscripteur"
+            Text: |-
+              ="Souscripteur"
             Color: =CouleurTexteDoux
             Size: =10
             FontWeight: =FontWeight.Semibold
@@ -421,7 +458,8 @@ Screens:
       - lblRchEntete2:
           Control: Label@2.5.1
           Properties:
-            Text: ="Famille / lot"
+            Text: |-
+              ="Famille / lot"
             Color: =CouleurTexteDoux
             Size: =10
             FontWeight: =FontWeight.Semibold
@@ -432,7 +470,8 @@ Screens:
       - lblRchEntete3:
           Control: Label@2.5.1
           Properties:
-            Text: ="Où est le BIA"
+            Text: |-
+              ="Où est le BIA"
             Color: =CouleurTexteDoux
             Size: =10
             FontWeight: =FontWeight.Semibold
@@ -443,7 +482,8 @@ Screens:
       - lblRchEntete4:
           Control: Label@2.5.1
           Properties:
-            Text: ="Paiement"
+            Text: |-
+              ="Paiement"
             Color: =CouleurTexteDoux
             Size: =10
             FontWeight: =FontWeight.Semibold
@@ -454,7 +494,8 @@ Screens:
       - lblRchEntete5:
           Control: Label@2.5.1
           Properties:
-            Text: ="Étape"
+            Text: |-
+              ="Étape"
             Color: =CouleurTexteDoux
             Size: =10
             FontWeight: =FontWeight.Semibold
@@ -470,7 +511,8 @@ Screens:
             TemplateSize: =58
             TemplatePadding: =0
             Fill: =CouleurCarte
-            OnSelect: =Set(varDossier, LookUp(Bulletins, ID = ThisItem.ID)); Navigate(scrDetail, ScreenTransition.None)
+            OnSelect: |-
+              =Set(varDossier, LookUp(Bulletins, ID = ThisItem.ID)); Navigate(scrDetail, ScreenTransition.None)
             X: =24
             Y: =252
             Width: =Parent.Width - 48
@@ -491,7 +533,8 @@ Screens:
             - lblRchLigneNom:
                 Control: Label@2.5.1
                 Properties:
-                  Text: =ThisItem.NomSouscripteur & " " & ThisItem.PrenomsSouscripteur
+                  Text: |-
+                    =ThisItem.NomSouscripteur & " " & ThisItem.PrenomsSouscripteur
                   Color: =CouleurTexte
                   Size: =12
                   OnSelect: =Select(Parent)
@@ -502,7 +545,8 @@ Screens:
             - lblRchLigneFamille:
                 Control: Label@2.5.1
                 Properties:
-                  Text: =ThisItem.Famille & Char(10) & ThisItem.RefLot
+                  Text: |-
+                    =ThisItem.Famille & Char(10) & ThisItem.RefLot
                   Color: =CouleurTexteDoux
                   Size: =10
                   OnSelect: =Select(Parent)
@@ -525,7 +569,8 @@ Screens:
             - lblRchLignePaiement:
                 Control: Label@2.5.1
                 Properties:
-                  Text: =ThisItem.ModePaiement.Value & If(IsBlank(ThisItem.OrganismePayeur), "", Char(10) & ThisItem.OrganismePayeur)
+                  Text: |-
+                    =ThisItem.ModePaiement.Value & If(IsBlank(ThisItem.OrganismePayeur), "", Char(10) & ThisItem.OrganismePayeur)
                   Color: =CouleurTexteDoux
                   Size: =10
                   OnSelect: =Select(Parent)
@@ -537,9 +582,12 @@ Screens:
                 Control: Classic/Button@2.2.0
                 Properties:
                   Text: =ThisItem.Statut.Value
-                  Fill: =Coalesce(LookUp(Etapes, Statut = ThisItem.Statut.Value).Couleur, CouleurTexteDoux)
-                  HoverFill: =Coalesce(LookUp(Etapes, Statut = ThisItem.Statut.Value).Couleur, CouleurTexteDoux)
-                  PressedFill: =Coalesce(LookUp(Etapes, Statut = ThisItem.Statut.Value).Couleur, CouleurTexteDoux)
+                  Fill: |-
+                    =Coalesce(LookUp(Etapes, Statut = ThisItem.Statut.Value).Couleur, CouleurTexteDoux)
+                  HoverFill: |-
+                    =Coalesce(LookUp(Etapes, Statut = ThisItem.Statut.Value).Couleur, CouleurTexteDoux)
+                  PressedFill: |-
+                    =Coalesce(LookUp(Etapes, Statut = ThisItem.Statut.Value).Couleur, CouleurTexteDoux)
                   Color: =Color.White
                   Size: =10
                   RadiusTopLeft: =15

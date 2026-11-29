@@ -4,7 +4,8 @@ Screens:
   scrDetail:
     Properties:
       Fill: =CouleurFond
-      OnVisible: =Set(varDossier, LookUp(Bulletins, ID = varDossier.ID)); Set(varOnglet, 1)
+      OnVisible: |-
+        =Set(varDossier, LookUp(Bulletins, ID = varDossier.ID)); Set(varOnglet, 1)
     Children:
       - recBandeauDetail:
           Control: Rectangle@2.3.0
@@ -27,7 +28,8 @@ Screens:
       - lblTitreDetail:
           Control: Label@2.5.1
           Properties:
-            Text: ="Police " & varDossier.Title & "  ·  " & varDossier.NomSouscripteur & " " & varDossier.PrenomsSouscripteur
+            Text: |-
+              ="Police " & varDossier.Title & "  ·  " & varDossier.NomSouscripteur & " " & varDossier.PrenomsSouscripteur
             Color: =Color.White
             Size: =19
             FontWeight: =FontWeight.Semibold
@@ -39,9 +41,12 @@ Screens:
           Control: Classic/Button@2.2.0
           Properties:
             Text: =varDossier.Statut.Value
-            Fill: =Coalesce(LookUp(Etapes, Statut = varDossier.Statut.Value).Couleur, CouleurTexteDoux)
-            HoverFill: =Coalesce(LookUp(Etapes, Statut = varDossier.Statut.Value).Couleur, CouleurTexteDoux)
-            PressedFill: =Coalesce(LookUp(Etapes, Statut = varDossier.Statut.Value).Couleur, CouleurTexteDoux)
+            Fill: |-
+              =Coalesce(LookUp(Etapes, Statut = varDossier.Statut.Value).Couleur, CouleurTexteDoux)
+            HoverFill: |-
+              =Coalesce(LookUp(Etapes, Statut = varDossier.Statut.Value).Couleur, CouleurTexteDoux)
+            PressedFill: |-
+              =Coalesce(LookUp(Etapes, Statut = varDossier.Statut.Value).Couleur, CouleurTexteDoux)
             Color: =Color.White
             Size: =13
             RadiusTopLeft: =18
@@ -87,11 +92,14 @@ Screens:
             - lblFrise:
                 Control: Label@2.5.1
                 Properties:
-                  Text: =ThisItem.Ordre & ". " & ThisItem.Court
-                  Color: =If(ThisItem.Statut = varDossier.Statut.Value, Color.White, CouleurTexte)
+                  Text: |-
+                    =ThisItem.Ordre & ". " & ThisItem.Court
+                  Color: |-
+                    =If(ThisItem.Statut = varDossier.Statut.Value, Color.White, CouleurTexte)
                   Size: =11
                   Align: =Align.Center
-                  FontWeight: =If(ThisItem.Statut = varDossier.Statut.Value, FontWeight.Bold, FontWeight.Normal)
+                  FontWeight: |-
+                    =If(ThisItem.Statut = varDossier.Statut.Value, FontWeight.Bold, FontWeight.Normal)
                   X: =2
                   Y: =0
                   Width: =Parent.TemplateWidth - 4
@@ -121,11 +129,13 @@ Screens:
                   ""
               ) &
               If(varDossier.Statut.Value = "Résilié", "     |     Résilié le " & Text(varDossier.DateResiliation, "dd/mm/yyyy") & " : " & varDossier.MotifResiliation.Value, "")
-            Color: =If(varDossier.Statut.Value = "Résilié", CouleurDanger, varDossier.Statut.Value in StatutsSuspensifs, ColorFade(CouleurAlerte, -40%), CouleurPrimaire)
+            Color: |-
+              =If(varDossier.Statut.Value = "Résilié", CouleurDanger, varDossier.Statut.Value in StatutsSuspensifs, ColorFade(CouleurAlerte, -40%), CouleurPrimaire)
             Size: =12
             FontWeight: =FontWeight.Semibold
             PaddingLeft: =12
-            Fill: =If(varDossier.Statut.Value = "Résilié", ColorFade(CouleurDanger, 88%), varDossier.Statut.Value in StatutsSuspensifs, ColorFade(CouleurAlerte, 82%), ColorFade(CouleurPrimaire, 90%))
+            Fill: |-
+              =If(varDossier.Statut.Value = "Résilié", ColorFade(CouleurDanger, 88%), varDossier.Statut.Value in StatutsSuspensifs, ColorFade(CouleurAlerte, 82%), ColorFade(CouleurPrimaire, 90%))
             X: =20
             Y: =124
             Width: =Parent.Width - 40
@@ -133,10 +143,14 @@ Screens:
       - btnOnglet1:
           Control: Classic/Button@2.2.0
           Properties:
-            Text: ="Identification"
-            OnSelect: =Set(varOnglet, 1)
-            Fill: =If(varOnglet = 1, CouleurPrimaire, Color.White)
-            Color: =If(varOnglet = 1, Color.White, CouleurPrimaire)
+            Text: |-
+              ="Identification"
+            OnSelect: |-
+              =Set(varOnglet, 1)
+            Fill: |-
+              =If(varOnglet = 1, CouleurPrimaire, Color.White)
+            Color: |-
+              =If(varOnglet = 1, Color.White, CouleurPrimaire)
             Size: =12
             BorderColor: =CouleurPrimaire
             BorderThickness: =1
@@ -147,10 +161,14 @@ Screens:
       - btnOnglet2:
           Control: Classic/Button@2.2.0
           Properties:
-            Text: ="Visite médicale et acceptation"
-            OnSelect: =Set(varOnglet, 2)
-            Fill: =If(varOnglet = 2, CouleurPrimaire, Color.White)
-            Color: =If(varOnglet = 2, Color.White, CouleurPrimaire)
+            Text: |-
+              ="Visite médicale et acceptation"
+            OnSelect: |-
+              =Set(varOnglet, 2)
+            Fill: |-
+              =If(varOnglet = 2, CouleurPrimaire, Color.White)
+            Color: |-
+              =If(varOnglet = 2, Color.White, CouleurPrimaire)
             Size: =12
             BorderColor: =CouleurPrimaire
             BorderThickness: =1
@@ -161,10 +179,14 @@ Screens:
       - btnOnglet3:
           Control: Classic/Button@2.2.0
           Properties:
-            Text: ="Classement et encaissement"
-            OnSelect: =Set(varOnglet, 3)
-            Fill: =If(varOnglet = 3, CouleurPrimaire, Color.White)
-            Color: =If(varOnglet = 3, Color.White, CouleurPrimaire)
+            Text: |-
+              ="Classement et encaissement"
+            OnSelect: |-
+              =Set(varOnglet, 3)
+            Fill: |-
+              =If(varOnglet = 3, CouleurPrimaire, Color.White)
+            Color: |-
+              =If(varOnglet = 3, Color.White, CouleurPrimaire)
             Size: =12
             BorderColor: =CouleurPrimaire
             BorderThickness: =1
@@ -175,10 +197,14 @@ Screens:
       - btnOnglet4:
           Control: Classic/Button@2.2.0
           Properties:
-            Text: ="Police et archives"
-            OnSelect: =Set(varOnglet, 4)
-            Fill: =If(varOnglet = 4, CouleurPrimaire, Color.White)
-            Color: =If(varOnglet = 4, Color.White, CouleurPrimaire)
+            Text: |-
+              ="Police et archives"
+            OnSelect: |-
+              =Set(varOnglet, 4)
+            Fill: |-
+              =If(varOnglet = 4, CouleurPrimaire, Color.White)
+            Color: |-
+              =If(varOnglet = 4, Color.White, CouleurPrimaire)
             Size: =12
             BorderColor: =CouleurPrimaire
             BorderThickness: =1
@@ -199,7 +225,8 @@ Screens:
       - lblCodeProduit:
           Control: Label@2.5.1
           Properties:
-            Text: ="Code produit"
+            Text: |-
+              ="Code produit"
             Color: =CouleurTexteDoux
             Size: =11
             Visible: =varOnglet = 1
@@ -210,13 +237,19 @@ Screens:
       - cmbCodeProduit:
           Control: Classic/ComboBox@2.4.0
           Properties:
-            Items: =Filter(Produits, Actif)
-            DisplayFields: =["Title"]
-            SearchFields: =["Title"]
+            Items: |-
+              =Filter(Produits, Actif)
+            DisplayFields: |-
+              =["Title"]
+            SearchFields: |-
+              =["Title"]
             SelectMultiple: =false
-            InputTextPlaceholder: ="Choisir"
-            DefaultSelectedItems: =Filter(Produits, Title = varDossier.CodeProduit)
-            DisplayMode: =If(EstResponsable, DisplayMode.Edit, DisplayMode.View)
+            InputTextPlaceholder: |-
+              ="Choisir"
+            DefaultSelectedItems: |-
+              =Filter(Produits, Title = varDossier.CodeProduit)
+            DisplayMode: |-
+              =If(EstResponsable, DisplayMode.Edit, DisplayMode.View)
             X: =36
             Y: =240
             Width: =270
@@ -225,7 +258,8 @@ Screens:
       - lblSuffixe:
           Control: Label@2.5.1
           Properties:
-            Text: ="Suite du n° de police"
+            Text: |-
+              ="Suite du n° de police"
             Color: =CouleurTexteDoux
             Size: =11
             Visible: =varOnglet = 1
@@ -238,7 +272,8 @@ Screens:
           Properties:
             Default: =varDossier.NumeroBIA
             Size: =12
-            DisplayMode: =If(EstResponsable, DisplayMode.Edit, DisplayMode.View)
+            DisplayMode: |-
+              =If(EstResponsable, DisplayMode.Edit, DisplayMode.View)
             X: =336
             Y: =240
             Width: =270
@@ -259,7 +294,8 @@ Screens:
       - lblNom:
           Control: Label@2.5.1
           Properties:
-            Text: ="Nom"
+            Text: |-
+              ="Nom"
             Color: =CouleurTexteDoux
             Size: =11
             Visible: =varOnglet = 1
@@ -272,7 +308,8 @@ Screens:
           Properties:
             Default: =varDossier.NomSouscripteur
             Size: =12
-            DisplayMode: =If((!IsBlank(MonProfil) && (EstResponsable || !(varDossier.Statut.Value in ["Archivé", "Résilié"]))), DisplayMode.Edit, DisplayMode.View)
+            DisplayMode: |-
+              =If((!IsBlank(MonProfil) && (EstResponsable || !(varDossier.Statut.Value in ["Archivé", "Résilié"]))), DisplayMode.Edit, DisplayMode.View)
             X: =36
             Y: =304
             Width: =270
@@ -281,7 +318,8 @@ Screens:
       - lblPrenoms:
           Control: Label@2.5.1
           Properties:
-            Text: ="Prénoms"
+            Text: |-
+              ="Prénoms"
             Color: =CouleurTexteDoux
             Size: =11
             Visible: =varOnglet = 1
@@ -294,7 +332,8 @@ Screens:
           Properties:
             Default: =varDossier.PrenomsSouscripteur
             Size: =12
-            DisplayMode: =If((!IsBlank(MonProfil) && (EstResponsable || !(varDossier.Statut.Value in ["Archivé", "Résilié"]))), DisplayMode.Edit, DisplayMode.View)
+            DisplayMode: |-
+              =If((!IsBlank(MonProfil) && (EstResponsable || !(varDossier.Statut.Value in ["Archivé", "Résilié"]))), DisplayMode.Edit, DisplayMode.View)
             X: =336
             Y: =304
             Width: =270
@@ -303,7 +342,8 @@ Screens:
       - lblNaissance:
           Control: Label@2.5.1
           Properties:
-            Text: ="Date de naissance"
+            Text: |-
+              ="Date de naissance"
             Color: =CouleurTexteDoux
             Size: =11
             Visible: =varOnglet = 1
@@ -317,7 +357,8 @@ Screens:
             DefaultDate: =varDossier.DateNaissance
             Format: =DateTimeFormat.ShortDate
             Size: =12
-            DisplayMode: =If((!IsBlank(MonProfil) && (EstResponsable || !(varDossier.Statut.Value in ["Archivé", "Résilié"]))), DisplayMode.Edit, DisplayMode.View)
+            DisplayMode: |-
+              =If((!IsBlank(MonProfil) && (EstResponsable || !(varDossier.Statut.Value in ["Archivé", "Résilié"]))), DisplayMode.Edit, DisplayMode.View)
             X: =636
             Y: =304
             Width: =270
@@ -326,7 +367,8 @@ Screens:
       - lblTelephone:
           Control: Label@2.5.1
           Properties:
-            Text: ="Téléphone"
+            Text: |-
+              ="Téléphone"
             Color: =CouleurTexteDoux
             Size: =11
             Visible: =varOnglet = 1
@@ -339,7 +381,8 @@ Screens:
           Properties:
             Default: =varDossier.Telephone
             Size: =12
-            DisplayMode: =If((!IsBlank(MonProfil) && (EstResponsable || !(varDossier.Statut.Value in ["Archivé", "Résilié"]))), DisplayMode.Edit, DisplayMode.View)
+            DisplayMode: |-
+              =If((!IsBlank(MonProfil) && (EstResponsable || !(varDossier.Statut.Value in ["Archivé", "Résilié"]))), DisplayMode.Edit, DisplayMode.View)
             X: =36
             Y: =368
             Width: =270
@@ -348,7 +391,8 @@ Screens:
       - lblReseau:
           Control: Label@2.5.1
           Properties:
-            Text: ="Réseau / apporteur"
+            Text: |-
+              ="Réseau / apporteur"
             Color: =CouleurTexteDoux
             Size: =11
             Visible: =varOnglet = 1
@@ -361,7 +405,8 @@ Screens:
           Properties:
             Default: =varDossier.Reseau
             Size: =12
-            DisplayMode: =If((!IsBlank(MonProfil) && (EstResponsable || !(varDossier.Statut.Value in ["Archivé", "Résilié"]))), DisplayMode.Edit, DisplayMode.View)
+            DisplayMode: |-
+              =If((!IsBlank(MonProfil) && (EstResponsable || !(varDossier.Statut.Value in ["Archivé", "Résilié"]))), DisplayMode.Edit, DisplayMode.View)
             X: =336
             Y: =368
             Width: =270
@@ -370,7 +415,8 @@ Screens:
       - lblReception:
           Control: Label@2.5.1
           Properties:
-            Text: ="Date de réception"
+            Text: |-
+              ="Date de réception"
             Color: =CouleurTexteDoux
             Size: =11
             Visible: =varOnglet = 1
@@ -384,7 +430,8 @@ Screens:
             DefaultDate: =varDossier.DateReception
             Format: =DateTimeFormat.ShortDate
             Size: =12
-            DisplayMode: =If((!IsBlank(MonProfil) && (EstResponsable || !(varDossier.Statut.Value in ["Archivé", "Résilié"]))), DisplayMode.Edit, DisplayMode.View)
+            DisplayMode: |-
+              =If((!IsBlank(MonProfil) && (EstResponsable || !(varDossier.Statut.Value in ["Archivé", "Résilié"]))), DisplayMode.Edit, DisplayMode.View)
             X: =636
             Y: =368
             Width: =270
@@ -393,7 +440,8 @@ Screens:
       - lblCapital:
           Control: Label@2.5.1
           Properties:
-            Text: ="Capital assuré"
+            Text: |-
+              ="Capital assuré"
             Color: =CouleurTexteDoux
             Size: =11
             Visible: =varOnglet = 1
@@ -407,7 +455,8 @@ Screens:
             Default: =varDossier.CapitalAssure
             Size: =12
             Format: =TextFormat.Number
-            DisplayMode: =If((!IsBlank(MonProfil) && (EstResponsable || !(varDossier.Statut.Value in ["Archivé", "Résilié"]))), DisplayMode.Edit, DisplayMode.View)
+            DisplayMode: |-
+              =If((!IsBlank(MonProfil) && (EstResponsable || !(varDossier.Statut.Value in ["Archivé", "Résilié"]))), DisplayMode.Edit, DisplayMode.View)
             X: =36
             Y: =432
             Width: =270
@@ -416,7 +465,8 @@ Screens:
       - lblPrime:
           Control: Label@2.5.1
           Properties:
-            Text: ="Prime"
+            Text: |-
+              ="Prime"
             Color: =CouleurTexteDoux
             Size: =11
             Visible: =varOnglet = 1
@@ -430,7 +480,8 @@ Screens:
             Default: =varDossier.Prime
             Size: =12
             Format: =TextFormat.Number
-            DisplayMode: =If((!IsBlank(MonProfil) && (EstResponsable || !(varDossier.Statut.Value in ["Archivé", "Résilié"]))), DisplayMode.Edit, DisplayMode.View)
+            DisplayMode: |-
+              =If((!IsBlank(MonProfil) && (EstResponsable || !(varDossier.Statut.Value in ["Archivé", "Résilié"]))), DisplayMode.Edit, DisplayMode.View)
             X: =336
             Y: =432
             Width: =270
@@ -439,10 +490,12 @@ Screens:
       - chkVoletDeces:
           Control: Classic/CheckBox@2.1.0
           Properties:
-            Text: ="Volet décès (visite médicale)"
+            Text: |-
+              ="Volet décès (visite médicale)"
             Default: =varDossier.VoletDeces
             Size: =12
-            DisplayMode: =If(EstResponsable, DisplayMode.Edit, DisplayMode.View)
+            DisplayMode: |-
+              =If(EstResponsable, DisplayMode.Edit, DisplayMode.View)
             Visible: =varOnglet = 1
             X: =636
             Y: =430
@@ -451,7 +504,8 @@ Screens:
       - lblCommentaires:
           Control: Label@2.5.1
           Properties:
-            Text: ="Commentaires"
+            Text: |-
+              ="Commentaires"
             Color: =CouleurTexteDoux
             Size: =11
             Visible: =varOnglet = 1
@@ -465,7 +519,8 @@ Screens:
             Default: =varDossier.Commentaires
             Size: =12
             Mode: =TextMode.MultiLine
-            DisplayMode: =If((!IsBlank(MonProfil) && (EstResponsable || !(varDossier.Statut.Value in ["Archivé", "Résilié"]))), DisplayMode.Edit, DisplayMode.View)
+            DisplayMode: |-
+              =If((!IsBlank(MonProfil) && (EstResponsable || !(varDossier.Statut.Value in ["Archivé", "Résilié"]))), DisplayMode.Edit, DisplayMode.View)
             X: =36
             Y: =496
             Width: =870
@@ -474,7 +529,8 @@ Screens:
       - lblSecAttrib:
           Control: Label@2.5.1
           Properties:
-            Text: ="Attribution pour l'acceptation technique (responsable de production)"
+            Text: |-
+              ="Attribution pour l'acceptation technique (responsable de production)"
             Color: =CouleurPrimaire
             Size: =13
             FontWeight: =FontWeight.Semibold
@@ -486,7 +542,8 @@ Screens:
       - lblAttribue:
           Control: Label@2.5.1
           Properties:
-            Text: ="Attribué à"
+            Text: |-
+              ="Attribué à"
             Color: =CouleurTexteDoux
             Size: =11
             Visible: =varOnglet = 2
@@ -498,12 +555,17 @@ Screens:
           Control: Classic/ComboBox@2.4.0
           Properties:
             Items: =Attributaires
-            DisplayFields: =["Title"]
-            SearchFields: =["Title"]
+            DisplayFields: |-
+              =["Title"]
+            SearchFields: |-
+              =["Title"]
             SelectMultiple: =false
-            InputTextPlaceholder: ="Choisir un membre de l'équipe"
-            DefaultSelectedItems: =Filter(EquipeProduction, Email = varDossier.AffecteAEmail)
-            DisplayMode: =If(EstResponsable || MonRole = "Visite médicale", DisplayMode.Edit, DisplayMode.View)
+            InputTextPlaceholder: |-
+              ="Choisir un membre de l'équipe"
+            DefaultSelectedItems: |-
+              =Filter(EquipeProduction, Email = varDossier.AffecteAEmail)
+            DisplayMode: |-
+              =If(EstResponsable || MonRole = "Visite médicale", DisplayMode.Edit, DisplayMode.View)
             X: =36
             Y: =266
             Width: =570
@@ -514,7 +576,8 @@ Screens:
           Properties:
             Text: |-
               =If(chkVoletDeces.Value, "Visite médicale (BIA à volet décès, suspendu pendant la VM)", "Visite médicale : sans objet, pas de volet décès")
-            Color: =If(chkVoletDeces.Value, ColorValue("#00897B"), CouleurTexteDoux)
+            Color: |-
+              =If(chkVoletDeces.Value, ColorValue("#00897B"), CouleurTexteDoux)
             Size: =13
             FontWeight: =FontWeight.Semibold
             Visible: =varOnglet = 2
@@ -525,7 +588,8 @@ Screens:
       - lblConvocationVM:
           Control: Label@2.5.1
           Properties:
-            Text: ="Convocation le"
+            Text: |-
+              ="Convocation le"
             Color: =CouleurTexteDoux
             Size: =11
             Visible: =varOnglet = 2
@@ -539,7 +603,8 @@ Screens:
             DefaultDate: =varDossier.DateConvocationVM
             Format: =DateTimeFormat.ShortDate
             Size: =12
-            DisplayMode: =If((!IsBlank(MonProfil) && (EstResponsable || !(varDossier.Statut.Value in ["Archivé", "Résilié"]))) && chkVoletDeces.Value, DisplayMode.Edit, DisplayMode.Disabled)
+            DisplayMode: |-
+              =If((!IsBlank(MonProfil) && (EstResponsable || !(varDossier.Statut.Value in ["Archivé", "Résilié"]))) && chkVoletDeces.Value, DisplayMode.Edit, DisplayMode.Disabled)
             X: =36
             Y: =364
             Width: =270
@@ -548,7 +613,8 @@ Screens:
       - lblVisiteMedicale:
           Control: Label@2.5.1
           Properties:
-            Text: ="Visite passée le"
+            Text: |-
+              ="Visite passée le"
             Color: =CouleurTexteDoux
             Size: =11
             Visible: =varOnglet = 2
@@ -562,7 +628,8 @@ Screens:
             DefaultDate: =varDossier.DateVisiteMedicale
             Format: =DateTimeFormat.ShortDate
             Size: =12
-            DisplayMode: =If((!IsBlank(MonProfil) && (EstResponsable || !(varDossier.Statut.Value in ["Archivé", "Résilié"]))) && chkVoletDeces.Value, DisplayMode.Edit, DisplayMode.Disabled)
+            DisplayMode: |-
+              =If((!IsBlank(MonProfil) && (EstResponsable || !(varDossier.Statut.Value in ["Archivé", "Résilié"]))) && chkVoletDeces.Value, DisplayMode.Edit, DisplayMode.Disabled)
             X: =336
             Y: =364
             Width: =270
@@ -571,7 +638,8 @@ Screens:
       - lblResultatVM:
           Control: Label@2.5.1
           Properties:
-            Text: ="Résultat"
+            Text: |-
+              ="Résultat"
             Color: =CouleurTexteDoux
             Size: =11
             Visible: =varOnglet = 2
@@ -586,7 +654,8 @@ Screens:
             AllowEmptySelection: =true
             Default: =varDossier.ResultatVM.Value
             Size: =12
-            DisplayMode: =If((!IsBlank(MonProfil) && (EstResponsable || !(varDossier.Statut.Value in ["Archivé", "Résilié"]))) && chkVoletDeces.Value, DisplayMode.Edit, DisplayMode.Disabled)
+            DisplayMode: |-
+              =If((!IsBlank(MonProfil) && (EstResponsable || !(varDossier.Statut.Value in ["Archivé", "Résilié"]))) && chkVoletDeces.Value, DisplayMode.Edit, DisplayMode.Disabled)
             X: =636
             Y: =364
             Width: =270
@@ -595,8 +664,10 @@ Screens:
       - lblSecAccept:
           Control: Label@2.5.1
           Properties:
-            Text: ="Acceptation technique"
-            Color: =ColorValue("#0288D1")
+            Text: |-
+              ="Acceptation technique"
+            Color: |-
+              =ColorValue("#0288D1")
             Size: =13
             FontWeight: =FontWeight.Semibold
             Visible: =varOnglet = 2
@@ -607,7 +678,8 @@ Screens:
       - lblDecisionTech:
           Control: Label@2.5.1
           Properties:
-            Text: ="Décision"
+            Text: |-
+              ="Décision"
             Color: =CouleurTexteDoux
             Size: =11
             Visible: =varOnglet = 2
@@ -622,7 +694,8 @@ Screens:
             AllowEmptySelection: =true
             Default: =varDossier.DecisionTechnique.Value
             Size: =12
-            DisplayMode: =If((!IsBlank(MonProfil) && (EstResponsable || !(varDossier.Statut.Value in ["Archivé", "Résilié"]))), DisplayMode.Edit, DisplayMode.View)
+            DisplayMode: |-
+              =If((!IsBlank(MonProfil) && (EstResponsable || !(varDossier.Statut.Value in ["Archivé", "Résilié"]))), DisplayMode.Edit, DisplayMode.View)
             X: =36
             Y: =466
             Width: =270
@@ -631,7 +704,8 @@ Screens:
       - lblDateDecision:
           Control: Label@2.5.1
           Properties:
-            Text: ="Date de décision"
+            Text: |-
+              ="Date de décision"
             Color: =CouleurTexteDoux
             Size: =11
             Visible: =varOnglet = 2
@@ -645,7 +719,8 @@ Screens:
             DefaultDate: =varDossier.DateDecisionTechnique
             Format: =DateTimeFormat.ShortDate
             Size: =12
-            DisplayMode: =If((!IsBlank(MonProfil) && (EstResponsable || !(varDossier.Statut.Value in ["Archivé", "Résilié"]))), DisplayMode.Edit, DisplayMode.View)
+            DisplayMode: |-
+              =If((!IsBlank(MonProfil) && (EstResponsable || !(varDossier.Statut.Value in ["Archivé", "Résilié"]))), DisplayMode.Edit, DisplayMode.View)
             X: =336
             Y: =466
             Width: =270
@@ -670,7 +745,8 @@ Screens:
                       ) <= Today(), CouleurDanger, CouleurAlerte)
             Size: =13
             FontWeight: =FontWeight.Semibold
-            Visible: =varOnglet = 2 && varDossier.Statut.Value = "Visite médicale"
+            Visible: |-
+              =varOnglet = 2 && varDossier.Statut.Value = "Visite médicale"
             X: =36
             Y: =514
             Width: =870
@@ -678,10 +754,12 @@ Screens:
       - lblProlongation:
           Control: Label@2.5.1
           Properties:
-            Text: ="Prolonger la visite médicale jusqu'au"
+            Text: |-
+              ="Prolonger la visite médicale jusqu'au"
             Color: =CouleurTexteDoux
             Size: =11
-            Visible: =varOnglet = 2 && varDossier.Statut.Value = "Visite médicale"
+            Visible: |-
+              =varOnglet = 2 && varDossier.Statut.Value = "Visite médicale"
             X: =36
             Y: =542
             Width: =270
@@ -692,8 +770,10 @@ Screens:
             DefaultDate: =varDossier.ProlongationVMJusquAu
             Format: =DateTimeFormat.ShortDate
             Size: =12
-            Visible: =varOnglet = 2 && varDossier.Statut.Value = "Visite médicale"
-            DisplayMode: =If(PeutArbitrer, DisplayMode.Edit, DisplayMode.Disabled)
+            Visible: |-
+              =varOnglet = 2 && varDossier.Statut.Value = "Visite médicale"
+            DisplayMode: |-
+              =If(PeutArbitrer, DisplayMode.Edit, DisplayMode.Disabled)
             X: =36
             Y: =562
             Width: =270
@@ -701,10 +781,12 @@ Screens:
       - lblArbitrageMotif:
           Control: Label@2.5.1
           Properties:
-            Text: ="Justification de l'arbitrage"
+            Text: |-
+              ="Justification de l'arbitrage"
             Color: =CouleurTexteDoux
             Size: =11
-            Visible: =varOnglet = 2 && varDossier.Statut.Value = "Visite médicale"
+            Visible: |-
+              =varOnglet = 2 && varDossier.Statut.Value = "Visite médicale"
             X: =336
             Y: =542
             Width: =570
@@ -712,10 +794,13 @@ Screens:
       - txtArbitrage:
           Control: Classic/TextInput@2.3.2
           Properties:
-            Default: =""
+            Default: |-
+              =""
             Size: =12
-            Visible: =varOnglet = 2 && varDossier.Statut.Value = "Visite médicale"
-            DisplayMode: =If(PeutArbitrer, DisplayMode.Edit, DisplayMode.Disabled)
+            Visible: |-
+              =varOnglet = 2 && varDossier.Statut.Value = "Visite médicale"
+            DisplayMode: |-
+              =If(PeutArbitrer, DisplayMode.Edit, DisplayMode.Disabled)
             X: =336
             Y: =562
             Width: =570
@@ -723,7 +808,8 @@ Screens:
       - btnArbitrer:
           Control: Classic/Button@2.2.0
           Properties:
-            Text: ="Prolonger"
+            Text: |-
+              ="Prolonger"
             OnSelect: |-
               =If(
                   IsBlank(dteProlongation.SelectedDate) || dteProlongation.SelectedDate <= Today(),
@@ -750,7 +836,8 @@ Screens:
             Fill: =CouleurAlerte
             Color: =Color.White
             Size: =12
-            Visible: =varOnglet = 2 && varDossier.Statut.Value = "Visite médicale" && PeutArbitrer
+            Visible: |-
+              =varOnglet = 2 && varDossier.Statut.Value = "Visite médicale" && PeutArbitrer
             X: =36
             Y: =604
             Width: =270
@@ -763,7 +850,8 @@ Screens:
             Color: =CouleurTexteDoux
             Size: =10
             Wrap: =true
-            Visible: =varOnglet = 2 && varDossier.Statut.Value = "Visite médicale" && PeutArbitrer
+            Visible: |-
+              =varOnglet = 2 && varDossier.Statut.Value = "Visite médicale" && PeutArbitrer
             X: =336
             Y: =604
             Width: =570
@@ -771,7 +859,8 @@ Screens:
       - lblSecClassement:
           Control: Label@2.5.1
           Properties:
-            Text: ="Classement après acceptation, selon le mode de paiement"
+            Text: |-
+              ="Classement après acceptation, selon le mode de paiement"
             Color: =CouleurPrimaire
             Size: =13
             FontWeight: =FontWeight.Semibold
@@ -783,7 +872,8 @@ Screens:
       - lblModePaiement:
           Control: Label@2.5.1
           Properties:
-            Text: ="Mode de paiement"
+            Text: |-
+              ="Mode de paiement"
             Color: =CouleurTexteDoux
             Size: =11
             Visible: =varOnglet = 3
@@ -798,7 +888,8 @@ Screens:
             AllowEmptySelection: =true
             Default: =varDossier.ModePaiement.Value
             Size: =12
-            DisplayMode: =If((!IsBlank(MonProfil) && (EstResponsable || !(varDossier.Statut.Value in ["Archivé", "Résilié"]))), DisplayMode.Edit, DisplayMode.View)
+            DisplayMode: |-
+              =If((!IsBlank(MonProfil) && (EstResponsable || !(varDossier.Statut.Value in ["Archivé", "Résilié"]))), DisplayMode.Edit, DisplayMode.View)
             X: =36
             Y: =266
             Width: =270
@@ -807,7 +898,8 @@ Screens:
       - lblOrganisme:
           Control: Label@2.5.1
           Properties:
-            Text: =If(drpModePaiement.Selected.Value = "OPS", "Entreprise payeuse", "Banque (organisme payeur)")
+            Text: |-
+              =If(drpModePaiement.Selected.Value = "OPS", "Entreprise payeuse", "Banque (organisme payeur)")
             Color: =CouleurTexteDoux
             Size: =11
             Visible: =varOnglet = 3
@@ -820,7 +912,8 @@ Screens:
           Properties:
             Default: =varDossier.OrganismePayeur
             Size: =12
-            DisplayMode: =If((!IsBlank(MonProfil) && (EstResponsable || !(varDossier.Statut.Value in ["Archivé", "Résilié"]))), DisplayMode.Edit, DisplayMode.View)
+            DisplayMode: |-
+              =If((!IsBlank(MonProfil) && (EstResponsable || !(varDossier.Statut.Value in ["Archivé", "Résilié"]))), DisplayMode.Edit, DisplayMode.View)
             X: =336
             Y: =266
             Width: =570
@@ -829,7 +922,8 @@ Screens:
       - lblPlacard:
           Control: Label@2.5.1
           Properties:
-            Text: ="Placard"
+            Text: |-
+              ="Placard"
             Color: =CouleurTexteDoux
             Size: =11
             Visible: =varOnglet = 3
@@ -842,7 +936,8 @@ Screens:
           Properties:
             Default: =varDossier.Placard
             Size: =12
-            DisplayMode: =If((!IsBlank(MonProfil) && (EstResponsable || !(varDossier.Statut.Value in ["Archivé", "Résilié"]))), DisplayMode.Edit, DisplayMode.View)
+            DisplayMode: |-
+              =If((!IsBlank(MonProfil) && (EstResponsable || !(varDossier.Statut.Value in ["Archivé", "Résilié"]))), DisplayMode.Edit, DisplayMode.View)
             X: =36
             Y: =330
             Width: =270
@@ -851,7 +946,8 @@ Screens:
       - lblBoite:
           Control: Label@2.5.1
           Properties:
-            Text: ="N° de boîte"
+            Text: |-
+              ="N° de boîte"
             Color: =CouleurTexteDoux
             Size: =11
             Visible: =varOnglet = 3
@@ -864,7 +960,8 @@ Screens:
           Properties:
             Default: =varDossier.NumeroBoite
             Size: =12
-            DisplayMode: =If((!IsBlank(MonProfil) && (EstResponsable || !(varDossier.Statut.Value in ["Archivé", "Résilié"]))), DisplayMode.Edit, DisplayMode.View)
+            DisplayMode: |-
+              =If((!IsBlank(MonProfil) && (EstResponsable || !(varDossier.Statut.Value in ["Archivé", "Résilié"]))), DisplayMode.Edit, DisplayMode.View)
             X: =336
             Y: =330
             Width: =270
@@ -892,8 +989,10 @@ Screens:
       - lblSecEncaissement:
           Control: Label@2.5.1
           Properties:
-            Text: ="Encaissement de la prime"
-            Color: =ColorFade(ColorValue("#F9A825"), -30%)
+            Text: |-
+              ="Encaissement de la prime"
+            Color: |-
+              =ColorFade(ColorValue("#F9A825"), -30%)
             Size: =13
             FontWeight: =FontWeight.Semibold
             Visible: =varOnglet = 3
@@ -904,10 +1003,12 @@ Screens:
       - chkEncaisse:
           Control: Classic/CheckBox@2.1.0
           Properties:
-            Text: ="Prime encaissée"
+            Text: |-
+              ="Prime encaissée"
             Default: =varDossier.Encaisse
             Size: =12
-            DisplayMode: =If((!IsBlank(MonProfil) && (EstResponsable || !(varDossier.Statut.Value in ["Archivé", "Résilié"]))), DisplayMode.Edit, DisplayMode.View)
+            DisplayMode: |-
+              =If((!IsBlank(MonProfil) && (EstResponsable || !(varDossier.Statut.Value in ["Archivé", "Résilié"]))), DisplayMode.Edit, DisplayMode.View)
             Visible: =varOnglet = 3
             X: =336
             Y: =406
@@ -916,7 +1017,8 @@ Screens:
       - lblDateEncaissement:
           Control: Label@2.5.1
           Properties:
-            Text: ="Encaissée le"
+            Text: |-
+              ="Encaissée le"
             Color: =CouleurTexteDoux
             Size: =11
             Visible: =varOnglet = 3
@@ -930,7 +1032,8 @@ Screens:
             DefaultDate: =varDossier.DateEncaissement
             Format: =DateTimeFormat.ShortDate
             Size: =12
-            DisplayMode: =If((!IsBlank(MonProfil) && (EstResponsable || !(varDossier.Statut.Value in ["Archivé", "Résilié"]))), DisplayMode.Edit, DisplayMode.View)
+            DisplayMode: |-
+              =If((!IsBlank(MonProfil) && (EstResponsable || !(varDossier.Statut.Value in ["Archivé", "Résilié"]))), DisplayMode.Edit, DisplayMode.View)
             X: =36
             Y: =466
             Width: =270
@@ -939,7 +1042,8 @@ Screens:
       - lblRefEncaissement:
           Control: Label@2.5.1
           Properties:
-            Text: ="Référence (reçu, virement, prélèvement)"
+            Text: |-
+              ="Référence (reçu, virement, prélèvement)"
             Color: =CouleurTexteDoux
             Size: =11
             Visible: =varOnglet = 3
@@ -952,7 +1056,8 @@ Screens:
           Properties:
             Default: =varDossier.ReferenceEncaissement
             Size: =12
-            DisplayMode: =If((!IsBlank(MonProfil) && (EstResponsable || !(varDossier.Statut.Value in ["Archivé", "Résilié"]))), DisplayMode.Edit, DisplayMode.View)
+            DisplayMode: |-
+              =If((!IsBlank(MonProfil) && (EstResponsable || !(varDossier.Statut.Value in ["Archivé", "Résilié"]))), DisplayMode.Edit, DisplayMode.View)
             X: =336
             Y: =466
             Width: =570
@@ -961,8 +1066,10 @@ Screens:
       - lblSecPolice:
           Control: Label@2.5.1
           Properties:
-            Text: ="Édition de la police"
-            Color: =ColorValue("#43A047")
+            Text: |-
+              ="Édition de la police"
+            Color: |-
+              =ColorValue("#43A047")
             Size: =13
             FontWeight: =FontWeight.Semibold
             Visible: =varOnglet = 4
@@ -973,7 +1080,8 @@ Screens:
       - lblEditionPolice:
           Control: Label@2.5.1
           Properties:
-            Text: ="Police éditée le"
+            Text: |-
+              ="Police éditée le"
             Color: =CouleurTexteDoux
             Size: =11
             Visible: =varOnglet = 4
@@ -987,7 +1095,8 @@ Screens:
             DefaultDate: =varDossier.DateEditionPolice
             Format: =DateTimeFormat.ShortDate
             Size: =12
-            DisplayMode: =If((!IsBlank(MonProfil) && (EstResponsable || !(varDossier.Statut.Value in ["Archivé", "Résilié"]))), DisplayMode.Edit, DisplayMode.View)
+            DisplayMode: |-
+              =If((!IsBlank(MonProfil) && (EstResponsable || !(varDossier.Statut.Value in ["Archivé", "Résilié"]))), DisplayMode.Edit, DisplayMode.View)
             X: =36
             Y: =266
             Width: =270
@@ -996,7 +1105,8 @@ Screens:
       - lblTransmission:
           Control: Label@2.5.1
           Properties:
-            Text: ="Transmise aux archives le"
+            Text: |-
+              ="Transmise aux archives le"
             Color: =CouleurTexteDoux
             Size: =11
             Visible: =varOnglet = 4
@@ -1010,7 +1120,8 @@ Screens:
             DefaultDate: =varDossier.DateTransmissionArchives
             Format: =DateTimeFormat.ShortDate
             Size: =12
-            DisplayMode: =If((!IsBlank(MonProfil) && (EstResponsable || !(varDossier.Statut.Value in ["Archivé", "Résilié"]))), DisplayMode.Edit, DisplayMode.View)
+            DisplayMode: |-
+              =If((!IsBlank(MonProfil) && (EstResponsable || !(varDossier.Statut.Value in ["Archivé", "Résilié"]))), DisplayMode.Edit, DisplayMode.View)
             X: =336
             Y: =266
             Width: =270
@@ -1021,7 +1132,8 @@ Screens:
           Properties:
             Text: |-
               ="Archives : numérisation et archivage physique"
-            Color: =ColorValue("#455A64")
+            Color: |-
+              =ColorValue("#455A64")
             Size: =13
             FontWeight: =FontWeight.Semibold
             Visible: =varOnglet = 4
@@ -1032,10 +1144,12 @@ Screens:
       - chkNumerise:
           Control: Classic/CheckBox@2.1.0
           Properties:
-            Text: ="BIA numérisé"
+            Text: |-
+              ="BIA numérisé"
             Default: =varDossier.Numerise
             Size: =12
-            DisplayMode: =If((!IsBlank(MonProfil) && (EstResponsable || !(varDossier.Statut.Value in ["Archivé", "Résilié"]))), DisplayMode.Edit, DisplayMode.View)
+            DisplayMode: |-
+              =If((!IsBlank(MonProfil) && (EstResponsable || !(varDossier.Statut.Value in ["Archivé", "Résilié"]))), DisplayMode.Edit, DisplayMode.View)
             Visible: =varOnglet = 4
             X: =36
             Y: =350
@@ -1044,7 +1158,8 @@ Screens:
       - lblArchivage:
           Control: Label@2.5.1
           Properties:
-            Text: ="Archivé le"
+            Text: |-
+              ="Archivé le"
             Color: =CouleurTexteDoux
             Size: =11
             Visible: =varOnglet = 4
@@ -1058,7 +1173,8 @@ Screens:
             DefaultDate: =varDossier.DateArchivage
             Format: =DateTimeFormat.ShortDate
             Size: =12
-            DisplayMode: =If((!IsBlank(MonProfil) && (EstResponsable || !(varDossier.Statut.Value in ["Archivé", "Résilié"]))), DisplayMode.Edit, DisplayMode.View)
+            DisplayMode: |-
+              =If((!IsBlank(MonProfil) && (EstResponsable || !(varDossier.Statut.Value in ["Archivé", "Résilié"]))), DisplayMode.Edit, DisplayMode.View)
             X: =36
             Y: =412
             Width: =270
@@ -1067,7 +1183,8 @@ Screens:
       - lblEmplacementArchive:
           Control: Label@2.5.1
           Properties:
-            Text: ="Emplacement aux archives (boîte, rayon...)"
+            Text: |-
+              ="Emplacement aux archives (boîte, rayon...)"
             Color: =CouleurTexteDoux
             Size: =11
             Visible: =varOnglet = 4
@@ -1080,7 +1197,8 @@ Screens:
           Properties:
             Default: =varDossier.EmplacementArchive
             Size: =12
-            DisplayMode: =If((!IsBlank(MonProfil) && (EstResponsable || !(varDossier.Statut.Value in ["Archivé", "Résilié"]))), DisplayMode.Edit, DisplayMode.View)
+            DisplayMode: |-
+              =If((!IsBlank(MonProfil) && (EstResponsable || !(varDossier.Statut.Value in ["Archivé", "Résilié"]))), DisplayMode.Edit, DisplayMode.View)
             X: =336
             Y: =412
             Width: =570
@@ -1089,7 +1207,8 @@ Screens:
       - btnEnregistrerDossier:
           Control: Classic/Button@2.2.0
           Properties:
-            Text: ="Enregistrer les modifications"
+            Text: |-
+              ="Enregistrer les modifications"
             OnSelect: |-
               =With(
                   {avant: varDossier.AffecteAEmail},
@@ -1171,7 +1290,8 @@ Screens:
             Size: =12
             BorderColor: =CouleurPrimaire
             BorderThickness: =1
-            Visible: =(!IsBlank(MonProfil) && (EstResponsable || !(varDossier.Statut.Value in ["Archivé", "Résilié"])))
+            Visible: |-
+              =(!IsBlank(MonProfil) && (EstResponsable || !(varDossier.Statut.Value in ["Archivé", "Résilié"])))
             X: =36
             Y: =Parent.Height - 66
             Width: =870
@@ -1189,7 +1309,8 @@ Screens:
       - lblSectionAction:
           Control: Label@2.5.1
           Properties:
-            Text: =If(varDossier.Statut.Value in ["Archivé", "Résilié"], "Dossier clos", "Faire avancer le BIA")
+            Text: |-
+              =If(varDossier.Statut.Value in ["Archivé", "Résilié"], "Dossier clos", "Faire avancer le BIA")
             Color: =CouleurPrimaire
             Size: =14
             FontWeight: =FontWeight.Semibold
@@ -1210,7 +1331,8 @@ Screens:
             Color: =CouleurTexteDoux
             Size: =11
             Wrap: =true
-            Visible: =!(varDossier.Statut.Value in ["Archivé", "Résilié"])
+            Visible: |-
+              =!(varDossier.Statut.Value in ["Archivé", "Résilié"])
             X: =950
             Y: =208
             Width: =recPanneauDroit.Width - 32
@@ -1241,9 +1363,11 @@ Screens:
                   {Value: ThisRecord.Vers}
               )
             AllowEmptySelection: =false
-            Default: =""
+            Default: |-
+              =""
             Size: =12
-            Visible: =!(varDossier.Statut.Value in ["Archivé", "Résilié"]) && !IsBlank(MonProfil)
+            Visible: |-
+              =!(varDossier.Statut.Value in ["Archivé", "Résilié"]) && !IsBlank(MonProfil)
             X: =950
             Y: =246
             Width: =recPanneauDroit.Width - 32
@@ -1251,10 +1375,12 @@ Screens:
       - lblMotif:
           Control: Label@2.5.1
           Properties:
-            Text: =If(drpCible.Selected.Value = "Suspendu", "Motif de suspension", "Motif de résiliation")
+            Text: |-
+              =If(drpCible.Selected.Value = "Suspendu", "Motif de suspension", "Motif de résiliation")
             Color: =CouleurTexteDoux
             Size: =11
-            Visible: =drpCible.Visible && drpCible.Selected.Value in ["Suspendu", "Résilié"]
+            Visible: |-
+              =drpCible.Visible && drpCible.Selected.Value in ["Suspendu", "Résilié"]
             X: =950
             Y: =288
             Width: =recPanneauDroit.Width - 32
@@ -1262,11 +1388,14 @@ Screens:
       - drpMotifSuspension:
           Control: Classic/DropDown@2.3.1
           Properties:
-            Items: =Filter(Choices(Bulletins.MotifSuspension), Value <> "Visite médicale")
+            Items: |-
+              =Filter(Choices(Bulletins.MotifSuspension), Value <> "Visite médicale")
             AllowEmptySelection: =true
-            Default: =""
+            Default: |-
+              =""
             Size: =12
-            Visible: =drpCible.Visible && drpCible.Selected.Value = "Suspendu"
+            Visible: |-
+              =drpCible.Visible && drpCible.Selected.Value = "Suspendu"
             X: =950
             Y: =308
             Width: =recPanneauDroit.Width - 32
@@ -1276,9 +1405,11 @@ Screens:
           Properties:
             Items: =Choices(Bulletins.MotifResiliation)
             AllowEmptySelection: =true
-            Default: =""
+            Default: |-
+              =""
             Size: =12
-            Visible: =drpCible.Visible && drpCible.Selected.Value = "Résilié"
+            Visible: |-
+              =drpCible.Visible && drpCible.Selected.Value = "Résilié"
             X: =950
             Y: =308
             Width: =recPanneauDroit.Width - 32
@@ -1286,7 +1417,8 @@ Screens:
       - lblCommentaireAction:
           Control: Label@2.5.1
           Properties:
-            Text: ="Commentaire pour l'historique"
+            Text: |-
+              ="Commentaire pour l'historique"
             Color: =CouleurTexteDoux
             Size: =11
             Visible: =drpCible.Visible
@@ -1297,7 +1429,8 @@ Screens:
       - txtCommentaireAction:
           Control: Classic/TextInput@2.3.2
           Properties:
-            Default: =""
+            Default: |-
+              =""
             Size: =12
             Mode: =TextMode.MultiLine
             Visible: =drpCible.Visible
@@ -1463,11 +1596,13 @@ Screens:
                       )
                   )
               )
-            Fill: =If(drpCible.Selected.Value = "Résilié", CouleurDanger, drpCible.Selected.Value = "Suspendu", CouleurAlerte, CouleurSucces)
+            Fill: |-
+              =If(drpCible.Selected.Value = "Résilié", CouleurDanger, drpCible.Selected.Value = "Suspendu", CouleurAlerte, CouleurSucces)
             Color: =Color.White
             Size: =12
             Visible: =drpCible.Visible
-            DisplayMode: =If(IsBlank(drpCible.Selected.Value), DisplayMode.Disabled, DisplayMode.Edit)
+            DisplayMode: |-
+              =If(IsBlank(drpCible.Selected.Value), DisplayMode.Disabled, DisplayMode.Edit)
             X: =950
             Y: =430
             Width: =recPanneauDroit.Width - 32
@@ -1488,7 +1623,8 @@ Screens:
           Control: Gallery@2.15.0
           Variant: Vertical
           Properties:
-            Items: =SortByColumns(Filter(HistoriqueBulletins, BulletinId = varDossier.ID), "DateAction", SortOrder.Descending)
+            Items: |-
+              =SortByColumns(Filter(HistoriqueBulletins, BulletinId = varDossier.ID), "DateAction", SortOrder.Descending)
             TemplateSize: =64
             TemplatePadding: =0
             X: =942
@@ -1500,7 +1636,8 @@ Screens:
                 Control: Label@2.5.1
                 Properties:
                   Text: =ThisItem.Action
-                  Color: =If(ThisItem.AncienStatut = ThisItem.NouveauStatut, CouleurTexte, Coalesce(LookUp(Etapes, Statut = ThisItem.NouveauStatut).Couleur, CouleurTexteDoux))
+                  Color: |-
+                    =If(ThisItem.AncienStatut = ThisItem.NouveauStatut, CouleurTexte, Coalesce(LookUp(Etapes, Statut = ThisItem.NouveauStatut).Couleur, CouleurTexteDoux))
                   Size: =11
                   FontWeight: =FontWeight.Semibold
                   X: =8
@@ -1510,7 +1647,8 @@ Screens:
             - lblHistoQui:
                 Control: Label@2.5.1
                 Properties:
-                  Text: =Text(ThisItem.DateAction, "dd/mm/yyyy hh:mm") & "  ·  par " & Coalesce(ThisItem.ActeurNom, ThisItem.ActeurEmail) & "  ·  BIA chez " & Coalesce(LookUp(colEquipe, Email = ThisItem.DetenteurEmail).Title, ThisItem.DetenteurEmail, "-")
+                  Text: |-
+                    =Text(ThisItem.DateAction, "dd/mm/yyyy hh:mm") & "  ·  par " & Coalesce(ThisItem.ActeurNom, ThisItem.ActeurEmail) & "  ·  BIA chez " & Coalesce(LookUp(colEquipe, Email = ThisItem.DetenteurEmail).Title, ThisItem.DetenteurEmail, "-")
                   Color: =CouleurTexteDoux
                   Size: =9
                   X: =8

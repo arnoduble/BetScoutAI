@@ -23,7 +23,8 @@ Screens:
           Properties:
             Icon: =Icon.ArrowLeft
             Color: =Color.White
-            OnSelect: =Navigate(scrAccueil, ScreenTransition.None)
+            OnSelect: |-
+              =Navigate(scrAccueil, ScreenTransition.None)
             X: =16
             Y: =12
             Width: =40
@@ -31,7 +32,8 @@ Screens:
       - lblTitreLots:
           Control: Label@2.5.1
           Properties:
-            Text: ="Lots reçus du réseau commercial (BIA + fichier de transmission)"
+            Text: |-
+              ="Lots reçus du réseau commercial (BIA + fichier de transmission)"
             Color: =Color.White
             Size: =19
             FontWeight: =FontWeight.Semibold
@@ -52,7 +54,8 @@ Screens:
       - lblLotsNouveau:
           Control: Label@2.5.1
           Properties:
-            Text: ="Nouveau lot"
+            Text: |-
+              ="Nouveau lot"
             Color: =CouleurPrimaire
             Size: =14
             FontWeight: =FontWeight.Semibold
@@ -63,7 +66,8 @@ Screens:
       - lblLotRef:
           Control: Label@2.5.1
           Properties:
-            Text: ="Réf. du fichier de transmission *"
+            Text: |-
+              ="Réf. du fichier de transmission *"
             Color: =CouleurTexteDoux
             Size: =11
             X: =36
@@ -73,9 +77,11 @@ Screens:
       - txtLotRef:
           Control: Classic/TextInput@2.3.2
           Properties:
-            Default: =""
+            Default: |-
+              =""
             Size: =12
-            HintText: ="ex. TR-2026-11-028"
+            HintText: |-
+              ="ex. TR-2026-11-028"
             X: =36
             Y: =132
             Width: =236
@@ -83,7 +89,8 @@ Screens:
       - lblLotReseau:
           Control: Label@2.5.1
           Properties:
-            Text: ="Réseau / apporteur"
+            Text: |-
+              ="Réseau / apporteur"
             Color: =CouleurTexteDoux
             Size: =11
             X: =284
@@ -93,7 +100,8 @@ Screens:
       - txtLotReseau:
           Control: Classic/TextInput@2.3.2
           Properties:
-            Default: =""
+            Default: |-
+              =""
             Size: =12
             X: =284
             Y: =132
@@ -102,7 +110,8 @@ Screens:
       - lblLotNb:
           Control: Label@2.5.1
           Properties:
-            Text: ="BIA annoncés *"
+            Text: |-
+              ="BIA annoncés *"
             Color: =CouleurTexteDoux
             Size: =11
             X: =36
@@ -112,7 +121,8 @@ Screens:
       - txtLotNb:
           Control: Classic/TextInput@2.3.2
           Properties:
-            Default: =""
+            Default: |-
+              =""
             Size: =12
             Format: =TextFormat.Number
             X: =36
@@ -122,7 +132,8 @@ Screens:
       - lblLotDate:
           Control: Label@2.5.1
           Properties:
-            Text: ="Reçu le *"
+            Text: |-
+              ="Reçu le *"
             Color: =CouleurTexteDoux
             Size: =11
             X: =158
@@ -142,7 +153,8 @@ Screens:
       - btnLotCreer:
           Control: Classic/Button@2.2.0
           Properties:
-            Text: ="Créer le lot"
+            Text: |-
+              ="Créer le lot"
             OnSelect: |-
               =If(
                   IsBlank(Trim(txtLotRef.Text)) || IsBlank(txtLotNb.Text) || IsBlank(dteLotDate.SelectedDate),
@@ -171,7 +183,8 @@ Screens:
             Fill: =CouleurSucces
             Color: =Color.White
             Size: =12
-            DisplayMode: =If(IsBlank(MonProfil), DisplayMode.Disabled, DisplayMode.Edit)
+            DisplayMode: |-
+              =If(IsBlank(MonProfil), DisplayMode.Disabled, DisplayMode.Edit)
             X: =320
             Y: =194
             Width: =200
@@ -179,7 +192,8 @@ Screens:
       - chkLotsOuverts:
           Control: Classic/CheckBox@2.1.0
           Properties:
-            Text: ="Seulement les lots non validés"
+            Text: |-
+              ="Seulement les lots non validés"
             Default: =true
             Size: =12
             X: =36
@@ -200,7 +214,8 @@ Screens:
               )
             TemplateSize: =58
             TemplatePadding: =0
-            OnSelect: =Set(varLot, ThisItem); ClearCollect(colLotBIA, Filter(Bulletins, LotId = ThisItem.ID))
+            OnSelect: |-
+              =Set(varLot, ThisItem); ClearCollect(colLotBIA, Filter(Bulletins, LotId = ThisItem.ID))
             X: =28
             Y: =276
             Width: =504
@@ -209,7 +224,8 @@ Screens:
             - recLotSel:
                 Control: Rectangle@2.3.0
                 Properties:
-                  Fill: =If(ThisItem.ID = varLot.ID, ColorFade(CouleurPrimaire, 90%), Color.Transparent)
+                  Fill: |-
+                    =If(ThisItem.ID = varLot.ID, ColorFade(CouleurPrimaire, 90%), Color.Transparent)
                   OnSelect: =Select(Parent)
                   X: =0
                   Y: =0
@@ -230,7 +246,8 @@ Screens:
             - lblLotLigneInfo:
                 Control: Label@2.5.1
                 Properties:
-                  Text: ="Reçu le " & Text(ThisItem.DateReception, "dd/mm/yyyy") & "  ·  " & ThisItem.NbAnnonces & " BIA annoncés" & If(IsBlank(ThisItem.Reseau), "", "  ·  " & ThisItem.Reseau)
+                  Text: |-
+                    ="Reçu le " & Text(ThisItem.DateReception, "dd/mm/yyyy") & "  ·  " & ThisItem.NbAnnonces & " BIA annoncés" & If(IsBlank(ThisItem.Reseau), "", "  ·  " & ThisItem.Reseau)
                   Color: =CouleurTexteDoux
                   Size: =10
                   OnSelect: =Select(Parent)
@@ -242,9 +259,12 @@ Screens:
                 Control: Classic/Button@2.2.0
                 Properties:
                   Text: =ThisItem.StatutLot.Value
-                  Fill: =Switch(ThisItem.StatutLot.Value, "Production validée", CouleurSucces, "Écart signalé", CouleurDanger, CouleurAlerte)
-                  HoverFill: =Switch(ThisItem.StatutLot.Value, "Production validée", CouleurSucces, "Écart signalé", CouleurDanger, CouleurAlerte)
-                  PressedFill: =Switch(ThisItem.StatutLot.Value, "Production validée", CouleurSucces, "Écart signalé", CouleurDanger, CouleurAlerte)
+                  Fill: |-
+                    =Switch(ThisItem.StatutLot.Value, "Production validée", CouleurSucces, "Écart signalé", CouleurDanger, CouleurAlerte)
+                  HoverFill: |-
+                    =Switch(ThisItem.StatutLot.Value, "Production validée", CouleurSucces, "Écart signalé", CouleurDanger, CouleurAlerte)
+                  PressedFill: |-
+                    =Switch(ThisItem.StatutLot.Value, "Production validée", CouleurSucces, "Écart signalé", CouleurDanger, CouleurAlerte)
                   Color: =Color.White
                   Size: =10
                   RadiusTopLeft: =14
@@ -277,7 +297,8 @@ Screens:
       - lblLotAucun:
           Control: Label@2.5.1
           Properties:
-            Text: ="Choisissez un lot à gauche, ou créez-en un."
+            Text: |-
+              ="Choisissez un lot à gauche, ou créez-en un."
             Color: =CouleurTexteDoux
             Size: =13
             Visible: =IsBlank(varLot)
@@ -288,11 +309,13 @@ Screens:
       - lblLotTitre:
           Control: Label@2.5.1
           Properties:
-            Text: ="Lot " & varLot.Title
+            Text: |-
+              ="Lot " & varLot.Title
             Color: =CouleurPrimaire
             Size: =16
             FontWeight: =FontWeight.Semibold
-            Visible: =!IsBlank(varLot)
+            Visible: |-
+              =!IsBlank(varLot)
             X: =568
             Y: =84
             Width: =600
@@ -301,16 +324,20 @@ Screens:
           Control: Classic/Button@2.2.0
           Properties:
             Text: =varLot.StatutLot.Value
-            Fill: =Switch(varLot.StatutLot.Value, "Production validée", CouleurSucces, "Écart signalé", CouleurDanger, CouleurAlerte)
-            HoverFill: =Switch(varLot.StatutLot.Value, "Production validée", CouleurSucces, "Écart signalé", CouleurDanger, CouleurAlerte)
-            PressedFill: =Switch(varLot.StatutLot.Value, "Production validée", CouleurSucces, "Écart signalé", CouleurDanger, CouleurAlerte)
+            Fill: |-
+              =Switch(varLot.StatutLot.Value, "Production validée", CouleurSucces, "Écart signalé", CouleurDanger, CouleurAlerte)
+            HoverFill: |-
+              =Switch(varLot.StatutLot.Value, "Production validée", CouleurSucces, "Écart signalé", CouleurDanger, CouleurAlerte)
+            PressedFill: |-
+              =Switch(varLot.StatutLot.Value, "Production validée", CouleurSucces, "Écart signalé", CouleurDanger, CouleurAlerte)
             Color: =Color.White
             Size: =11
             RadiusTopLeft: =15
             RadiusTopRight: =15
             RadiusBottomLeft: =15
             RadiusBottomRight: =15
-            Visible: =!IsBlank(varLot)
+            Visible: |-
+              =!IsBlank(varLot)
             X: =Parent.Width - 236
             Y: =86
             Width: =200
@@ -318,10 +345,12 @@ Screens:
       - lblLotDetail:
           Control: Label@2.5.1
           Properties:
-            Text: ="Reçu le " & Text(varLot.DateReception, "dd/mm/yyyy") & " par " & Coalesce(LookUp(colEquipe, Email = varLot.RecuParEmail).Title, varLot.RecuParEmail, "-") & If(IsBlank(varLot.ValideParEmail), "", "  ·  validé le " & Text(varLot.DateValidation, "dd/mm/yyyy") & " par " & Coalesce(LookUp(colEquipe, Email = varLot.ValideParEmail).Title, varLot.ValideParEmail, "-"))
+            Text: |-
+              ="Reçu le " & Text(varLot.DateReception, "dd/mm/yyyy") & " par " & Coalesce(LookUp(colEquipe, Email = varLot.RecuParEmail).Title, varLot.RecuParEmail, "-") & If(IsBlank(varLot.ValideParEmail), "", "  ·  validé le " & Text(varLot.DateValidation, "dd/mm/yyyy") & " par " & Coalesce(LookUp(colEquipe, Email = varLot.ValideParEmail).Title, varLot.ValideParEmail, "-"))
             Color: =CouleurTexteDoux
             Size: =11
-            Visible: =!IsBlank(varLot)
+            Visible: |-
+              =!IsBlank(varLot)
             X: =568
             Y: =116
             Width: =Parent.Width - 604
@@ -331,10 +360,12 @@ Screens:
           Properties:
             Text: |-
               ="BIA saisis : " & CountRows(colLotBIA) & " sur " & varLot.NbAnnonces & " annoncés dans le fichier de transmission" & If(CountRows(colLotBIA) = varLot.NbAnnonces, "  (exhaustif)", "  (écart de " & Abs(varLot.NbAnnonces - CountRows(colLotBIA)) & ")")
-            Color: =If(CountRows(colLotBIA) = varLot.NbAnnonces, CouleurSucces, CouleurAlerte)
+            Color: |-
+              =If(CountRows(colLotBIA) = varLot.NbAnnonces, CouleurSucces, CouleurAlerte)
             Size: =13
             FontWeight: =FontWeight.Semibold
-            Visible: =!IsBlank(varLot)
+            Visible: |-
+              =!IsBlank(varLot)
             X: =568
             Y: =142
             Width: =Parent.Width - 604
@@ -342,12 +373,15 @@ Screens:
       - btnLotSaisir:
           Control: Classic/Button@2.2.0
           Properties:
-            Text: ="+ Saisir un BIA de ce lot"
-            OnSelect: =Set(varLotSaisie, varLot); Navigate(scrReception, ScreenTransition.None)
+            Text: |-
+              ="+ Saisir un BIA de ce lot"
+            OnSelect: |-
+              =Set(varLotSaisie, varLot); Navigate(scrReception, ScreenTransition.None)
             Fill: =CouleurSucces
             Color: =Color.White
             Size: =12
-            Visible: =!IsBlank(varLot) && varLot.StatutLot.Value <> "Production validée"
+            Visible: |-
+              =!IsBlank(varLot) && varLot.StatutLot.Value <> "Production validée"
             X: =568
             Y: =178
             Width: =230
@@ -355,14 +389,17 @@ Screens:
       - btnLotFichier:
           Control: Classic/Button@2.2.0
           Properties:
-            Text: ="Fichier de transmission (pièce jointe)"
-            OnSelect: =Launch(SiteUrl & "/Lists/LotsTransmission/EditForm.aspx?ID=" & varLot.ID)
+            Text: |-
+              ="Fichier de transmission (pièce jointe)"
+            OnSelect: |-
+              =Launch(SiteUrl & "/Lists/LotsTransmission/EditForm.aspx?ID=" & varLot.ID)
             Fill: =Color.White
             Color: =CouleurPrimaire
             Size: =12
             BorderColor: =CouleurPrimaire
             BorderThickness: =1
-            Visible: =!IsBlank(varLot)
+            Visible: |-
+              =!IsBlank(varLot)
             X: =810
             Y: =178
             Width: =300
@@ -374,7 +411,8 @@ Screens:
               ="Contrôle d'exhaustivité : commentaire ou écart constaté"
             Color: =CouleurTexteDoux
             Size: =11
-            Visible: =!IsBlank(varLot) && EstResponsable
+            Visible: |-
+              =!IsBlank(varLot) && EstResponsable
             X: =568
             Y: =224
             Width: =600
@@ -385,7 +423,8 @@ Screens:
             Default: =varLot.Commentaire
             Size: =12
             Mode: =TextMode.MultiLine
-            Visible: =!IsBlank(varLot) && EstResponsable
+            Visible: |-
+              =!IsBlank(varLot) && EstResponsable
             X: =568
             Y: =244
             Width: =Parent.Width - 604
@@ -393,7 +432,8 @@ Screens:
       - btnLotValider:
           Control: Classic/Button@2.2.0
           Properties:
-            Text: ="Valider la production"
+            Text: |-
+              ="Valider la production"
             OnSelect: |-
               =ClearCollect(colAValider, Filter(colLotBIA, Statut.Value = "Reçu"));
               Patch(
@@ -428,8 +468,10 @@ Screens:
             Fill: =CouleurSucces
             Color: =Color.White
             Size: =12
-            Visible: =!IsBlank(varLot) && EstResponsable && varLot.StatutLot.Value <> "Production validée"
-            DisplayMode: =If(CountRows(colLotBIA) = varLot.NbAnnonces && CountRows(colLotBIA) > 0, DisplayMode.Edit, DisplayMode.Disabled)
+            Visible: |-
+              =!IsBlank(varLot) && EstResponsable && varLot.StatutLot.Value <> "Production validée"
+            DisplayMode: |-
+              =If(CountRows(colLotBIA) = varLot.NbAnnonces && CountRows(colLotBIA) > 0, DisplayMode.Edit, DisplayMode.Disabled)
             X: =568
             Y: =302
             Width: =230
@@ -437,7 +479,8 @@ Screens:
       - btnLotEcart:
           Control: Classic/Button@2.2.0
           Properties:
-            Text: ="Signaler un écart"
+            Text: |-
+              ="Signaler un écart"
             OnSelect: |-
               =If(
                   IsBlank(Trim(txtLotCommentaire.Text)),
@@ -450,7 +493,8 @@ Screens:
             Size: =12
             BorderColor: =CouleurDanger
             BorderThickness: =1
-            Visible: =!IsBlank(varLot) && EstResponsable && varLot.StatutLot.Value <> "Production validée"
+            Visible: |-
+              =!IsBlank(varLot) && EstResponsable && varLot.StatutLot.Value <> "Production validée"
             X: =810
             Y: =302
             Width: =200
@@ -458,11 +502,13 @@ Screens:
       - lblLotValiderAide:
           Control: Label@2.5.1
           Properties:
-            Text: ="Validation possible quand le nombre de BIA saisis est égal au nombre annoncé."
+            Text: |-
+              ="Validation possible quand le nombre de BIA saisis est égal au nombre annoncé."
             Color: =CouleurTexteDoux
             Size: =10
             Wrap: =true
-            Visible: =!IsBlank(varLot) && EstResponsable && varLot.StatutLot.Value <> "Production validée" && CountRows(colLotBIA) <> varLot.NbAnnonces
+            Visible: |-
+              =!IsBlank(varLot) && EstResponsable && varLot.StatutLot.Value <> "Production validée" && CountRows(colLotBIA) <> varLot.NbAnnonces
             X: =1022
             Y: =302
             Width: =Parent.Width - 1058
@@ -471,11 +517,14 @@ Screens:
           Control: Gallery@2.15.0
           Variant: Vertical
           Properties:
-            Items: =SortByColumns(colLotBIA, "Title", SortOrder.Ascending)
+            Items: |-
+              =SortByColumns(colLotBIA, "Title", SortOrder.Ascending)
             TemplateSize: =46
             TemplatePadding: =0
-            Visible: =!IsBlank(varLot)
-            OnSelect: =Set(varDossier, LookUp(Bulletins, ID = ThisItem.ID)); Navigate(scrDetail, ScreenTransition.None)
+            Visible: |-
+              =!IsBlank(varLot)
+            OnSelect: |-
+              =Set(varDossier, LookUp(Bulletins, ID = ThisItem.ID)); Navigate(scrDetail, ScreenTransition.None)
             X: =560
             Y: =352
             Width: =Parent.Width - 588
@@ -496,7 +545,8 @@ Screens:
             - lblLotBIANom:
                 Control: Label@2.5.1
                 Properties:
-                  Text: =ThisItem.NomSouscripteur & " " & ThisItem.PrenomsSouscripteur
+                  Text: |-
+                    =ThisItem.NomSouscripteur & " " & ThisItem.PrenomsSouscripteur
                   Color: =CouleurTexte
                   Size: =12
                   OnSelect: =Select(Parent)
@@ -507,7 +557,8 @@ Screens:
             - lblLotBIAFamille:
                 Control: Label@2.5.1
                 Properties:
-                  Text: =ThisItem.Famille & If(ThisItem.VoletDeces, "  ·  volet décès", "")
+                  Text: |-
+                    =ThisItem.Famille & If(ThisItem.VoletDeces, "  ·  volet décès", "")
                   Color: =CouleurTexteDoux
                   Size: =11
                   OnSelect: =Select(Parent)
@@ -519,9 +570,12 @@ Screens:
                 Control: Classic/Button@2.2.0
                 Properties:
                   Text: =ThisItem.Statut.Value
-                  Fill: =Coalesce(LookUp(Etapes, Statut = ThisItem.Statut.Value).Couleur, CouleurTexteDoux)
-                  HoverFill: =Coalesce(LookUp(Etapes, Statut = ThisItem.Statut.Value).Couleur, CouleurTexteDoux)
-                  PressedFill: =Coalesce(LookUp(Etapes, Statut = ThisItem.Statut.Value).Couleur, CouleurTexteDoux)
+                  Fill: |-
+                    =Coalesce(LookUp(Etapes, Statut = ThisItem.Statut.Value).Couleur, CouleurTexteDoux)
+                  HoverFill: |-
+                    =Coalesce(LookUp(Etapes, Statut = ThisItem.Statut.Value).Couleur, CouleurTexteDoux)
+                  PressedFill: |-
+                    =Coalesce(LookUp(Etapes, Statut = ThisItem.Statut.Value).Couleur, CouleurTexteDoux)
                   Color: =Color.White
                   Size: =10
                   RadiusTopLeft: =14

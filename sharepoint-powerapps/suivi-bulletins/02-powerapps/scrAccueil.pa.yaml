@@ -43,7 +43,8 @@ Screens:
       - lblDroiteAccueil:
           Control: Label@2.5.1
           Properties:
-            Text: =User().FullName & "  ·  " & Coalesce(MonRole, "non déclaré dans l'équipe")
+            Text: |-
+              =User().FullName & "  ·  " & Coalesce(MonRole, "non déclaré dans l'équipe")
             Color: =Color.White
             Size: =12
             Align: =Align.Right
@@ -66,8 +67,10 @@ Screens:
       - btnAccLots:
           Control: Classic/Button@2.2.0
           Properties:
-            Text: ="Lots reçus"
-            OnSelect: =Navigate(scrLots, ScreenTransition.None)
+            Text: |-
+              ="Lots reçus"
+            OnSelect: |-
+              =Navigate(scrLots, ScreenTransition.None)
             Fill: =CouleurPrimaire
             Color: =Color.White
             Size: =12
@@ -78,8 +81,10 @@ Screens:
       - btnAccSaisir:
           Control: Classic/Button@2.2.0
           Properties:
-            Text: ="+ Saisir un BIA"
-            OnSelect: =Set(varLotSaisie, Blank()); Navigate(scrReception, ScreenTransition.None)
+            Text: |-
+              ="+ Saisir un BIA"
+            OnSelect: |-
+              =Set(varLotSaisie, Blank()); Navigate(scrReception, ScreenTransition.None)
             Fill: =CouleurSucces
             Color: =Color.White
             Size: =12
@@ -90,8 +95,10 @@ Screens:
       - btnAccRecherche:
           Control: Classic/Button@2.2.0
           Properties:
-            Text: ="Rechercher une police"
-            OnSelect: =Navigate(scrRecherche, ScreenTransition.None)
+            Text: |-
+              ="Rechercher une police"
+            OnSelect: |-
+              =Navigate(scrRecherche, ScreenTransition.None)
             Fill: =CouleurPrimaire
             Color: =Color.White
             Size: =12
@@ -102,7 +109,8 @@ Screens:
       - btnAccChezMoi:
           Control: Classic/Button@2.2.0
           Properties:
-            Text: ="Les BIA chez moi"
+            Text: |-
+              ="Les BIA chez moi"
             OnSelect: |-
               =ClearCollect(colResultats, SortByColumns(Filter(Bulletins, DetenteurEmail = MoiEmail || AffecteAEmail = MoiEmail), "DateReception", SortOrder.Descending));
               Set(varTitreResultats, "BIA chez moi ou qui me sont attribués");
@@ -119,8 +127,10 @@ Screens:
       - btnAccEquipe:
           Control: Classic/Button@2.2.0
           Properties:
-            Text: ="Équipe"
-            OnSelect: =Navigate(scrEquipe, ScreenTransition.None)
+            Text: |-
+              ="Équipe"
+            OnSelect: |-
+              =Navigate(scrEquipe, ScreenTransition.None)
             Fill: =Color.White
             Color: =CouleurPrimaire
             Size: =12
@@ -133,8 +143,10 @@ Screens:
       - btnAccParam:
           Control: Classic/Button@2.2.0
           Properties:
-            Text: ="Paramétrage"
-            OnSelect: =Navigate(scrParametres, ScreenTransition.None)
+            Text: |-
+              ="Paramétrage"
+            OnSelect: |-
+              =Navigate(scrParametres, ScreenTransition.None)
             Fill: =Color.White
             Color: =CouleurPrimaire
             Size: =12
@@ -147,7 +159,8 @@ Screens:
       - btnAccActualiser:
           Control: Classic/Button@2.2.0
           Properties:
-            Text: ="Actualiser"
+            Text: |-
+              ="Actualiser"
             OnSelect: |-
               =Refresh(Bulletins); Refresh(LotsTransmission);
               ClearCollect(
@@ -177,7 +190,8 @@ Screens:
       - lblAccEnCours:
           Control: Label@2.5.1
           Properties:
-            Text: ="BIA en cours, par étape (cliquez pour voir la liste)"
+            Text: |-
+              ="BIA en cours, par étape (cliquez pour voir la liste)"
             Color: =CouleurTexte
             Size: =14
             FontWeight: =FontWeight.Semibold
@@ -225,7 +239,8 @@ Screens:
             - lblCompteurNombre:
                 Control: Label@2.5.1
                 Properties:
-                  Text: =CountRows(Filter(colEnCours, Statut.Value = ThisItem.Statut))
+                  Text: |-
+                    =CountRows(Filter(colEnCours, Statut.Value = ThisItem.Statut))
                   Color: =ThisItem.Couleur
                   Size: =26
                   FontWeight: =FontWeight.Bold
@@ -249,7 +264,8 @@ Screens:
       - lblAccMois:
           Control: Label@2.5.1
           Properties:
-            Text: ="Ce mois-ci et lots en attente"
+            Text: |-
+              ="Ce mois-ci et lots en attente"
             Color: =CouleurTexte
             Size: =14
             FontWeight: =FontWeight.Semibold
@@ -347,7 +363,8 @@ Screens:
               )
             TemplateSize: =42
             TemplatePadding: =0
-            OnSelect: =Set(varDossier, LookUp(Bulletins, ID = ThisItem.ID)); Navigate(scrDetail, ScreenTransition.None)
+            OnSelect: |-
+              =Set(varDossier, LookUp(Bulletins, ID = ThisItem.ID)); Navigate(scrDetail, ScreenTransition.None)
             X: =32
             Y: =450
             Width: =recAccSusp.Width - 16
@@ -356,7 +373,8 @@ Screens:
             - lblSuspLigne:
                 Control: Label@2.5.1
                 Properties:
-                  Text: =ThisItem.Title & "  " & ThisItem.NomSouscripteur & "  (" & ThisItem.Statut.Value & ")"
+                  Text: |-
+                    =ThisItem.Title & "  " & ThisItem.NomSouscripteur & "  (" & ThisItem.Statut.Value & ")"
                   Color: =CouleurTexte
                   Size: =12
                   OnSelect: =Select(Parent)
@@ -367,8 +385,10 @@ Screens:
             - lblSuspFin:
                 Control: Label@2.5.1
                 Properties:
-                  Text: =If(ThisItem.FinSuspension <= Today(), If(ThisItem.Statut.Value = "Visite médicale", "Arbitrage du chef d'équipe", "Échue, à résilier"), "Fin le " & Text(ThisItem.FinSuspension, "dd/mm/yyyy"))
-                  Color: =If(DateDiff(Today(), ThisItem.FinSuspension, TimeUnit.Days) <= DelaiAlerteJours, CouleurDanger, CouleurTexteDoux)
+                  Text: |-
+                    =If(ThisItem.FinSuspension <= Today(), If(ThisItem.Statut.Value = "Visite médicale", "Arbitrage du chef d'équipe", "Échue, à résilier"), "Fin le " & Text(ThisItem.FinSuspension, "dd/mm/yyyy"))
+                  Color: |-
+                    =If(DateDiff(Today(), ThisItem.FinSuspension, TimeUnit.Days) <= DelaiAlerteJours, CouleurDanger, CouleurTexteDoux)
                   Size: =12
                   Align: =Align.Right
                   OnSelect: =Select(Parent)
@@ -397,7 +417,8 @@ Screens:
       - lblAccImmobile:
           Control: Label@2.5.1
           Properties:
-            Text: ="BIA sans mouvement depuis plus de " & DelaiAlerteJours & " jours"
+            Text: |-
+              ="BIA sans mouvement depuis plus de " & DelaiAlerteJours & " jours"
             Color: =CouleurTexte
             Size: =13
             FontWeight: =FontWeight.Semibold
@@ -420,7 +441,8 @@ Screens:
               )
             TemplateSize: =42
             TemplatePadding: =0
-            OnSelect: =Set(varDossier, LookUp(Bulletins, ID = ThisItem.ID)); Navigate(scrDetail, ScreenTransition.None)
+            OnSelect: |-
+              =Set(varDossier, LookUp(Bulletins, ID = ThisItem.ID)); Navigate(scrDetail, ScreenTransition.None)
             X: =recAccImmobile.X + 8
             Y: =450
             Width: =recAccImmobile.Width - 16
@@ -429,7 +451,8 @@ Screens:
             - lblImmobileLigne:
                 Control: Label@2.5.1
                 Properties:
-                  Text: =ThisItem.Title & "  (" & ThisItem.Statut.Value & ")"
+                  Text: |-
+                    =ThisItem.Title & "  (" & ThisItem.Statut.Value & ")"
                   Color: =CouleurTexte
                   Size: =12
                   OnSelect: =Select(Parent)
@@ -440,7 +463,8 @@ Screens:
             - lblImmobileQui:
                 Control: Label@2.5.1
                 Properties:
-                  Text: =DateDiff(Coalesce(ThisItem.DateChangementStatut, ThisItem.DateReception), Now(), TimeUnit.Days) & " j  ·  chez " & Coalesce(LookUp(colEquipe, Email = ThisItem.DetenteurEmail).Title, ThisItem.DetenteurEmail, "-")
+                  Text: |-
+                    =DateDiff(Coalesce(ThisItem.DateChangementStatut, ThisItem.DateReception), Now(), TimeUnit.Days) & " j  ·  chez " & Coalesce(LookUp(colEquipe, Email = ThisItem.DetenteurEmail).Title, ThisItem.DetenteurEmail, "-")
                   Color: =CouleurTexteDoux
                   Size: =12
                   Align: =Align.Right

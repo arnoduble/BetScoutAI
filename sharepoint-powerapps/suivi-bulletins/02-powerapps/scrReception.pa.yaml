@@ -25,7 +25,8 @@ Screens:
       - lblTitreRec:
           Control: Label@2.5.1
           Properties:
-            Text: ="Saisie d'un BIA reçu"
+            Text: |-
+              ="Saisie d'un BIA reçu"
             Color: =Color.White
             Size: =19
             FontWeight: =FontWeight.Semibold
@@ -36,7 +37,8 @@ Screens:
       - lblRecSec1:
           Control: Label@2.5.1
           Properties:
-            Text: ="Réception et identification"
+            Text: |-
+              ="Réception et identification"
             Color: =CouleurPrimaire
             Size: =14
             FontWeight: =FontWeight.Semibold
@@ -47,7 +49,8 @@ Screens:
       - lblRecLot:
           Control: Label@2.5.1
           Properties:
-            Text: ="Lot / fichier de transmission"
+            Text: |-
+              ="Lot / fichier de transmission"
             Color: =CouleurTexteDoux
             Size: =11
             X: =24
@@ -57,12 +60,17 @@ Screens:
       - cmbRecLot:
           Control: Classic/ComboBox@2.4.0
           Properties:
-            Items: =Filter(LotsTransmission, StatutLot.Value = "En contrôle" || StatutLot.Value = "Écart signalé")
-            DisplayFields: =["Title"]
-            SearchFields: =["Title"]
+            Items: |-
+              =Filter(LotsTransmission, StatutLot.Value = "En contrôle" || StatutLot.Value = "Écart signalé")
+            DisplayFields: |-
+              =["Title"]
+            SearchFields: |-
+              =["Title"]
             SelectMultiple: =false
-            InputTextPlaceholder: ="Choisir le lot (conseillé)"
-            DefaultSelectedItems: =Filter(LotsTransmission, ID = varLotSaisie.ID)
+            InputTextPlaceholder: |-
+              ="Choisir le lot (conseillé)"
+            DefaultSelectedItems: |-
+              =Filter(LotsTransmission, ID = varLotSaisie.ID)
             X: =24
             Y: =128
             Width: =420
@@ -70,7 +78,8 @@ Screens:
       - lblRecProduit:
           Control: Label@2.5.1
           Properties:
-            Text: ="Code produit *"
+            Text: |-
+              ="Code produit *"
             Color: =CouleurTexteDoux
             Size: =11
             X: =24
@@ -80,11 +89,15 @@ Screens:
       - cmbRecProduit:
           Control: Classic/ComboBox@2.4.0
           Properties:
-            Items: =Filter(Produits, Actif)
-            DisplayFields: =["Title", "Libelle"]
-            SearchFields: =["Title", "Libelle"]
+            Items: |-
+              =Filter(Produits, Actif)
+            DisplayFields: |-
+              =["Title", "Libelle"]
+            SearchFields: |-
+              =["Title", "Libelle"]
             SelectMultiple: =false
-            InputTextPlaceholder: ="ex. VSE2"
+            InputTextPlaceholder: |-
+              ="ex. VSE2"
             DefaultSelectedItems: =Blank()
             X: =24
             Y: =194
@@ -93,7 +106,8 @@ Screens:
       - lblRecSuffixe:
           Control: Label@2.5.1
           Properties:
-            Text: ="Suite du n° de police *"
+            Text: |-
+              ="Suite du n° de police *"
             Color: =CouleurTexteDoux
             Size: =11
             X: =244
@@ -103,9 +117,11 @@ Screens:
       - txtRecSuffixe:
           Control: Classic/TextInput@2.3.2
           Properties:
-            Default: =""
+            Default: |-
+              =""
             Size: =12
-            HintText: ="chiffres / lettres"
+            HintText: |-
+              ="chiffres / lettres"
             X: =244
             Y: =194
             Width: =200
@@ -125,8 +141,10 @@ Screens:
       - btnRecAjoutPrefixe:
           Control: Classic/Button@2.2.0
           Properties:
-            Text: ="+ Nouveau préfixe"
-            OnSelect: =Navigate(scrParametres, ScreenTransition.None)
+            Text: |-
+              ="+ Nouveau préfixe"
+            OnSelect: |-
+              =Navigate(scrParametres, ScreenTransition.None)
             Fill: =Color.White
             Color: =CouleurPrimaire
             Size: =10
@@ -140,7 +158,8 @@ Screens:
       - lblRecDate:
           Control: Label@2.5.1
           Properties:
-            Text: ="Date de réception *"
+            Text: |-
+              ="Date de réception *"
             Color: =CouleurTexteDoux
             Size: =11
             X: =24
@@ -150,7 +169,8 @@ Screens:
       - dteRecReception:
           Control: Classic/DatePicker@2.6.0
           Properties:
-            DefaultDate: =Coalesce(cmbRecLot.Selected.DateReception, Today())
+            DefaultDate: |-
+              =Coalesce(cmbRecLot.Selected.DateReception, Today())
             Format: =DateTimeFormat.ShortDate
             Size: =12
             X: =24
@@ -160,7 +180,8 @@ Screens:
       - lblRecReseau:
           Control: Label@2.5.1
           Properties:
-            Text: ="Réseau / apporteur"
+            Text: |-
+              ="Réseau / apporteur"
             Color: =CouleurTexteDoux
             Size: =11
             X: =244
@@ -190,7 +211,8 @@ Screens:
       - lblRecSec2:
           Control: Label@2.5.1
           Properties:
-            Text: ="Souscripteur"
+            Text: |-
+              ="Souscripteur"
             Color: =CouleurPrimaire
             Size: =14
             FontWeight: =FontWeight.Semibold
@@ -201,7 +223,8 @@ Screens:
       - lblRecNom:
           Control: Label@2.5.1
           Properties:
-            Text: ="Nom *"
+            Text: |-
+              ="Nom *"
             Color: =CouleurTexteDoux
             Size: =11
             X: =472
@@ -211,7 +234,8 @@ Screens:
       - txtRecNom:
           Control: Classic/TextInput@2.3.2
           Properties:
-            Default: =""
+            Default: |-
+              =""
             Size: =12
             X: =472
             Y: =128
@@ -220,7 +244,8 @@ Screens:
       - lblRecPrenoms:
           Control: Label@2.5.1
           Properties:
-            Text: ="Prénoms"
+            Text: |-
+              ="Prénoms"
             Color: =CouleurTexteDoux
             Size: =11
             X: =472
@@ -230,7 +255,8 @@ Screens:
       - txtRecPrenoms:
           Control: Classic/TextInput@2.3.2
           Properties:
-            Default: =""
+            Default: |-
+              =""
             Size: =12
             X: =472
             Y: =194
@@ -239,7 +265,8 @@ Screens:
       - lblRecNaissance:
           Control: Label@2.5.1
           Properties:
-            Text: ="Date de naissance"
+            Text: |-
+              ="Date de naissance"
             Color: =CouleurTexteDoux
             Size: =11
             X: =472
@@ -259,7 +286,8 @@ Screens:
       - lblRecTel:
           Control: Label@2.5.1
           Properties:
-            Text: ="Téléphone"
+            Text: |-
+              ="Téléphone"
             Color: =CouleurTexteDoux
             Size: =11
             X: =692
@@ -269,7 +297,8 @@ Screens:
       - txtRecTelephone:
           Control: Classic/TextInput@2.3.2
           Properties:
-            Default: =""
+            Default: |-
+              =""
             Size: =12
             X: =692
             Y: =260
@@ -278,7 +307,8 @@ Screens:
       - lblRecCapital:
           Control: Label@2.5.1
           Properties:
-            Text: ="Capital assuré"
+            Text: |-
+              ="Capital assuré"
             Color: =CouleurTexteDoux
             Size: =11
             X: =472
@@ -288,7 +318,8 @@ Screens:
       - txtRecCapital:
           Control: Classic/TextInput@2.3.2
           Properties:
-            Default: =""
+            Default: |-
+              =""
             Size: =12
             Format: =TextFormat.Number
             X: =472
@@ -298,7 +329,8 @@ Screens:
       - lblRecPrime:
           Control: Label@2.5.1
           Properties:
-            Text: ="Prime"
+            Text: |-
+              ="Prime"
             Color: =CouleurTexteDoux
             Size: =11
             X: =692
@@ -308,7 +340,8 @@ Screens:
       - txtRecPrime:
           Control: Classic/TextInput@2.3.2
           Properties:
-            Default: =""
+            Default: |-
+              =""
             Size: =12
             Format: =TextFormat.Number
             X: =692
@@ -318,7 +351,8 @@ Screens:
       - lblRecSec3:
           Control: Label@2.5.1
           Properties:
-            Text: ="Traitement"
+            Text: |-
+              ="Traitement"
             Color: =CouleurPrimaire
             Size: =14
             FontWeight: =FontWeight.Semibold
@@ -329,7 +363,8 @@ Screens:
       - chkRecVoletDeces:
           Control: Classic/CheckBox@2.1.0
           Properties:
-            Text: ="Le BIA comporte un volet décès"
+            Text: |-
+              ="Le BIA comporte un volet décès"
             Default: =cmbRecProduit.Selected.VoletDeces
             Size: =12
             X: =920
@@ -351,7 +386,8 @@ Screens:
       - lblRecComment:
           Control: Label@2.5.1
           Properties:
-            Text: ="Commentaire (pièces jointes, anomalies...)"
+            Text: |-
+              ="Commentaire (pièces jointes, anomalies...)"
             Color: =CouleurTexteDoux
             Size: =11
             X: =920
@@ -361,7 +397,8 @@ Screens:
       - txtRecCommentaire:
           Control: Classic/TextInput@2.3.2
           Properties:
-            Default: =""
+            Default: |-
+              =""
             Size: =12
             Mode: =TextMode.MultiLine
             X: =920
@@ -371,8 +408,10 @@ Screens:
       - btnRecAnnuler:
           Control: Classic/Button@2.2.0
           Properties:
-            Text: ="Annuler"
-            OnSelect: =Reset(txtRecSuffixe); Reset(txtRecNom); Reset(txtRecPrenoms); Reset(dteRecNaissance); Reset(txtRecTelephone); Reset(txtRecCapital); Reset(txtRecPrime); Reset(chkRecVoletDeces); Reset(txtRecCommentaire); Back()
+            Text: |-
+              ="Annuler"
+            OnSelect: |-
+              =Reset(txtRecSuffixe); Reset(txtRecNom); Reset(txtRecPrenoms); Reset(dteRecNaissance); Reset(txtRecTelephone); Reset(txtRecCapital); Reset(txtRecPrime); Reset(chkRecVoletDeces); Reset(txtRecCommentaire); Back()
             Fill: =Color.White
             Color: =CouleurTexteDoux
             Size: =12
@@ -385,7 +424,8 @@ Screens:
       - btnRecSuivant:
           Control: Classic/Button@2.2.0
           Properties:
-            Text: ="Enregistrer et saisir le suivant"
+            Text: |-
+              ="Enregistrer et saisir le suivant"
             OnSelect: |-
               =With(
                   {police: Upper(Substitute(cmbRecProduit.Selected.Title, ".", "") & "." & Trim(txtRecSuffixe.Text))},
@@ -457,11 +497,13 @@ Screens:
             Y: =Parent.Height - 72
             Width: =250
             Height: =46
-            DisplayMode: =If(IsBlank(MonProfil), DisplayMode.Disabled, DisplayMode.Edit)
+            DisplayMode: |-
+              =If(IsBlank(MonProfil), DisplayMode.Disabled, DisplayMode.Edit)
       - btnRecEnregistrer:
           Control: Classic/Button@2.2.0
           Properties:
-            Text: ="Enregistrer"
+            Text: |-
+              ="Enregistrer"
             OnSelect: |-
               =With(
                   {police: Upper(Substitute(cmbRecProduit.Selected.Title, ".", "") & "." & Trim(txtRecSuffixe.Text))},
@@ -527,7 +569,8 @@ Screens:
             Fill: =CouleurSucces
             Color: =Color.White
             Size: =12
-            DisplayMode: =If(IsBlank(MonProfil), DisplayMode.Disabled, DisplayMode.Edit)
+            DisplayMode: |-
+              =If(IsBlank(MonProfil), DisplayMode.Disabled, DisplayMode.Edit)
             X: =Parent.Width - 230
             Y: =Parent.Height - 72
             Width: =206
