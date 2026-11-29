@@ -9,6 +9,7 @@ Les données sont dans des listes SharePoint, l'écran est une application canva
 | Fichier | Rôle |
 |---|---|
 | `01-sharepoint/Creer-Listes.ps1` | crée les listes, colonnes, index, vues et la bibliothèque d'export |
+| `01-sharepoint/Creation-manuelle.md` | la même chose à la main, sans PowerShell |
 | `01-sharepoint/equipe-modele.csv` | modèle de la liste des acteurs (à copier en `equipe.csv`) |
 | `01-sharepoint/produits-modele.csv` | modèle des codes produit (à copier en `produits.csv`) |
 | `02-powerapps/App.Formulas.pfx` | réglages et règles : rôles, étapes, transitions, délais, domaine e-mail |
@@ -96,6 +97,8 @@ Dans `01-sharepoint/` :
 Enregistrez les deux fichiers en CSV UTF-8, séparateur point-virgule. C'est le format par défaut d'Excel en français ("CSV UTF-8").
 
 ### Étape 2 : créer les listes
+
+Sans PowerShell : suivez `01-sharepoint/Creation-manuelle.md` (création à la main dans le navigateur, puis passez directement à l'étape 3).
 
 Sur un poste Windows avec PowerShell 7.4 ou plus :
 
