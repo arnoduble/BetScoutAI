@@ -192,38 +192,7 @@ Screens:
           Control: Classic/TextInput@2.3.2
           Properties:
             Default: |-
-              =If(
-                  !IsBlank(varMembre.Email),
-                  varMembre.Email,
-                  With(
-                      {
-                          p: First(Split(Trim(txtEqPrenoms.Text), " ")).Value,
-                          n: Substitute(Substitute(Trim(txtEqNom.Text), " ", ""), "'", "")
-                      },
-                      If(
-                          IsBlank(n),
-                          "",
-                          Lower(
-                              Concat(
-                                  Split(
-                                      If(
-                                          FormatEmail = "nom" || IsBlank(p), n,
-                                          FormatEmail = "nom.prenom", n & "." & p,
-                                          p & "." & n
-                                      ),
-                                      ""
-                                  ),
-                                  Switch(
-                                      Lower(Value),
-                                      "é", "e", "è", "e", "ê", "e", "ë", "e", "à", "a", "â", "a", "ä", "a",
-                                      "ç", "c", "î", "i", "ï", "i", "ô", "o", "ö", "o", "ù", "u", "û", "u", "ü", "u",
-                                      Value
-                                  )
-                              )
-                          ) & "@" & DomaineMail
-                      )
-                  )
-              )
+              =If( !IsBlank(varMembre.Email), varMembre.Email, With( { p: First(Split(Trim(txtEqPrenoms.Text), " ")).Value, n: Substitute(Substitute(Trim(txtEqNom.Text), " ", ""), "'", "") }, If( IsBlank(n), "", Lower( Concat( Split( If( FormatEmail = "nom" || IsBlank(p), n, FormatEmail = "nom.prenom", n & "." & p, p & "." & n ), "" ), Switch( Lower(Value), "é", "e", "è", "e", "ê", "e", "ë", "e", "à", "a", "â", "a", "ä", "a", "ç", "c", "î", "i", "ï", "i", "ô", "o", "ö", "o", "ù", "u", "û", "u", "ü", "u", Value ) ) ) & "@" & DomaineMail ) ) )
             Size: =12
             X: =688
             Y: =206
@@ -300,32 +269,7 @@ Screens:
             Text: |-
               ="Enregistrer"
             OnSelect: |-
-              =With(
-                  {mail: Lower(Trim(txtEqMail.Text))},
-                  If(
-                      IsBlank(Trim(txtEqNom.Text)) || !IsMatch(mail, Match.Email),
-                      Notify("Le nom et un e-mail valide sont obligatoires.", NotificationType.Error),
-                      !IsBlank(LookUp(EquipeProduction, Email = mail && ID <> Coalesce(varMembre.ID, -1), ID)),
-                      Notify("Cet e-mail est déjà utilisé par un autre membre.", NotificationType.Error),
-                      Set(
-                          varMembre,
-                          Patch(
-                              EquipeProduction,
-                              If(IsBlank(varMembre), Defaults(EquipeProduction), varMembre),
-                              {
-                                  Title: Upper(Trim(txtEqNom.Text)),
-                                  Nom: Upper(Trim(txtEqNom.Text)),
-                                  Prenoms: Trim(txtEqPrenoms.Text),
-                                  Email: mail,
-                                  Role: drpEqRole.Selected,
-                                  Actif: chkEqActif.Value
-                              }
-                          )
-                      );
-                      ClearCollect(colEquipe, EquipeProduction);
-                      Notify(varMembre.Title & " enregistré.", NotificationType.Success)
-                  )
-              )
+              =With( {mail: Lower(Trim(txtEqMail.Text))}, If( IsBlank(Trim(txtEqNom.Text)) || !IsMatch(mail, Match.Email), Notify("Le nom et un e-mail valide sont obligatoires.", NotificationType.Error), !IsBlank(LookUp(EquipeProduction, Email = mail && ID <> Coalesce(varMembre.ID, -1), ID)), Notify("Cet e-mail est déjà utilisé par un autre membre.", NotificationType.Error), Set( varMembre, Patch( EquipeProduction, If(IsBlank(varMembre), Defaults(EquipeProduction), varMembre), { Title: Upper(Trim(txtEqNom.Text)), Nom: Upper(Trim(txtEqNom.Text)), Prenoms: Trim(txtEqPrenoms.Text), Email: mail, Role: drpEqRole.Selected, Actif: chkEqActif.Value } ) ); ClearCollect(colEquipe, EquipeProduction); Notify(varMembre.Title & " enregistré.", NotificationType.Success) ) )
             Fill: =CouleurSucces
             Color: =Color.White
             Size: =12

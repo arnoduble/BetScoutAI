@@ -4,21 +4,7 @@ Screens:
     Properties:
       Fill: =CouleurFond
       OnVisible: |-
-        =ClearCollect(
-            colEnCours,
-            Filter(
-                Bulletins,
-                Statut.Value = "Reçu" ||
-                Statut.Value = "Production validée" ||
-                Statut.Value = "Visite médicale" ||
-                Statut.Value = "Acceptation technique" ||
-                Statut.Value = "Attente encaissement" ||
-                Statut.Value = "Édition police" ||
-                Statut.Value = "Transmis aux archives" ||
-                Statut.Value = "Suspendu"
-            )
-        );
-        ClearCollect(colLotsOuverts, Filter(LotsTransmission, StatutLot.Value = "En contrôle" || StatutLot.Value = "Écart signalé"))
+        =ClearCollect( colEnCours, Filter( Bulletins, Statut.Value = "Reçu" || Statut.Value = "Production validée" || Statut.Value = "Visite médicale" || Statut.Value = "Acceptation technique" || Statut.Value = "Attente encaissement" || Statut.Value = "Édition police" || Statut.Value = "Transmis aux archives" || Statut.Value = "Suspendu" ) ); ClearCollect(colLotsOuverts, Filter(LotsTransmission, StatutLot.Value = "En contrôle" || StatutLot.Value = "Écart signalé"))
     Children:
       - recBandeauAccueil:
           Control: Rectangle@2.3.0
@@ -112,9 +98,7 @@ Screens:
             Text: |-
               ="Les BIA chez moi"
             OnSelect: |-
-              =ClearCollect(colResultats, SortByColumns(Filter(Bulletins, DetenteurEmail = MoiEmail || AffecteAEmail = MoiEmail), "DateReception", SortOrder.Descending));
-              Set(varTitreResultats, "BIA chez moi ou qui me sont attribués");
-              Navigate(scrRecherche, ScreenTransition.None)
+              =ClearCollect(colResultats, SortByColumns(Filter(Bulletins, DetenteurEmail = MoiEmail || AffecteAEmail = MoiEmail), "DateReception", SortOrder.Descending)); Set(varTitreResultats, "BIA chez moi ou qui me sont attribués"); Navigate(scrRecherche, ScreenTransition.None)
             Fill: =Color.White
             Color: =CouleurPrimaire
             Size: =12
@@ -162,22 +146,7 @@ Screens:
             Text: |-
               ="Actualiser"
             OnSelect: |-
-              =Refresh(Bulletins); Refresh(LotsTransmission);
-              ClearCollect(
-                  colEnCours,
-                  Filter(
-                      Bulletins,
-                      Statut.Value = "Reçu" ||
-                      Statut.Value = "Production validée" ||
-                      Statut.Value = "Visite médicale" ||
-                      Statut.Value = "Acceptation technique" ||
-                      Statut.Value = "Attente encaissement" ||
-                      Statut.Value = "Édition police" ||
-                      Statut.Value = "Transmis aux archives" ||
-                      Statut.Value = "Suspendu"
-                  )
-              );
-              ClearCollect(colLotsOuverts, Filter(LotsTransmission, StatutLot.Value = "En contrôle" || StatutLot.Value = "Écart signalé"))
+              =Refresh(Bulletins); Refresh(LotsTransmission); ClearCollect( colEnCours, Filter( Bulletins, Statut.Value = "Reçu" || Statut.Value = "Production validée" || Statut.Value = "Visite médicale" || Statut.Value = "Acceptation technique" || Statut.Value = "Attente encaissement" || Statut.Value = "Édition police" || Statut.Value = "Transmis aux archives" || Statut.Value = "Suspendu" ) ); ClearCollect(colLotsOuverts, Filter(LotsTransmission, StatutLot.Value = "En contrôle" || StatutLot.Value = "Écart signalé"))
             Fill: =Color.White
             Color: =CouleurTexteDoux
             Size: =12
@@ -208,9 +177,7 @@ Screens:
             TemplatePadding: =0
             ShowScrollbar: =false
             OnSelect: |-
-              =ClearCollect(colResultats, SortByColumns(Filter(Bulletins, Statut.Value = ThisItem.Statut), "DateReception", SortOrder.Descending));
-              Set(varTitreResultats, "BIA à l'étape " & ThisItem.Statut);
-              Navigate(scrRecherche, ScreenTransition.None)
+              =ClearCollect(colResultats, SortByColumns(Filter(Bulletins, Statut.Value = ThisItem.Statut), "DateReception", SortOrder.Descending)); Set(varTitreResultats, "BIA à l'étape " & ThisItem.Statut); Navigate(scrRecherche, ScreenTransition.None)
             X: =18
             Y: =174
             Width: =Parent.Width - 36
@@ -278,13 +245,7 @@ Screens:
           Variant: Horizontal
           Properties:
             Items: |-
-              =Table(
-                  {Libelle: "Lots en contrôle ou en écart", Couleur: CouleurAlerte, Nombre: CountRows(colLotsOuverts)},
-                  {Libelle: "BIA chez moi", Couleur: CouleurPrimaire, Nombre: CountRows(Filter(colEnCours, DetenteurEmail = MoiEmail))},
-                  {Libelle: "BIA reçus ce mois", Couleur: ColorValue("#5C6BC0"), Nombre: CountRows(Filter(Bulletins, DateReception >= Date(Year(Today()), Month(Today()), 1)))},
-                  {Libelle: "Archivés ce mois", Couleur: ColorValue("#455A64"), Nombre: CountRows(Filter(Bulletins, DateArchivage >= Date(Year(Today()), Month(Today()), 1)))},
-                  {Libelle: "Résiliés ce mois", Couleur: CouleurDanger, Nombre: CountRows(Filter(Bulletins, DateResiliation >= Date(Year(Today()), Month(Today()), 1)))}
-              )
+              =Table( {Libelle: "Lots en contrôle ou en écart", Couleur: CouleurAlerte, Nombre: CountRows(colLotsOuverts)}, {Libelle: "BIA chez moi", Couleur: CouleurPrimaire, Nombre: CountRows(Filter(colEnCours, DetenteurEmail = MoiEmail))}, {Libelle: "BIA reçus ce mois", Couleur: ColorValue("#5C6BC0"), Nombre: CountRows(Filter(Bulletins, DateReception >= Date(Year(Today()), Month(Today()), 1)))}, {Libelle: "Archivés ce mois", Couleur: ColorValue("#455A64"), Nombre: CountRows(Filter(Bulletins, DateArchivage >= Date(Year(Today()), Month(Today()), 1)))}, {Libelle: "Résiliés ce mois", Couleur: CouleurDanger, Nombre: CountRows(Filter(Bulletins, DateResiliation >= Date(Year(Today()), Month(Today()), 1)))} )
             TemplateSize: =(Parent.Width - 36) / 5 - 1
             TemplatePadding: =0
             ShowScrollbar: =false
@@ -351,16 +312,7 @@ Screens:
           Variant: Vertical
           Properties:
             Items: |-
-              =SortByColumns(
-                  AddColumns(
-                      Filter(colEnCours, Statut.Value in StatutsSuspensifs),
-                      FinSuspension, With(
-                          {base: DateAdd(DateSuspension, DureeSuspensionMois, TimeUnit.Months)},
-                          If(Statut.Value = "Visite médicale" && ProlongationVMJusquAu > base, ProlongationVMJusquAu, base)
-                      )
-                  ),
-                  "FinSuspension", SortOrder.Ascending
-              )
+              =SortByColumns( AddColumns( Filter(colEnCours, Statut.Value in StatutsSuspensifs), FinSuspension, With( {base: DateAdd(DateSuspension, DureeSuspensionMois, TimeUnit.Months)}, If(Statut.Value = "Visite médicale" && ProlongationVMJusquAu > base, ProlongationVMJusquAu, base) ) ), "FinSuspension", SortOrder.Ascending )
             TemplateSize: =42
             TemplatePadding: =0
             OnSelect: |-
@@ -431,14 +383,7 @@ Screens:
           Variant: Vertical
           Properties:
             Items: |-
-              =SortByColumns(
-                  Filter(
-                      colEnCours,
-                      !(Statut.Value in StatutsSuspensifs),
-                      DateDiff(Coalesce(DateChangementStatut, DateReception), Now(), TimeUnit.Days) > DelaiAlerteJours
-                  ),
-                  "DateChangementStatut", SortOrder.Ascending
-              )
+              =SortByColumns( Filter( colEnCours, !(Statut.Value in StatutsSuspensifs), DateDiff(Coalesce(DateChangementStatut, DateReception), Now(), TimeUnit.Days) > DelaiAlerteJours ), "DateChangementStatut", SortOrder.Ascending )
             TemplateSize: =42
             TemplatePadding: =0
             OnSelect: |-

@@ -73,13 +73,7 @@ Screens:
           Variant: Vertical
           Properties:
             Items: |-
-              =SortByColumns(
-                  Filter(
-                      Produits,
-                      IsBlank(Trim(txtParFiltre.Text)) || StartsWith(Title, Trim(txtParFiltre.Text)) || StartsWith(Libelle, Trim(txtParFiltre.Text))
-                  ),
-                  "Title", SortOrder.Ascending
-              )
+              =SortByColumns( Filter( Produits, IsBlank(Trim(txtParFiltre.Text)) || StartsWith(Title, Trim(txtParFiltre.Text)) || StartsWith(Libelle, Trim(txtParFiltre.Text)) ), "Title", SortOrder.Ascending )
             TemplateSize: =52
             TemplatePadding: =0
             OnSelect: |-
@@ -301,35 +295,7 @@ Screens:
             Text: |-
               ="Enregistrer le préfixe"
             OnSelect: |-
-              =With(
-                  {code: Upper(Substitute(Substitute(Trim(txtParCode.Text), ".", ""), " ", ""))},
-                  If(
-                      IsBlank(code) || !IsMatch(code, "^[A-Z0-9]+$"),
-                      Notify("Le préfixe ne contient que des lettres et des chiffres, sans le point (ex. VSE2).", NotificationType.Error),
-
-                      !IsBlank(LookUp(Produits, Title = code && ID <> Coalesce(varProduit.ID, -1), ID)),
-                      Notify("Le préfixe " & code & " existe déjà.", NotificationType.Error),
-
-                      !IsBlank(varProduit) && code <> varProduit.Title && !IsBlank(LookUp(Bulletins, CodeProduit = varProduit.Title, ID)),
-                      Notify("Des BIA utilisent déjà le préfixe " & varProduit.Title & " : désactivez-le et créez-en un nouveau plutôt que de le renommer.", NotificationType.Error),
-
-                      Set(
-                          varProduit,
-                          Patch(
-                              Produits,
-                              If(IsBlank(varProduit), Defaults(Produits), varProduit),
-                              {
-                                  Title: code,
-                                  Libelle: Trim(txtParLibelle.Text),
-                                  Famille: drpParFamille.Selected,
-                                  VoletDeces: chkParDeces.Value,
-                                  Actif: chkParActif.Value
-                              }
-                          )
-                      );
-                      Notify("Préfixe " & varProduit.Title & " enregistré.", NotificationType.Success)
-                  )
-              )
+              =With( {code: Upper(Substitute(Substitute(Trim(txtParCode.Text), ".", ""), " ", ""))}, If( IsBlank(code) || !IsMatch(code, "^[A-Z0-9]+$"), Notify("Le préfixe ne contient que des lettres et des chiffres, sans le point (ex. VSE2).", NotificationType.Error), !IsBlank(LookUp(Produits, Title = code && ID <> Coalesce(varProduit.ID, -1), ID)), Notify("Le préfixe " & code & " existe déjà.", NotificationType.Error), !IsBlank(varProduit) && code <> varProduit.Title && !IsBlank(LookUp(Bulletins, CodeProduit = varProduit.Title, ID)), Notify("Des BIA utilisent déjà le préfixe " & varProduit.Title & " : désactivez-le et créez-en un nouveau plutôt que de le renommer.", NotificationType.Error), Set( varProduit, Patch( Produits, If(IsBlank(varProduit), Defaults(Produits), varProduit), { Title: code, Libelle: Trim(txtParLibelle.Text), Famille: drpParFamille.Selected, VoletDeces: chkParDeces.Value, Actif: chkParActif.Value } ) ); Notify("Préfixe " & varProduit.Title & " enregistré.", NotificationType.Success) ) )
             Fill: =CouleurSucces
             Color: =Color.White
             Size: =12
@@ -438,22 +404,7 @@ Screens:
             Text: |-
               ="Enregistrer"
             OnSelect: |-
-              =ForAll(
-                  Table(
-                      {Cle: "DomaineMail", Val: Lower(Trim(txtParDomaine.Text))},
-                      {Cle: "FormatEmail", Val: drpParFormat.Selected.Value}
-                  ),
-                  With(
-                      {existant: LookUp(Parametres, Title = ThisRecord.Cle)},
-                      If(
-                          IsBlank(existant),
-                          Patch(Parametres, Defaults(Parametres), {Title: ThisRecord.Cle, Valeur: ThisRecord.Val}),
-                          Patch(Parametres, existant, {Valeur: ThisRecord.Val})
-                      )
-                  )
-              );
-              Refresh(Parametres);
-              Notify("Paramètres e-mail enregistrés.", NotificationType.Success)
+              =ForAll( Table( {Cle: "DomaineMail", Val: Lower(Trim(txtParDomaine.Text))}, {Cle: "FormatEmail", Val: drpParFormat.Selected.Value} ), With( {existant: LookUp(Parametres, Title = ThisRecord.Cle)}, If( IsBlank(existant), Patch(Parametres, Defaults(Parametres), {Title: ThisRecord.Cle, Valeur: ThisRecord.Val}), Patch(Parametres, existant, {Valeur: ThisRecord.Val}) ) ) ); Refresh(Parametres); Notify("Paramètres e-mail enregistrés.", NotificationType.Success)
             Fill: =CouleurSucces
             Color: =Color.White
             Size: =12

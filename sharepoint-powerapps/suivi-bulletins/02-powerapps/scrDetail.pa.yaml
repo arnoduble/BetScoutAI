@@ -76,15 +76,7 @@ Screens:
                 Control: Rectangle@2.3.0
                 Properties:
                   Fill: |-
-                    =With(
-                        {o: LookUp(Etapes, Statut = If(varDossier.Statut.Value in ["Suspendu", "Résilié"], varDossier.StatutAvantInterruption, varDossier.Statut.Value)).Ordre},
-                        If(
-                            ThisItem.Statut = varDossier.Statut.Value, ThisItem.Couleur,
-                            ThisItem.Ordre = o, ColorFade(ThisItem.Couleur, 40%),
-                            ThisItem.Ordre < o, ColorFade(ThisItem.Couleur, 75%),
-                            ColorValue("#E5E7EB")
-                        )
-                    )
+                    =With( {o: LookUp(Etapes, Statut = If(varDossier.Statut.Value in ["Suspendu", "Résilié"], varDossier.StatutAvantInterruption, varDossier.Statut.Value)).Ordre}, If( ThisItem.Statut = varDossier.Statut.Value, ThisItem.Couleur, ThisItem.Ordre = o, ColorFade(ThisItem.Couleur, 40%), ThisItem.Ordre < o, ColorFade(ThisItem.Couleur, 75%), ColorValue("#E5E7EB") ) )
                   X: =2
                   Y: =0
                   Width: =Parent.TemplateWidth - 4
@@ -108,27 +100,7 @@ Screens:
           Control: Label@2.5.1
           Properties:
             Text: |-
-              ="Où est le BIA : chez " & Coalesce(LookUp(colEquipe, Email = varDossier.DetenteurEmail).Title, varDossier.DetenteurEmail, "-") &
-              If(IsBlank(varDossier.NumeroBoite), "", "  ·  placard " & varDossier.Placard & ", boîte " & varDossier.NumeroBoite) &
-              If(varDossier.ModePaiement.Value = "OPS" && !IsBlank(varDossier.OrganismePayeur), "  ·  classement OPS " & varDossier.OrganismePayeur & " / " & varDossier.CodeProduit, "") &
-              If(IsBlank(varDossier.EmplacementArchive), "", "  ·  archives : " & varDossier.EmplacementArchive) &
-              If(
-                  varDossier.Statut.Value in StatutsSuspensifs,
-                  With(
-                      {fin: With(
-                          {base: DateAdd(varDossier.DateSuspension, DureeSuspensionMois, TimeUnit.Months)},
-                          If(varDossier.Statut.Value = "Visite médicale" && varDossier.ProlongationVMJusquAu > base, varDossier.ProlongationVMJusquAu, base)
-                      )},
-                      "     |     Suspendu depuis le " & Text(varDossier.DateSuspension, "dd/mm/yyyy") &
-                      If(
-                          varDossier.Statut.Value = "Visite médicale",
-                          If(fin <= Today(), ", délai dépassé : arbitrage du chef d'équipe", ", arbitrage du chef d'équipe le " & Text(fin, "dd/mm/yyyy")),
-                          ", résiliation automatique le " & Text(fin, "dd/mm/yyyy")
-                      )
-                  ),
-                  ""
-              ) &
-              If(varDossier.Statut.Value = "Résilié", "     |     Résilié le " & Text(varDossier.DateResiliation, "dd/mm/yyyy") & " : " & varDossier.MotifResiliation.Value, "")
+              ="Où est le BIA : chez " & Coalesce(LookUp(colEquipe, Email = varDossier.DetenteurEmail).Title, varDossier.DetenteurEmail, "-") & If(IsBlank(varDossier.NumeroBoite), "", "  ·  placard " & varDossier.Placard & ", boîte " & varDossier.NumeroBoite) & If(varDossier.ModePaiement.Value = "OPS" && !IsBlank(varDossier.OrganismePayeur), "  ·  classement OPS " & varDossier.OrganismePayeur & " / " & varDossier.CodeProduit, "") & If(IsBlank(varDossier.EmplacementArchive), "", "  ·  archives : " & varDossier.EmplacementArchive) & If( varDossier.Statut.Value in StatutsSuspensifs, With( {fin: With( {base: DateAdd(varDossier.DateSuspension, DureeSuspensionMois, TimeUnit.Months)}, If(varDossier.Statut.Value = "Visite médicale" && varDossier.ProlongationVMJusquAu > base, varDossier.ProlongationVMJusquAu, base) )}, "     |     Suspendu depuis le " & Text(varDossier.DateSuspension, "dd/mm/yyyy") & If( varDossier.Statut.Value = "Visite médicale", If(fin <= Today(), ", délai dépassé : arbitrage du chef d'équipe", ", arbitrage du chef d'équipe le " & Text(fin, "dd/mm/yyyy")), ", résiliation automatique le " & Text(fin, "dd/mm/yyyy") ) ), "" ) & If(varDossier.Statut.Value = "Résilié", "     |     Résilié le " & Text(varDossier.DateResiliation, "dd/mm/yyyy") & " : " & varDossier.MotifResiliation.Value, "")
             Color: |-
               =If(varDossier.Statut.Value = "Résilié", CouleurDanger, varDossier.Statut.Value in StatutsSuspensifs, ColorFade(CouleurAlerte, -40%), CouleurPrimaire)
             Size: =12
@@ -730,19 +702,9 @@ Screens:
           Control: Label@2.5.1
           Properties:
             Text: |-
-              =With(
-                  {fin: With(
-                          {base: DateAdd(varDossier.DateSuspension, DureeSuspensionMois, TimeUnit.Months)},
-                          If(varDossier.Statut.Value = "Visite médicale" && varDossier.ProlongationVMJusquAu > base, varDossier.ProlongationVMJusquAu, base)
-                      )},
-                  "Arbitrage du chef d'équipe : " &
-                  If(fin <= Today(), "délai dépassé depuis le " & Text(fin, "dd/mm/yyyy") & ", à résilier ou prolonger", "échéance le " & Text(fin, "dd/mm/yyyy"))
-              )
+              =With( {fin: With( {base: DateAdd(varDossier.DateSuspension, DureeSuspensionMois, TimeUnit.Months)}, If(varDossier.Statut.Value = "Visite médicale" && varDossier.ProlongationVMJusquAu > base, varDossier.ProlongationVMJusquAu, base) )}, "Arbitrage du chef d'équipe : " & If(fin <= Today(), "délai dépassé depuis le " & Text(fin, "dd/mm/yyyy") & ", à résilier ou prolonger", "échéance le " & Text(fin, "dd/mm/yyyy")) )
             Color: |-
-              =If(With(
-                          {base: DateAdd(varDossier.DateSuspension, DureeSuspensionMois, TimeUnit.Months)},
-                          If(varDossier.Statut.Value = "Visite médicale" && varDossier.ProlongationVMJusquAu > base, varDossier.ProlongationVMJusquAu, base)
-                      ) <= Today(), CouleurDanger, CouleurAlerte)
+              =If(With( {base: DateAdd(varDossier.DateSuspension, DureeSuspensionMois, TimeUnit.Months)}, If(varDossier.Statut.Value = "Visite médicale" && varDossier.ProlongationVMJusquAu > base, varDossier.ProlongationVMJusquAu, base) ) <= Today(), CouleurDanger, CouleurAlerte)
             Size: =13
             FontWeight: =FontWeight.Semibold
             Visible: |-
@@ -811,28 +773,7 @@ Screens:
             Text: |-
               ="Prolonger"
             OnSelect: |-
-              =If(
-                  IsBlank(dteProlongation.SelectedDate) || dteProlongation.SelectedDate <= Today(),
-                  Notify("Choisissez une date de fin de prolongation postérieure à aujourd'hui.", NotificationType.Error),
-                  Set(varDossier, Patch(Bulletins, varDossier, {ProlongationVMJusquAu: dteProlongation.SelectedDate}));
-                  Collect(
-                      HistoriqueBulletins,
-                      {
-                          Title: varDossier.Title,
-                          BulletinId: varDossier.ID,
-                          Action: "Arbitrage : visite médicale prolongée jusqu'au " & Text(dteProlongation.SelectedDate, "dd/mm/yyyy"),
-                          AncienStatut: varDossier.Statut.Value,
-                          NouveauStatut: varDossier.Statut.Value,
-                          DateAction: Now(),
-                          ActeurEmail: MoiEmail,
-                          ActeurNom: Coalesce(MonProfil.Title, User().FullName),
-                          DetenteurEmail: varDossier.DetenteurEmail,
-                          Commentaire: txtArbitrage.Text
-                      }
-                  );
-                  Reset(txtArbitrage);
-                  Notify("Prolongation enregistrée jusqu'au " & Text(varDossier.ProlongationVMJusquAu, "dd/mm/yyyy") & ".", NotificationType.Success)
-              )
+              =If( IsBlank(dteProlongation.SelectedDate) || dteProlongation.SelectedDate <= Today(), Notify("Choisissez une date de fin de prolongation postérieure à aujourd'hui.", NotificationType.Error), Set(varDossier, Patch(Bulletins, varDossier, {ProlongationVMJusquAu: dteProlongation.SelectedDate})); Collect( HistoriqueBulletins, { Title: varDossier.Title, BulletinId: varDossier.ID, Action: "Arbitrage : visite médicale prolongée jusqu'au " & Text(dteProlongation.SelectedDate, "dd/mm/yyyy"), AncienStatut: varDossier.Statut.Value, NouveauStatut: varDossier.Statut.Value, DateAction: Now(), ActeurEmail: MoiEmail, ActeurNom: Coalesce(MonProfil.Title, User().FullName), DetenteurEmail: varDossier.DetenteurEmail, Commentaire: txtArbitrage.Text } ); Reset(txtArbitrage); Notify("Prolongation enregistrée jusqu'au " & Text(varDossier.ProlongationVMJusquAu, "dd/mm/yyyy") & ".", NotificationType.Success) )
             Fill: =CouleurAlerte
             Color: =Color.White
             Size: =12
@@ -971,13 +912,7 @@ Screens:
           Control: Label@2.5.1
           Properties:
             Text: |-
-              =Switch(
-                  drpModePaiement.Selected.Value,
-                  "APB", "APB (banque organisme payeur) : le BIA est conservé dans une boîte d'archive numérotée, rangée dans le placard dédié. Placard et n° de boîte obligatoires.",
-                  "OPS", "OPS (entreprise payeuse) : classement par entreprise, puis par produit (" & varDossier.CodeProduit & ").",
-                  "OVP", "OVP (banque organisme payeur) : même règle que l'APB. Le BIA est conservé dans une boîte d'archive numérotée, rangée dans le placard dédié. Placard et n° de boîte obligatoires.",
-                  "Choisissez le mode de paiement pour voir la règle de classement."
-              )
+              =Switch( drpModePaiement.Selected.Value, "APB", "APB (banque organisme payeur) : le BIA est conservé dans une boîte d'archive numérotée, rangée dans le placard dédié. Placard et n° de boîte obligatoires.", "OPS", "OPS (entreprise payeuse) : classement par entreprise, puis par produit (" & varDossier.CodeProduit & ").", "OVP", "OVP (banque organisme payeur) : même règle que l'APB. Le BIA est conservé dans une boîte d'archive numérotée, rangée dans le placard dédié. Placard et n° de boîte obligatoires.", "Choisissez le mode de paiement pour voir la règle de classement." )
             Color: =CouleurTexte
             Size: =10
             Wrap: =true
@@ -1210,81 +1145,7 @@ Screens:
             Text: |-
               ="Enregistrer les modifications"
             OnSelect: |-
-              =With(
-                  {avant: varDossier.AffecteAEmail},
-                  If(
-                      If(
-                  EstResponsable && !IsBlank(cmbCodeProduit.Selected) && Upper(Substitute(cmbCodeProduit.Selected.Title, ".", "") & "." & Trim(txtSuffixe.Text)) <> varDossier.Title &&
-                  !IsBlank(LookUp(Bulletins, Title = Upper(Substitute(cmbCodeProduit.Selected.Title, ".", "") & "." & Trim(txtSuffixe.Text)), ID)),
-                  Notify("Le n° de police " & Upper(Substitute(cmbCodeProduit.Selected.Title, ".", "") & "." & Trim(txtSuffixe.Text)) & " existe déjà.", NotificationType.Error); false,
-                  IfError(
-                      Set(
-                          varDossier,
-                          Patch(
-                              Bulletins,
-                              varDossier,
-                              {
-                                  Title: If(EstResponsable && !IsBlank(cmbCodeProduit.Selected) && !IsBlank(Trim(txtSuffixe.Text)), Upper(Substitute(cmbCodeProduit.Selected.Title, ".", "") & "." & Trim(txtSuffixe.Text)), varDossier.Title),
-                                  CodeProduit: If(EstResponsable && !IsBlank(cmbCodeProduit.Selected), Upper(Substitute(cmbCodeProduit.Selected.Title, ".", "")), varDossier.CodeProduit),
-                                  NumeroBIA: If(EstResponsable && !IsBlank(Trim(txtSuffixe.Text)), Upper(Trim(txtSuffixe.Text)), varDossier.NumeroBIA),
-                                  Famille: If(EstResponsable && !IsBlank(cmbCodeProduit.Selected), cmbCodeProduit.Selected.Famille.Value, varDossier.Famille),
-                                  NomSouscripteur: Upper(Trim(txtNom.Text)),
-                                  PrenomsSouscripteur: Trim(txtPrenoms.Text),
-                                  DateNaissance: dteNaissance.SelectedDate,
-                                  Telephone: Trim(txtTelephone.Text),
-                                  Reseau: Trim(txtReseau.Text),
-                                  DateReception: Coalesce(dteReception.SelectedDate, varDossier.DateReception),
-                                  CapitalAssure: Value(txtCapital.Text),
-                                  Prime: Value(txtPrime.Text),
-                                  VoletDeces: chkVoletDeces.Value,
-                                  Commentaires: txtCommentaires.Text,
-                                  AffecteAEmail: If(IsBlank(cmbAttribue.Selected), varDossier.AffecteAEmail, Lower(cmbAttribue.Selected.Email)),
-                                  DateConvocationVM: dteConvocationVM.SelectedDate,
-                                  DateVisiteMedicale: dteVisiteMedicale.SelectedDate,
-                                  ResultatVM: drpResultatVM.Selected,
-                                  DecisionTechnique: drpDecisionTech.Selected,
-                                  DateDecisionTechnique: dteDecisionTech.SelectedDate,
-                                  ModePaiement: drpModePaiement.Selected,
-                                  OrganismePayeur: Trim(txtOrganisme.Text),
-                                  Placard: Trim(txtPlacard.Text),
-                                  NumeroBoite: Trim(txtBoite.Text),
-                                  Encaisse: chkEncaisse.Value,
-                                  DateEncaissement: dteEncaissement.SelectedDate,
-                                  ReferenceEncaissement: Trim(txtRefEncaissement.Text),
-                                  DateEditionPolice: dteEditionPolice.SelectedDate,
-                                  DateTransmissionArchives: dteTransmissionArchives.SelectedDate,
-                                  Numerise: chkNumerise.Value,
-                                  DateArchivage: dteArchivage.SelectedDate,
-                                  EmplacementArchive: Trim(txtEmplacementArchive.Text)
-                              }
-                          )
-                      );
-                      true,
-                      Notify("Enregistrement impossible : " & FirstError.Message, NotificationType.Error); false
-                  )
-              ),
-                      Collect(
-                          HistoriqueBulletins,
-                          {
-                              Title: varDossier.Title,
-                              BulletinId: varDossier.ID,
-                              Action: If(
-                                  varDossier.AffecteAEmail <> Coalesce(avant, ""),
-                                  "Attribué à " & Coalesce(LookUp(colEquipe, Email = varDossier.AffecteAEmail).Title, varDossier.AffecteAEmail, "-"),
-                                  "Modification des informations"
-                              ),
-                              AncienStatut: varDossier.Statut.Value,
-                              NouveauStatut: varDossier.Statut.Value,
-                              DateAction: Now(),
-                              ActeurEmail: MoiEmail,
-                              ActeurNom: Coalesce(MonProfil.Title, User().FullName),
-                              DetenteurEmail: varDossier.DetenteurEmail,
-                              Commentaire: ""
-                          }
-                      );
-                      Notify("Informations enregistrées.", NotificationType.Success)
-                  )
-              )
+              =With( {avant: varDossier.AffecteAEmail}, If( If( EstResponsable && !IsBlank(cmbCodeProduit.Selected) && Upper(Substitute(cmbCodeProduit.Selected.Title, ".", "") & "." & Trim(txtSuffixe.Text)) <> varDossier.Title && !IsBlank(LookUp(Bulletins, Title = Upper(Substitute(cmbCodeProduit.Selected.Title, ".", "") & "." & Trim(txtSuffixe.Text)), ID)), Notify("Le n° de police " & Upper(Substitute(cmbCodeProduit.Selected.Title, ".", "") & "." & Trim(txtSuffixe.Text)) & " existe déjà.", NotificationType.Error); false, IfError( Set( varDossier, Patch( Bulletins, varDossier, { Title: If(EstResponsable && !IsBlank(cmbCodeProduit.Selected) && !IsBlank(Trim(txtSuffixe.Text)), Upper(Substitute(cmbCodeProduit.Selected.Title, ".", "") & "." & Trim(txtSuffixe.Text)), varDossier.Title), CodeProduit: If(EstResponsable && !IsBlank(cmbCodeProduit.Selected), Upper(Substitute(cmbCodeProduit.Selected.Title, ".", "")), varDossier.CodeProduit), NumeroBIA: If(EstResponsable && !IsBlank(Trim(txtSuffixe.Text)), Upper(Trim(txtSuffixe.Text)), varDossier.NumeroBIA), Famille: If(EstResponsable && !IsBlank(cmbCodeProduit.Selected), cmbCodeProduit.Selected.Famille.Value, varDossier.Famille), NomSouscripteur: Upper(Trim(txtNom.Text)), PrenomsSouscripteur: Trim(txtPrenoms.Text), DateNaissance: dteNaissance.SelectedDate, Telephone: Trim(txtTelephone.Text), Reseau: Trim(txtReseau.Text), DateReception: Coalesce(dteReception.SelectedDate, varDossier.DateReception), CapitalAssure: Value(txtCapital.Text), Prime: Value(txtPrime.Text), VoletDeces: chkVoletDeces.Value, Commentaires: txtCommentaires.Text, AffecteAEmail: If(IsBlank(cmbAttribue.Selected), varDossier.AffecteAEmail, Lower(cmbAttribue.Selected.Email)), DateConvocationVM: dteConvocationVM.SelectedDate, DateVisiteMedicale: dteVisiteMedicale.SelectedDate, ResultatVM: drpResultatVM.Selected, DecisionTechnique: drpDecisionTech.Selected, DateDecisionTechnique: dteDecisionTech.SelectedDate, ModePaiement: drpModePaiement.Selected, OrganismePayeur: Trim(txtOrganisme.Text), Placard: Trim(txtPlacard.Text), NumeroBoite: Trim(txtBoite.Text), Encaisse: chkEncaisse.Value, DateEncaissement: dteEncaissement.SelectedDate, ReferenceEncaissement: Trim(txtRefEncaissement.Text), DateEditionPolice: dteEditionPolice.SelectedDate, DateTransmissionArchives: dteTransmissionArchives.SelectedDate, Numerise: chkNumerise.Value, DateArchivage: dteArchivage.SelectedDate, EmplacementArchive: Trim(txtEmplacementArchive.Text) } ) ); true, Notify("Enregistrement impossible : " & FirstError.Message, NotificationType.Error); false ) ), Collect( HistoriqueBulletins, { Title: varDossier.Title, BulletinId: varDossier.ID, Action: If( varDossier.AffecteAEmail <> Coalesce(avant, ""), "Attribué à " & Coalesce(LookUp(colEquipe, Email = varDossier.AffecteAEmail).Title, varDossier.AffecteAEmail, "-"), "Modification des informations" ), AncienStatut: varDossier.Statut.Value, NouveauStatut: varDossier.Statut.Value, DateAction: Now(), ActeurEmail: MoiEmail, ActeurNom: Coalesce(MonProfil.Title, User().FullName), DetenteurEmail: varDossier.DetenteurEmail, Commentaire: "" } ); Notify("Informations enregistrées.", NotificationType.Success) ) )
             Fill: =Color.White
             Color: =CouleurPrimaire
             Size: =12
@@ -1322,12 +1183,7 @@ Screens:
           Control: Label@2.5.1
           Properties:
             Text: |-
-              =If(
-                  IsBlank(MonProfil), "Vous n'êtes pas déclaré dans l'équipe : consultation seule.",
-                  IsBlank(drpCible.Selected.Value), "Aucune action prévue pour votre rôle (" & MonRole & ") à cette étape.",
-                  varDossier.Statut.Value = "Suspendu", "Reprendre au statut " & varDossier.StatutAvantInterruption & " ou résilier",
-                  "Étape suivante"
-              )
+              =If( IsBlank(MonProfil), "Vous n'êtes pas déclaré dans l'équipe : consultation seule.", IsBlank(drpCible.Selected.Value), "Aucune action prévue pour votre rôle (" & MonRole & ") à cette étape.", varDossier.Statut.Value = "Suspendu", "Reprendre au statut " & varDossier.StatutAvantInterruption & " ou résilier", "Étape suivante" )
             Color: =CouleurTexteDoux
             Size: =11
             Wrap: =true
@@ -1341,27 +1197,7 @@ Screens:
           Control: Classic/DropDown@2.3.1
           Properties:
             Items: |-
-              =ForAll(
-                  If(
-                      varDossier.Statut.Value = "Suspendu",
-                      If(
-                          EstResponsable || ("|" & MonRole & "|") in RolesReprise,
-                          Table(
-                              {De: "Suspendu", Vers: varDossier.StatutAvantInterruption, Roles: ""},
-                              {De: "Suspendu", Vers: "Résilié", Roles: ""}
-                          ),
-                          Filter(Transitions, false)
-                      ),
-                      Filter(
-                          Transitions,
-                          De = varDossier.Statut.Value,
-                          EstResponsable || ("|" & MonRole & "|") in Roles,
-                          Vers <> "Visite médicale" || chkVoletDeces.Value,
-                          !(De = "Production validée" && Vers = "Acceptation technique" && chkVoletDeces.Value)
-                      )
-                  ),
-                  {Value: ThisRecord.Vers}
-              )
+              =ForAll( If( varDossier.Statut.Value = "Suspendu", If( EstResponsable || ("|" & MonRole & "|") in RolesReprise, Table( {De: "Suspendu", Vers: varDossier.StatutAvantInterruption, Roles: ""}, {De: "Suspendu", Vers: "Résilié", Roles: ""} ), Filter(Transitions, false) ), Filter( Transitions, De = varDossier.Statut.Value, EstResponsable || ("|" & MonRole & "|") in Roles, Vers <> "Visite médicale" || chkVoletDeces.Value, !(De = "Production validée" && Vers = "Acceptation technique" && chkVoletDeces.Value) ) ), {Value: ThisRecord.Vers} )
             AllowEmptySelection: =false
             Default: |-
               =""
@@ -1444,158 +1280,7 @@ Screens:
             Text: |-
               =If(IsBlank(drpCible.Selected.Value), "Aucune étape possible", "Valider : " & drpCible.Selected.Value)
             OnSelect: |-
-              =// 1. On enregistre ce qui a été saisi dans les onglets
-              If(
-                  If(
-                  EstResponsable && !IsBlank(cmbCodeProduit.Selected) && Upper(Substitute(cmbCodeProduit.Selected.Title, ".", "") & "." & Trim(txtSuffixe.Text)) <> varDossier.Title &&
-                  !IsBlank(LookUp(Bulletins, Title = Upper(Substitute(cmbCodeProduit.Selected.Title, ".", "") & "." & Trim(txtSuffixe.Text)), ID)),
-                  Notify("Le n° de police " & Upper(Substitute(cmbCodeProduit.Selected.Title, ".", "") & "." & Trim(txtSuffixe.Text)) & " existe déjà.", NotificationType.Error); false,
-                  IfError(
-                      Set(
-                          varDossier,
-                          Patch(
-                              Bulletins,
-                              varDossier,
-                              {
-                                  Title: If(EstResponsable && !IsBlank(cmbCodeProduit.Selected) && !IsBlank(Trim(txtSuffixe.Text)), Upper(Substitute(cmbCodeProduit.Selected.Title, ".", "") & "." & Trim(txtSuffixe.Text)), varDossier.Title),
-                                  CodeProduit: If(EstResponsable && !IsBlank(cmbCodeProduit.Selected), Upper(Substitute(cmbCodeProduit.Selected.Title, ".", "")), varDossier.CodeProduit),
-                                  NumeroBIA: If(EstResponsable && !IsBlank(Trim(txtSuffixe.Text)), Upper(Trim(txtSuffixe.Text)), varDossier.NumeroBIA),
-                                  Famille: If(EstResponsable && !IsBlank(cmbCodeProduit.Selected), cmbCodeProduit.Selected.Famille.Value, varDossier.Famille),
-                                  NomSouscripteur: Upper(Trim(txtNom.Text)),
-                                  PrenomsSouscripteur: Trim(txtPrenoms.Text),
-                                  DateNaissance: dteNaissance.SelectedDate,
-                                  Telephone: Trim(txtTelephone.Text),
-                                  Reseau: Trim(txtReseau.Text),
-                                  DateReception: Coalesce(dteReception.SelectedDate, varDossier.DateReception),
-                                  CapitalAssure: Value(txtCapital.Text),
-                                  Prime: Value(txtPrime.Text),
-                                  VoletDeces: chkVoletDeces.Value,
-                                  Commentaires: txtCommentaires.Text,
-                                  AffecteAEmail: If(IsBlank(cmbAttribue.Selected), varDossier.AffecteAEmail, Lower(cmbAttribue.Selected.Email)),
-                                  DateConvocationVM: dteConvocationVM.SelectedDate,
-                                  DateVisiteMedicale: dteVisiteMedicale.SelectedDate,
-                                  ResultatVM: drpResultatVM.Selected,
-                                  DecisionTechnique: drpDecisionTech.Selected,
-                                  DateDecisionTechnique: dteDecisionTech.SelectedDate,
-                                  ModePaiement: drpModePaiement.Selected,
-                                  OrganismePayeur: Trim(txtOrganisme.Text),
-                                  Placard: Trim(txtPlacard.Text),
-                                  NumeroBoite: Trim(txtBoite.Text),
-                                  Encaisse: chkEncaisse.Value,
-                                  DateEncaissement: dteEncaissement.SelectedDate,
-                                  ReferenceEncaissement: Trim(txtRefEncaissement.Text),
-                                  DateEditionPolice: dteEditionPolice.SelectedDate,
-                                  DateTransmissionArchives: dteTransmissionArchives.SelectedDate,
-                                  Numerise: chkNumerise.Value,
-                                  DateArchivage: dteArchivage.SelectedDate,
-                                  EmplacementArchive: Trim(txtEmplacementArchive.Text)
-                              }
-                          )
-                      );
-                      true,
-                      Notify("Enregistrement impossible : " & FirstError.Message, NotificationType.Error); false
-                  )
-              ),
-                  // 2. On vérifie les règles de passage vers l'étape choisie
-                  With(
-                      {ancien: varDossier.Statut.Value, cible: drpCible.Selected.Value, d: varDossier},
-                      With(
-                          {
-                              erreur: Switch(
-                                  cible,
-                                  "Visite médicale",
-                                      If(!d.VoletDeces, "La visite médicale ne concerne que les BIA avec volet décès."),
-                                  "Acceptation technique",
-                                      If(
-                                          IsBlank(d.AffecteAEmail), "Attribuez d'abord le BIA à un membre de l'équipe (onglet Visite médicale et acceptation).",
-                                          ancien = "Visite médicale" && IsBlank(d.DateVisiteMedicale), "Saisissez la date de la visite médicale.",
-                                          ancien = "Visite médicale" && !(d.ResultatVM.Value in ["Favorable", "Favorable avec surprime"]),
-                                          "Le résultat de la visite médicale doit être favorable. Sinon, résiliez pour refus médical."
-                                      ),
-                                  "Attente encaissement",
-                                      If(
-                                          !(d.DecisionTechnique.Value in ["Accepté", "Accepté avec surprime"]), "La décision technique doit être Accepté ou Accepté avec surprime.",
-                                          IsBlank(d.ModePaiement.Value), "Choisissez le mode de paiement (APB, OPS ou OVP) dans l'onglet Classement.",
-                                          IsBlank(d.OrganismePayeur), If(d.ModePaiement.Value = "OPS", "Indiquez l'entreprise payeuse.", "Indiquez la banque (organisme payeur)."),
-                                          d.ModePaiement.Value in ["APB", "OVP"] && (IsBlank(d.Placard) || IsBlank(d.NumeroBoite)), d.ModePaiement.Value & " : indiquez le placard et le n° de la boîte de classement."
-                                      ),
-                                  "Édition police",
-                                      If(!d.Encaisse || IsBlank(d.DateEncaissement), "La prime doit être encaissée (case cochée et date) avant l'envoi à l'édition."),
-                                  "Transmis aux archives",
-                                      If(IsBlank(d.DateEditionPolice), "Saisissez la date d'édition de la police."),
-                                  "Archivé",
-                                      If(!d.Numerise, "Cochez Numérisé avant l'archivage.", IsBlank(d.EmplacementArchive), "Indiquez l'emplacement aux archives (boîte, rayon)."),
-                                  "Suspendu",
-                                      If(IsBlank(drpMotifSuspension.Selected.Value), "Choisissez un motif de suspension."),
-                                  "Résilié",
-                                      If(IsBlank(drpMotifResiliation.Selected.Value), "Choisissez un motif de résiliation."),
-                                  If(IsBlank(cible), "Choisissez une étape.")
-                              ),
-                              detenteur: Coalesce(
-                                  Switch(
-                                      cible,
-                                      "Production validée", MoiEmail,
-                                      "Visite médicale", EmailMedical,
-                                      "Acceptation technique", d.AffecteAEmail,
-                                      "Attente encaissement", d.AffecteAEmail,
-                                      "Édition police", EmailEdition,
-                                      "Transmis aux archives", EmailArchives,
-                                      "Archivé", EmailArchives,
-                                      d.DetenteurEmail
-                                  ),
-                                  d.DetenteurEmail
-                              )
-                          },
-                          If(
-                              !IsBlank(erreur),
-                              Notify(erreur, NotificationType.Error),
-
-                              // 3. Changement d'étape, nouveau détenteur, trace dans l'historique
-                              Set(
-                                  varDossier,
-                                  Patch(
-                                      Bulletins,
-                                      d,
-                                      {
-                                          Statut: {Value: cible},
-                                          DateChangementStatut: Now(),
-                                          DetenteurEmail: detenteur,
-                                          StatutAvantInterruption: If(cible in ["Suspendu", "Résilié"] && ancien <> "Suspendu", ancien, d.StatutAvantInterruption),
-                                          DateSuspension: If(cible in StatutsSuspensifs && !(ancien in StatutsSuspensifs), Today(), d.DateSuspension),
-                                          MotifSuspension: If(cible = "Suspendu", drpMotifSuspension.Selected, cible = "Visite médicale", {Value: "Visite médicale"}, d.MotifSuspension),
-                                          DateTransmissionArchives: If(cible = "Transmis aux archives" && IsBlank(d.DateTransmissionArchives), Today(), d.DateTransmissionArchives),
-                                          DateArchivage: If(cible = "Archivé" && IsBlank(d.DateArchivage), Today(), d.DateArchivage),
-                                          DateResiliation: If(cible = "Résilié", Today(), d.DateResiliation),
-                                          MotifResiliation: If(cible = "Résilié", drpMotifResiliation.Selected, d.MotifResiliation)
-                                      }
-                                  )
-                              );
-                              Collect(
-                                  HistoriqueBulletins,
-                                  {
-                                      Title: d.Title,
-                                      BulletinId: d.ID,
-                                      Action: "Passage à l'étape " & cible,
-                                      AncienStatut: ancien,
-                                      NouveauStatut: cible,
-                                      DateAction: Now(),
-                                      ActeurEmail: MoiEmail,
-                                      ActeurNom: Coalesce(MonProfil.Title, User().FullName),
-                                      DetenteurEmail: detenteur,
-                                      Commentaire: Switch(
-                                          cible,
-                                          "Suspendu", "Motif : " & drpMotifSuspension.Selected.Value & ". ",
-                                          "Résilié", "Motif : " & drpMotifResiliation.Selected.Value & ". ",
-                                          ""
-                                      ) & txtCommentaireAction.Text
-                                  }
-                              );
-                              Reset(drpCible); Reset(drpMotifSuspension); Reset(drpMotifResiliation); Reset(txtCommentaireAction);
-                              Notify(d.Title & " : " & ancien & " vers " & cible & ". Le BIA est maintenant chez " & Coalesce(LookUp(colEquipe, Email = detenteur).Title, detenteur, "-") & ".", NotificationType.Success)
-                          )
-                      )
-                  )
-              )
+              = If( If( EstResponsable && !IsBlank(cmbCodeProduit.Selected) && Upper(Substitute(cmbCodeProduit.Selected.Title, ".", "") & "." & Trim(txtSuffixe.Text)) <> varDossier.Title && !IsBlank(LookUp(Bulletins, Title = Upper(Substitute(cmbCodeProduit.Selected.Title, ".", "") & "." & Trim(txtSuffixe.Text)), ID)), Notify("Le n° de police " & Upper(Substitute(cmbCodeProduit.Selected.Title, ".", "") & "." & Trim(txtSuffixe.Text)) & " existe déjà.", NotificationType.Error); false, IfError( Set( varDossier, Patch( Bulletins, varDossier, { Title: If(EstResponsable && !IsBlank(cmbCodeProduit.Selected) && !IsBlank(Trim(txtSuffixe.Text)), Upper(Substitute(cmbCodeProduit.Selected.Title, ".", "") & "." & Trim(txtSuffixe.Text)), varDossier.Title), CodeProduit: If(EstResponsable && !IsBlank(cmbCodeProduit.Selected), Upper(Substitute(cmbCodeProduit.Selected.Title, ".", "")), varDossier.CodeProduit), NumeroBIA: If(EstResponsable && !IsBlank(Trim(txtSuffixe.Text)), Upper(Trim(txtSuffixe.Text)), varDossier.NumeroBIA), Famille: If(EstResponsable && !IsBlank(cmbCodeProduit.Selected), cmbCodeProduit.Selected.Famille.Value, varDossier.Famille), NomSouscripteur: Upper(Trim(txtNom.Text)), PrenomsSouscripteur: Trim(txtPrenoms.Text), DateNaissance: dteNaissance.SelectedDate, Telephone: Trim(txtTelephone.Text), Reseau: Trim(txtReseau.Text), DateReception: Coalesce(dteReception.SelectedDate, varDossier.DateReception), CapitalAssure: Value(txtCapital.Text), Prime: Value(txtPrime.Text), VoletDeces: chkVoletDeces.Value, Commentaires: txtCommentaires.Text, AffecteAEmail: If(IsBlank(cmbAttribue.Selected), varDossier.AffecteAEmail, Lower(cmbAttribue.Selected.Email)), DateConvocationVM: dteConvocationVM.SelectedDate, DateVisiteMedicale: dteVisiteMedicale.SelectedDate, ResultatVM: drpResultatVM.Selected, DecisionTechnique: drpDecisionTech.Selected, DateDecisionTechnique: dteDecisionTech.SelectedDate, ModePaiement: drpModePaiement.Selected, OrganismePayeur: Trim(txtOrganisme.Text), Placard: Trim(txtPlacard.Text), NumeroBoite: Trim(txtBoite.Text), Encaisse: chkEncaisse.Value, DateEncaissement: dteEncaissement.SelectedDate, ReferenceEncaissement: Trim(txtRefEncaissement.Text), DateEditionPolice: dteEditionPolice.SelectedDate, DateTransmissionArchives: dteTransmissionArchives.SelectedDate, Numerise: chkNumerise.Value, DateArchivage: dteArchivage.SelectedDate, EmplacementArchive: Trim(txtEmplacementArchive.Text) } ) ); true, Notify("Enregistrement impossible : " & FirstError.Message, NotificationType.Error); false ) ), With( {ancien: varDossier.Statut.Value, cible: drpCible.Selected.Value, d: varDossier}, With( { erreur: Switch( cible, "Visite médicale", If(!d.VoletDeces, "La visite médicale ne concerne que les BIA avec volet décès."), "Acceptation technique", If( IsBlank(d.AffecteAEmail), "Attribuez d'abord le BIA à un membre de l'équipe (onglet Visite médicale et acceptation).", ancien = "Visite médicale" && IsBlank(d.DateVisiteMedicale), "Saisissez la date de la visite médicale.", ancien = "Visite médicale" && !(d.ResultatVM.Value in ["Favorable", "Favorable avec surprime"]), "Le résultat de la visite médicale doit être favorable. Sinon, résiliez pour refus médical." ), "Attente encaissement", If( !(d.DecisionTechnique.Value in ["Accepté", "Accepté avec surprime"]), "La décision technique doit être Accepté ou Accepté avec surprime.", IsBlank(d.ModePaiement.Value), "Choisissez le mode de paiement (APB, OPS ou OVP) dans l'onglet Classement.", IsBlank(d.OrganismePayeur), If(d.ModePaiement.Value = "OPS", "Indiquez l'entreprise payeuse.", "Indiquez la banque (organisme payeur)."), d.ModePaiement.Value in ["APB", "OVP"] && (IsBlank(d.Placard) || IsBlank(d.NumeroBoite)), d.ModePaiement.Value & " : indiquez le placard et le n° de la boîte de classement." ), "Édition police", If(!d.Encaisse || IsBlank(d.DateEncaissement), "La prime doit être encaissée (case cochée et date) avant l'envoi à l'édition."), "Transmis aux archives", If(IsBlank(d.DateEditionPolice), "Saisissez la date d'édition de la police."), "Archivé", If(!d.Numerise, "Cochez Numérisé avant l'archivage.", IsBlank(d.EmplacementArchive), "Indiquez l'emplacement aux archives (boîte, rayon)."), "Suspendu", If(IsBlank(drpMotifSuspension.Selected.Value), "Choisissez un motif de suspension."), "Résilié", If(IsBlank(drpMotifResiliation.Selected.Value), "Choisissez un motif de résiliation."), If(IsBlank(cible), "Choisissez une étape.") ), detenteur: Coalesce( Switch( cible, "Production validée", MoiEmail, "Visite médicale", EmailMedical, "Acceptation technique", d.AffecteAEmail, "Attente encaissement", d.AffecteAEmail, "Édition police", EmailEdition, "Transmis aux archives", EmailArchives, "Archivé", EmailArchives, d.DetenteurEmail ), d.DetenteurEmail ) }, If( !IsBlank(erreur), Notify(erreur, NotificationType.Error), Set( varDossier, Patch( Bulletins, d, { Statut: {Value: cible}, DateChangementStatut: Now(), DetenteurEmail: detenteur, StatutAvantInterruption: If(cible in ["Suspendu", "Résilié"] && ancien <> "Suspendu", ancien, d.StatutAvantInterruption), DateSuspension: If(cible in StatutsSuspensifs && !(ancien in StatutsSuspensifs), Today(), d.DateSuspension), MotifSuspension: If(cible = "Suspendu", drpMotifSuspension.Selected, cible = "Visite médicale", {Value: "Visite médicale"}, d.MotifSuspension), DateTransmissionArchives: If(cible = "Transmis aux archives" && IsBlank(d.DateTransmissionArchives), Today(), d.DateTransmissionArchives), DateArchivage: If(cible = "Archivé" && IsBlank(d.DateArchivage), Today(), d.DateArchivage), DateResiliation: If(cible = "Résilié", Today(), d.DateResiliation), MotifResiliation: If(cible = "Résilié", drpMotifResiliation.Selected, d.MotifResiliation) } ) ); Collect( HistoriqueBulletins, { Title: d.Title, BulletinId: d.ID, Action: "Passage à l'étape " & cible, AncienStatut: ancien, NouveauStatut: cible, DateAction: Now(), ActeurEmail: MoiEmail, ActeurNom: Coalesce(MonProfil.Title, User().FullName), DetenteurEmail: detenteur, Commentaire: Switch( cible, "Suspendu", "Motif : " & drpMotifSuspension.Selected.Value & ". ", "Résilié", "Motif : " & drpMotifResiliation.Selected.Value & ". ", "" ) & txtCommentaireAction.Text } ); Reset(drpCible); Reset(drpMotifSuspension); Reset(drpMotifResiliation); Reset(txtCommentaireAction); Notify(d.Title & " : " & ancien & " vers " & cible & ". Le BIA est maintenant chez " & Coalesce(LookUp(colEquipe, Email = detenteur).Title, detenteur, "-") & ".", NotificationType.Success) ) ) ) )
             Fill: |-
               =If(drpCible.Selected.Value = "Résilié", CouleurDanger, drpCible.Selected.Value = "Suspendu", CouleurAlerte, CouleurSucces)
             Color: =Color.White

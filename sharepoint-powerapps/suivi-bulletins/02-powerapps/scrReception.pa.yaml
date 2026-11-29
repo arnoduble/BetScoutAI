@@ -427,67 +427,7 @@ Screens:
             Text: |-
               ="Enregistrer et saisir le suivant"
             OnSelect: |-
-              =With(
-                  {police: Upper(Substitute(cmbRecProduit.Selected.Title, ".", "") & "." & Trim(txtRecSuffixe.Text))},
-                  If(
-                      IsBlank(cmbRecProduit.Selected) || IsBlank(Trim(txtRecSuffixe.Text)) || IsBlank(Trim(txtRecNom.Text)) || IsBlank(dteRecReception.SelectedDate),
-                      Notify("Obligatoire : code produit, suffixe du n° de police, nom du souscripteur, date de réception.", NotificationType.Error),
-
-                      !IsMatch(Trim(txtRecSuffixe.Text), "^[A-Za-z0-9/-]+$"),
-                      Notify("Le suffixe ne contient que des lettres et des chiffres. Ne tapez pas le point : il est ajouté après le code produit.", NotificationType.Error),
-
-                      !IsBlank(LookUp(Bulletins, Title = police, ID)),
-                      Notify("Le n° de police " & police & " est déjà enregistré.", NotificationType.Error),
-
-                      Set(
-                          varDossier,
-                          Patch(
-                              Bulletins,
-                              Defaults(Bulletins),
-                              {
-                                  Title: police,
-                                  CodeProduit: Upper(Substitute(cmbRecProduit.Selected.Title, ".", "")),
-                                  NumeroBIA: Upper(Trim(txtRecSuffixe.Text)),
-                                  Famille: cmbRecProduit.Selected.Famille.Value,
-                                  LotId: cmbRecLot.Selected.ID,
-                                  RefLot: cmbRecLot.Selected.Title,
-                                  DateReception: dteRecReception.SelectedDate,
-                                  Reseau: Trim(txtRecReseau.Text),
-                                  SaisiParEmail: MoiEmail,
-                                  NomSouscripteur: Upper(Trim(txtRecNom.Text)),
-                                  PrenomsSouscripteur: Trim(txtRecPrenoms.Text),
-                                  DateNaissance: dteRecNaissance.SelectedDate,
-                                  Telephone: Trim(txtRecTelephone.Text),
-                                  CapitalAssure: Value(txtRecCapital.Text),
-                                  Prime: Value(txtRecPrime.Text),
-                                  VoletDeces: chkRecVoletDeces.Value,
-                                  Statut: {Value: "Reçu"},
-                                  DateChangementStatut: Now(),
-                                  DetenteurEmail: Coalesce(EmailResponsable, MoiEmail),
-                                  Commentaires: txtRecCommentaire.Text
-                              }
-                          )
-                      );
-                      Collect(
-                          HistoriqueBulletins,
-                          {
-                              Title: varDossier.Title,
-                              BulletinId: varDossier.ID,
-                              Action: "Réception physique" & If(IsBlank(cmbRecLot.Selected), "", " (lot " & cmbRecLot.Selected.Title & ")"),
-                              AncienStatut: "",
-                              NouveauStatut: "Reçu",
-                              DateAction: Now(),
-                              ActeurEmail: MoiEmail,
-                              ActeurNom: Coalesce(MonProfil.Title, User().FullName),
-                              DetenteurEmail: varDossier.DetenteurEmail,
-                              Commentaire: txtRecCommentaire.Text
-                          }
-                      );
-                      Notify("BIA " & varDossier.Title & " enregistré.", NotificationType.Success);
-                      Reset(txtRecSuffixe); Reset(txtRecNom); Reset(txtRecPrenoms); Reset(dteRecNaissance); Reset(txtRecTelephone); Reset(txtRecCapital); Reset(txtRecPrime); Reset(chkRecVoletDeces); Reset(txtRecCommentaire);
-                      SetFocus(txtRecSuffixe)
-                  )
-              )
+              =With( {police: Upper(Substitute(cmbRecProduit.Selected.Title, ".", "") & "." & Trim(txtRecSuffixe.Text))}, If( IsBlank(cmbRecProduit.Selected) || IsBlank(Trim(txtRecSuffixe.Text)) || IsBlank(Trim(txtRecNom.Text)) || IsBlank(dteRecReception.SelectedDate), Notify("Obligatoire : code produit, suffixe du n° de police, nom du souscripteur, date de réception.", NotificationType.Error), !IsMatch(Trim(txtRecSuffixe.Text), "^[A-Za-z0-9/-]+$"), Notify("Le suffixe ne contient que des lettres et des chiffres. Ne tapez pas le point : il est ajouté après le code produit.", NotificationType.Error), !IsBlank(LookUp(Bulletins, Title = police, ID)), Notify("Le n° de police " & police & " est déjà enregistré.", NotificationType.Error), Set( varDossier, Patch( Bulletins, Defaults(Bulletins), { Title: police, CodeProduit: Upper(Substitute(cmbRecProduit.Selected.Title, ".", "")), NumeroBIA: Upper(Trim(txtRecSuffixe.Text)), Famille: cmbRecProduit.Selected.Famille.Value, LotId: cmbRecLot.Selected.ID, RefLot: cmbRecLot.Selected.Title, DateReception: dteRecReception.SelectedDate, Reseau: Trim(txtRecReseau.Text), SaisiParEmail: MoiEmail, NomSouscripteur: Upper(Trim(txtRecNom.Text)), PrenomsSouscripteur: Trim(txtRecPrenoms.Text), DateNaissance: dteRecNaissance.SelectedDate, Telephone: Trim(txtRecTelephone.Text), CapitalAssure: Value(txtRecCapital.Text), Prime: Value(txtRecPrime.Text), VoletDeces: chkRecVoletDeces.Value, Statut: {Value: "Reçu"}, DateChangementStatut: Now(), DetenteurEmail: Coalesce(EmailResponsable, MoiEmail), Commentaires: txtRecCommentaire.Text } ) ); Collect( HistoriqueBulletins, { Title: varDossier.Title, BulletinId: varDossier.ID, Action: "Réception physique" & If(IsBlank(cmbRecLot.Selected), "", " (lot " & cmbRecLot.Selected.Title & ")"), AncienStatut: "", NouveauStatut: "Reçu", DateAction: Now(), ActeurEmail: MoiEmail, ActeurNom: Coalesce(MonProfil.Title, User().FullName), DetenteurEmail: varDossier.DetenteurEmail, Commentaire: txtRecCommentaire.Text } ); Notify("BIA " & varDossier.Title & " enregistré.", NotificationType.Success); Reset(txtRecSuffixe); Reset(txtRecNom); Reset(txtRecPrenoms); Reset(dteRecNaissance); Reset(txtRecTelephone); Reset(txtRecCapital); Reset(txtRecPrime); Reset(chkRecVoletDeces); Reset(txtRecCommentaire); SetFocus(txtRecSuffixe) ) )
             Fill: =Color.White
             Color: =CouleurSucces
             Size: =12
@@ -505,67 +445,7 @@ Screens:
             Text: |-
               ="Enregistrer"
             OnSelect: |-
-              =With(
-                  {police: Upper(Substitute(cmbRecProduit.Selected.Title, ".", "") & "." & Trim(txtRecSuffixe.Text))},
-                  If(
-                      IsBlank(cmbRecProduit.Selected) || IsBlank(Trim(txtRecSuffixe.Text)) || IsBlank(Trim(txtRecNom.Text)) || IsBlank(dteRecReception.SelectedDate),
-                      Notify("Obligatoire : code produit, suffixe du n° de police, nom du souscripteur, date de réception.", NotificationType.Error),
-
-                      !IsMatch(Trim(txtRecSuffixe.Text), "^[A-Za-z0-9/-]+$"),
-                      Notify("Le suffixe ne contient que des lettres et des chiffres. Ne tapez pas le point : il est ajouté après le code produit.", NotificationType.Error),
-
-                      !IsBlank(LookUp(Bulletins, Title = police, ID)),
-                      Notify("Le n° de police " & police & " est déjà enregistré.", NotificationType.Error),
-
-                      Set(
-                          varDossier,
-                          Patch(
-                              Bulletins,
-                              Defaults(Bulletins),
-                              {
-                                  Title: police,
-                                  CodeProduit: Upper(Substitute(cmbRecProduit.Selected.Title, ".", "")),
-                                  NumeroBIA: Upper(Trim(txtRecSuffixe.Text)),
-                                  Famille: cmbRecProduit.Selected.Famille.Value,
-                                  LotId: cmbRecLot.Selected.ID,
-                                  RefLot: cmbRecLot.Selected.Title,
-                                  DateReception: dteRecReception.SelectedDate,
-                                  Reseau: Trim(txtRecReseau.Text),
-                                  SaisiParEmail: MoiEmail,
-                                  NomSouscripteur: Upper(Trim(txtRecNom.Text)),
-                                  PrenomsSouscripteur: Trim(txtRecPrenoms.Text),
-                                  DateNaissance: dteRecNaissance.SelectedDate,
-                                  Telephone: Trim(txtRecTelephone.Text),
-                                  CapitalAssure: Value(txtRecCapital.Text),
-                                  Prime: Value(txtRecPrime.Text),
-                                  VoletDeces: chkRecVoletDeces.Value,
-                                  Statut: {Value: "Reçu"},
-                                  DateChangementStatut: Now(),
-                                  DetenteurEmail: Coalesce(EmailResponsable, MoiEmail),
-                                  Commentaires: txtRecCommentaire.Text
-                              }
-                          )
-                      );
-                      Collect(
-                          HistoriqueBulletins,
-                          {
-                              Title: varDossier.Title,
-                              BulletinId: varDossier.ID,
-                              Action: "Réception physique" & If(IsBlank(cmbRecLot.Selected), "", " (lot " & cmbRecLot.Selected.Title & ")"),
-                              AncienStatut: "",
-                              NouveauStatut: "Reçu",
-                              DateAction: Now(),
-                              ActeurEmail: MoiEmail,
-                              ActeurNom: Coalesce(MonProfil.Title, User().FullName),
-                              DetenteurEmail: varDossier.DetenteurEmail,
-                              Commentaire: txtRecCommentaire.Text
-                          }
-                      );
-                      Notify("BIA " & varDossier.Title & " enregistré.", NotificationType.Success);
-                      Reset(txtRecSuffixe); Reset(txtRecNom); Reset(txtRecPrenoms); Reset(dteRecNaissance); Reset(txtRecTelephone); Reset(txtRecCapital); Reset(txtRecPrime); Reset(chkRecVoletDeces); Reset(txtRecCommentaire);
-                      Navigate(scrDetail, ScreenTransition.None)
-                  )
-              )
+              =With( {police: Upper(Substitute(cmbRecProduit.Selected.Title, ".", "") & "." & Trim(txtRecSuffixe.Text))}, If( IsBlank(cmbRecProduit.Selected) || IsBlank(Trim(txtRecSuffixe.Text)) || IsBlank(Trim(txtRecNom.Text)) || IsBlank(dteRecReception.SelectedDate), Notify("Obligatoire : code produit, suffixe du n° de police, nom du souscripteur, date de réception.", NotificationType.Error), !IsMatch(Trim(txtRecSuffixe.Text), "^[A-Za-z0-9/-]+$"), Notify("Le suffixe ne contient que des lettres et des chiffres. Ne tapez pas le point : il est ajouté après le code produit.", NotificationType.Error), !IsBlank(LookUp(Bulletins, Title = police, ID)), Notify("Le n° de police " & police & " est déjà enregistré.", NotificationType.Error), Set( varDossier, Patch( Bulletins, Defaults(Bulletins), { Title: police, CodeProduit: Upper(Substitute(cmbRecProduit.Selected.Title, ".", "")), NumeroBIA: Upper(Trim(txtRecSuffixe.Text)), Famille: cmbRecProduit.Selected.Famille.Value, LotId: cmbRecLot.Selected.ID, RefLot: cmbRecLot.Selected.Title, DateReception: dteRecReception.SelectedDate, Reseau: Trim(txtRecReseau.Text), SaisiParEmail: MoiEmail, NomSouscripteur: Upper(Trim(txtRecNom.Text)), PrenomsSouscripteur: Trim(txtRecPrenoms.Text), DateNaissance: dteRecNaissance.SelectedDate, Telephone: Trim(txtRecTelephone.Text), CapitalAssure: Value(txtRecCapital.Text), Prime: Value(txtRecPrime.Text), VoletDeces: chkRecVoletDeces.Value, Statut: {Value: "Reçu"}, DateChangementStatut: Now(), DetenteurEmail: Coalesce(EmailResponsable, MoiEmail), Commentaires: txtRecCommentaire.Text } ) ); Collect( HistoriqueBulletins, { Title: varDossier.Title, BulletinId: varDossier.ID, Action: "Réception physique" & If(IsBlank(cmbRecLot.Selected), "", " (lot " & cmbRecLot.Selected.Title & ")"), AncienStatut: "", NouveauStatut: "Reçu", DateAction: Now(), ActeurEmail: MoiEmail, ActeurNom: Coalesce(MonProfil.Title, User().FullName), DetenteurEmail: varDossier.DetenteurEmail, Commentaire: txtRecCommentaire.Text } ); Notify("BIA " & varDossier.Title & " enregistré.", NotificationType.Success); Reset(txtRecSuffixe); Reset(txtRecNom); Reset(txtRecPrenoms); Reset(dteRecNaissance); Reset(txtRecTelephone); Reset(txtRecCapital); Reset(txtRecPrime); Reset(chkRecVoletDeces); Reset(txtRecCommentaire); Navigate(scrDetail, ScreenTransition.None) ) )
             Fill: =CouleurSucces
             Color: =Color.White
             Size: =12

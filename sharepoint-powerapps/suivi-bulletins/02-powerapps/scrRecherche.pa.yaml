@@ -57,50 +57,7 @@ Screens:
             Text: |-
               ="Exporter vers Excel"
             OnSelect: |-
-              =If(
-                  IsEmpty(colResultats),
-                  Notify("Lancez d'abord une recherche : l'export reprend les résultats affichés.", NotificationType.Warning),
-                  Set(varCsv, Char(65279) & "N° police;Code produit;Suite n°;Famille;Lot;Date réception;Réseau;Nom;Prénoms;Date naissance;Téléphone;Capital;Prime;Volet décès;Statut;Attribué à;Détenteur;Résultat VM;Décision technique;Mode paiement;Organisme payeur;Placard;Boîte;Encaissé;Date encaissement;Date édition police;Transmis archives le;Numérisé;Date archivage;Emplacement archives;Date suspension;Motif suspension;Date résiliation;Motif résiliation" & Char(13) & Char(10) &
-                  Concat(
-                      colResultats,
-                      """" & Substitute(Title, """", """""") & """" & ";" &
-                      CodeProduit & ";" &
-                      """" & Substitute(NumeroBIA, """", """""") & """" & ";" &
-                      """" & Substitute(Famille, """", """""") & """" & ";" &
-                      """" & Substitute(RefLot, """", """""") & """" & ";" &
-                      Text(DateReception, "dd/mm/yyyy") & ";" &
-                      """" & Substitute(Reseau, """", """""") & """" & ";" &
-                      """" & Substitute(NomSouscripteur, """", """""") & """" & ";" &
-                      """" & Substitute(PrenomsSouscripteur, """", """""") & """" & ";" &
-                      Text(DateNaissance, "dd/mm/yyyy") & ";" &
-                      """" & Substitute(Telephone, """", """""") & """" & ";" &
-                      CapitalAssure & ";" &
-                      Prime & ";" &
-                      If(VoletDeces, "Oui", "Non") & ";" &
-                      Statut.Value & ";" &
-                      """" & Substitute(Coalesce(LookUp(colEquipe, Email = AffecteAEmail).Title, AffecteAEmail, "-"), """", """""") & """" & ";" &
-                      """" & Substitute(Coalesce(LookUp(colEquipe, Email = DetenteurEmail).Title, DetenteurEmail, "-"), """", """""") & """" & ";" &
-                      ResultatVM.Value & ";" &
-                      DecisionTechnique.Value & ";" &
-                      ModePaiement.Value & ";" &
-                      """" & Substitute(OrganismePayeur, """", """""") & """" & ";" &
-                      """" & Substitute(Placard, """", """""") & """" & ";" &
-                      """" & Substitute(NumeroBoite, """", """""") & """" & ";" &
-                      If(Encaisse, "Oui", "Non") & ";" &
-                      Text(DateEncaissement, "dd/mm/yyyy") & ";" &
-                      Text(DateEditionPolice, "dd/mm/yyyy") & ";" &
-                      Text(DateTransmissionArchives, "dd/mm/yyyy") & ";" &
-                      If(Numerise, "Oui", "Non") & ";" &
-                      Text(DateArchivage, "dd/mm/yyyy") & ";" &
-                      """" & Substitute(EmplacementArchive, """", """""") & """" & ";" &
-                      Text(DateSuspension, "dd/mm/yyyy") & ";" &
-                      MotifSuspension.Value & ";" &
-                      Text(DateResiliation, "dd/mm/yyyy") & ";" &
-                      MotifResiliation.Value & Char(13) & Char(10)
-                  ));
-                  Set(varExport, ExporterBIA.Run("Export_BIA_" & Text(Now(), "yyyymmdd_hhmmss") & ".csv", varCsv));
-                  Launch(varExport.lien)
-              )
+              =If( IsEmpty(colResultats), Notify("Lancez d'abord une recherche : l'export reprend les résultats affichés.", NotificationType.Warning), Set(varCsv, Char(65279) & "N° police;Code produit;Suite n°;Famille;Lot;Date réception;Réseau;Nom;Prénoms;Date naissance;Téléphone;Capital;Prime;Volet décès;Statut;Attribué à;Détenteur;Résultat VM;Décision technique;Mode paiement;Organisme payeur;Placard;Boîte;Encaissé;Date encaissement;Date édition police;Transmis archives le;Numérisé;Date archivage;Emplacement archives;Date suspension;Motif suspension;Date résiliation;Motif résiliation" & Char(13) & Char(10) & Concat( colResultats, """" & Substitute(Title, """", """""") & """" & ";" & CodeProduit & ";" & """" & Substitute(NumeroBIA, """", """""") & """" & ";" & """" & Substitute(Famille, """", """""") & """" & ";" & """" & Substitute(RefLot, """", """""") & """" & ";" & Text(DateReception, "dd/mm/yyyy") & ";" & """" & Substitute(Reseau, """", """""") & """" & ";" & """" & Substitute(NomSouscripteur, """", """""") & """" & ";" & """" & Substitute(PrenomsSouscripteur, """", """""") & """" & ";" & Text(DateNaissance, "dd/mm/yyyy") & ";" & """" & Substitute(Telephone, """", """""") & """" & ";" & CapitalAssure & ";" & Prime & ";" & If(VoletDeces, "Oui", "Non") & ";" & Statut.Value & ";" & """" & Substitute(Coalesce(LookUp(colEquipe, Email = AffecteAEmail).Title, AffecteAEmail, "-"), """", """""") & """" & ";" & """" & Substitute(Coalesce(LookUp(colEquipe, Email = DetenteurEmail).Title, DetenteurEmail, "-"), """", """""") & """" & ";" & ResultatVM.Value & ";" & DecisionTechnique.Value & ";" & ModePaiement.Value & ";" & """" & Substitute(OrganismePayeur, """", """""") & """" & ";" & """" & Substitute(Placard, """", """""") & """" & ";" & """" & Substitute(NumeroBoite, """", """""") & """" & ";" & If(Encaisse, "Oui", "Non") & ";" & Text(DateEncaissement, "dd/mm/yyyy") & ";" & Text(DateEditionPolice, "dd/mm/yyyy") & ";" & Text(DateTransmissionArchives, "dd/mm/yyyy") & ";" & If(Numerise, "Oui", "Non") & ";" & Text(DateArchivage, "dd/mm/yyyy") & ";" & """" & Substitute(EmplacementArchive, """", """""") & """" & ";" & Text(DateSuspension, "dd/mm/yyyy") & ";" & MotifSuspension.Value & ";" & Text(DateResiliation, "dd/mm/yyyy") & ";" & MotifResiliation.Value & Char(13) & Char(10) )); Set(varExport, ExporterBIA.Run("Export_BIA_" & Text(Now(), "yyyymmdd_hhmmss") & ".csv", varCsv)); Launch(varExport.lien) )
             Fill: =Color.White
             Color: =CouleurPrimaire
             Size: =12
@@ -359,27 +316,7 @@ Screens:
             Text: |-
               ="Rechercher"
             OnSelect: |-
-              =ClearCollect(
-                  colResultats,
-                  SortByColumns(
-                      Filter(
-                          Bulletins,
-                          IsBlank(Trim(txtRchPolice.Text)) || StartsWith(Title, Upper(Trim(txtRchPolice.Text))),
-                          IsBlank(Trim(txtRchCode.Text)) || StartsWith(CodeProduit, Upper(Trim(txtRchCode.Text))),
-                          IsBlank(Trim(txtRchNom.Text)) || StartsWith(NomSouscripteur, Upper(Trim(txtRchNom.Text))),
-                          IsBlank(drpRchStatut.Selected.Value) || Statut.Value = drpRchStatut.Selected.Value,
-                          IsBlank(drpRchMode.Selected.Value) || ModePaiement.Value = drpRchMode.Selected.Value,
-                          IsBlank(Trim(txtRchOrganisme.Text)) || StartsWith(OrganismePayeur, Trim(txtRchOrganisme.Text)),
-                          IsBlank(Trim(txtRchLot.Text)) || StartsWith(RefLot, Trim(txtRchLot.Text)),
-                          IsBlank(Trim(txtRchBoite.Text)) || NumeroBoite = Trim(txtRchBoite.Text),
-                          IsBlank(cmbRchDetenteur.Selected) || DetenteurEmail = Lower(cmbRchDetenteur.Selected.Email),
-                          IsBlank(dteRchDu.SelectedDate) || DateReception >= dteRchDu.SelectedDate,
-                          IsBlank(dteRchAu.SelectedDate) || DateReception <= dteRchAu.SelectedDate
-                      ),
-                      "DateReception", SortOrder.Descending
-                  )
-              );
-              Set(varTitreResultats, "Résultat de la recherche")
+              =ClearCollect( colResultats, SortByColumns( Filter( Bulletins, IsBlank(Trim(txtRchPolice.Text)) || StartsWith(Title, Upper(Trim(txtRchPolice.Text))), IsBlank(Trim(txtRchCode.Text)) || StartsWith(CodeProduit, Upper(Trim(txtRchCode.Text))), IsBlank(Trim(txtRchNom.Text)) || StartsWith(NomSouscripteur, Upper(Trim(txtRchNom.Text))), IsBlank(drpRchStatut.Selected.Value) || Statut.Value = drpRchStatut.Selected.Value, IsBlank(drpRchMode.Selected.Value) || ModePaiement.Value = drpRchMode.Selected.Value, IsBlank(Trim(txtRchOrganisme.Text)) || StartsWith(OrganismePayeur, Trim(txtRchOrganisme.Text)), IsBlank(Trim(txtRchLot.Text)) || StartsWith(RefLot, Trim(txtRchLot.Text)), IsBlank(Trim(txtRchBoite.Text)) || NumeroBoite = Trim(txtRchBoite.Text), IsBlank(cmbRchDetenteur.Selected) || DetenteurEmail = Lower(cmbRchDetenteur.Selected.Email), IsBlank(dteRchDu.SelectedDate) || DateReception >= dteRchDu.SelectedDate, IsBlank(dteRchAu.SelectedDate) || DateReception <= dteRchAu.SelectedDate ), "DateReception", SortOrder.Descending ) ); Set(varTitreResultats, "Résultat de la recherche")
             Fill: =CouleurPrimaire
             Color: =Color.White
             Size: =12

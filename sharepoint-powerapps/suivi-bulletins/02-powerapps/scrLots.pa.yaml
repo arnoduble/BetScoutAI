@@ -4,11 +4,7 @@ Screens:
     Properties:
       Fill: =CouleurFond
       OnVisible: |-
-        =If(
-            !IsBlank(varLot),
-            Set(varLot, LookUp(LotsTransmission, ID = varLot.ID));
-            ClearCollect(colLotBIA, Filter(Bulletins, LotId = varLot.ID))
-        )
+        =If( !IsBlank(varLot), Set(varLot, LookUp(LotsTransmission, ID = varLot.ID)); ClearCollect(colLotBIA, Filter(Bulletins, LotId = varLot.ID)) )
     Children:
       - recBandeauLots:
           Control: Rectangle@2.3.0
@@ -156,30 +152,7 @@ Screens:
             Text: |-
               ="Créer le lot"
             OnSelect: |-
-              =If(
-                  IsBlank(Trim(txtLotRef.Text)) || IsBlank(txtLotNb.Text) || IsBlank(dteLotDate.SelectedDate),
-                  Notify("Renseignez la référence, le nombre de BIA annoncés et la date.", NotificationType.Error),
-                  !IsBlank(LookUp(LotsTransmission, Title = Trim(txtLotRef.Text), ID)),
-                  Notify("Ce fichier de transmission est déjà enregistré.", NotificationType.Error),
-                  Set(
-                      varLot,
-                      Patch(
-                          LotsTransmission,
-                          Defaults(LotsTransmission),
-                          {
-                              Title: Trim(txtLotRef.Text),
-                              Reseau: Trim(txtLotReseau.Text),
-                              NbAnnonces: Value(txtLotNb.Text),
-                              DateReception: dteLotDate.SelectedDate,
-                              StatutLot: {Value: "En contrôle"},
-                              RecuParEmail: MoiEmail
-                          }
-                      )
-                  );
-                  Clear(colLotBIA);
-                  Reset(txtLotRef); Reset(txtLotReseau); Reset(txtLotNb); Reset(dteLotDate);
-                  Notify("Lot " & varLot.Title & " créé. Saisissez maintenant ses BIA.", NotificationType.Success)
-              )
+              =If( IsBlank(Trim(txtLotRef.Text)) || IsBlank(txtLotNb.Text) || IsBlank(dteLotDate.SelectedDate), Notify("Renseignez la référence, le nombre de BIA annoncés et la date.", NotificationType.Error), !IsBlank(LookUp(LotsTransmission, Title = Trim(txtLotRef.Text), ID)), Notify("Ce fichier de transmission est déjà enregistré.", NotificationType.Error), Set( varLot, Patch( LotsTransmission, Defaults(LotsTransmission), { Title: Trim(txtLotRef.Text), Reseau: Trim(txtLotReseau.Text), NbAnnonces: Value(txtLotNb.Text), DateReception: dteLotDate.SelectedDate, StatutLot: {Value: "En contrôle"}, RecuParEmail: MoiEmail } ) ); Clear(colLotBIA); Reset(txtLotRef); Reset(txtLotReseau); Reset(txtLotNb); Reset(dteLotDate); Notify("Lot " & varLot.Title & " créé. Saisissez maintenant ses BIA.", NotificationType.Success) )
             Fill: =CouleurSucces
             Color: =Color.White
             Size: =12
@@ -205,13 +178,7 @@ Screens:
           Variant: Vertical
           Properties:
             Items: |-
-              =SortByColumns(
-                  Filter(
-                      LotsTransmission,
-                      !chkLotsOuverts.Value || StatutLot.Value = "En contrôle" || StatutLot.Value = "Écart signalé"
-                  ),
-                  "DateReception", SortOrder.Descending
-              )
+              =SortByColumns( Filter( LotsTransmission, !chkLotsOuverts.Value || StatutLot.Value = "En contrôle" || StatutLot.Value = "Écart signalé" ), "DateReception", SortOrder.Descending )
             TemplateSize: =58
             TemplatePadding: =0
             OnSelect: |-
@@ -435,36 +402,7 @@ Screens:
             Text: |-
               ="Valider la production"
             OnSelect: |-
-              =ClearCollect(colAValider, Filter(colLotBIA, Statut.Value = "Reçu"));
-              Patch(
-                  Bulletins,
-                  colAValider,
-                  ForAll(colAValider, {Statut: {Value: "Production validée"}, DateChangementStatut: Now(), DetenteurEmail: MoiEmail})
-              );
-              Collect(
-                  HistoriqueBulletins,
-                  ForAll(
-                      colAValider,
-                      {
-                          Title: ThisRecord.Title,
-                          BulletinId: ThisRecord.ID,
-                          Action: "Production validée (lot " & varLot.Title & ")",
-                          AncienStatut: "Reçu",
-                          NouveauStatut: "Production validée",
-                          DateAction: Now(),
-                          ActeurEmail: MoiEmail,
-                          ActeurNom: Coalesce(MonProfil.Title, User().FullName),
-                          DetenteurEmail: MoiEmail,
-                          Commentaire: txtLotCommentaire.Text
-                      }
-                  )
-              );
-              Set(
-                  varLot,
-                  Patch(LotsTransmission, varLot, {StatutLot: {Value: "Production validée"}, ValideParEmail: MoiEmail, DateValidation: Now(), Commentaire: txtLotCommentaire.Text})
-              );
-              ClearCollect(colLotBIA, Filter(Bulletins, LotId = varLot.ID));
-              Notify(CountRows(colAValider) & " BIA passés en Production validée.", NotificationType.Success)
+              =ClearCollect(colAValider, Filter(colLotBIA, Statut.Value = "Reçu")); Patch( Bulletins, colAValider, ForAll(colAValider, {Statut: {Value: "Production validée"}, DateChangementStatut: Now(), DetenteurEmail: MoiEmail}) ); Collect( HistoriqueBulletins, ForAll( colAValider, { Title: ThisRecord.Title, BulletinId: ThisRecord.ID, Action: "Production validée (lot " & varLot.Title & ")", AncienStatut: "Reçu", NouveauStatut: "Production validée", DateAction: Now(), ActeurEmail: MoiEmail, ActeurNom: Coalesce(MonProfil.Title, User().FullName), DetenteurEmail: MoiEmail, Commentaire: txtLotCommentaire.Text } ) ); Set( varLot, Patch(LotsTransmission, varLot, {StatutLot: {Value: "Production validée"}, ValideParEmail: MoiEmail, DateValidation: Now(), Commentaire: txtLotCommentaire.Text}) ); ClearCollect(colLotBIA, Filter(Bulletins, LotId = varLot.ID)); Notify(CountRows(colAValider) & " BIA passés en Production validée.", NotificationType.Success)
             Fill: =CouleurSucces
             Color: =Color.White
             Size: =12
@@ -482,12 +420,7 @@ Screens:
             Text: |-
               ="Signaler un écart"
             OnSelect: |-
-              =If(
-                  IsBlank(Trim(txtLotCommentaire.Text)),
-                  Notify("Décrivez l'écart constaté (BIA manquants, en trop, fichier incomplet...).", NotificationType.Error),
-                  Set(varLot, Patch(LotsTransmission, varLot, {StatutLot: {Value: "Écart signalé"}, Commentaire: txtLotCommentaire.Text}));
-                  Notify("Écart enregistré sur le lot " & varLot.Title & ".", NotificationType.Warning)
-              )
+              =If( IsBlank(Trim(txtLotCommentaire.Text)), Notify("Décrivez l'écart constaté (BIA manquants, en trop, fichier incomplet...).", NotificationType.Error), Set(varLot, Patch(LotsTransmission, varLot, {StatutLot: {Value: "Écart signalé"}, Commentaire: txtLotCommentaire.Text})); Notify("Écart enregistré sur le lot " & varLot.Title & ".", NotificationType.Warning) )
             Fill: =Color.White
             Color: =CouleurDanger
             Size: =12
