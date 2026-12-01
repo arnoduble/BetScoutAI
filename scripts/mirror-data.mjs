@@ -13,7 +13,7 @@ const cur = seasonCode().fd, prev = seasonCode(new Date(), -1).fd;
 
 const files = ['fixtures.csv', 'new_league_fixtures.csv'];
 for (const l of LEAGUES) {
-  if (l.cup) continue;
+  if (l.cup || l.sport) continue; // coupes d'Europe, hockey, basket, tennis : autres sources
   if (l.extra) files.push(`new/${l.code}.csv`);
   else files.push(`mmz4281/${cur}/${l.code}.csv`, `mmz4281/${prev}/${l.code}.csv`);
 }
