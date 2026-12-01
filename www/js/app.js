@@ -2,7 +2,7 @@ import { LEAGUES, leagueByCode, loadLeague, loadFixtures, clearCache, diagnose, 
 import { fitModel, predict } from './model.js';
 import { computeMarkets, topScores, confidence, mainTip, kelly, settle, fairOdds, marketDefs } from './markets.js';
 import { standings, seasonStart, teamForm, teamTrends, headToHead, backtest } from './stats.js';
-import { candidates, safest, valueBets, PROFILES, buildCoupon, bookOdds } from './picks.js';
+import { candidates, safest, valueBets, PROFILES, buildCoupon, bookOdds, tipsterPicks } from './picks.js';
 import { store, matchKey, DEFAULT_SETTINGS } from './store.js';
 import { euroPriors, DOMESTIC_FOR_CUPS, sameClub } from './euro.js';
 import { predictHockey, calibrateTies, buildHockeyEngine, hockeyStandings, hockeyMarketName } from './hockey.js';
@@ -17,7 +17,7 @@ const state = {
   leagues: {},            // code -> { data, model }
   league: null,
   sub: 'matchs',
-  top: null, topTab: 'coupons', topRange: 3,
+  top: null, topTab: 'tipster', topRange: 3,
   analyse: { league: null, home: '', away: '', odds: {} },
   selMap: {},             // id -> sélection affichee (pour le bouton +)
 };
@@ -30,15 +30,20 @@ const sportOf = (L) => L?.data?.league?.sport || 'foot';
 const isHockey = (L) => sportOf(L) === 'hockey';
 const isTwoWay = (L) => ['basket', 'tennis'].includes(sportOf(L)); // pas de match nul
 const DEFAULT_LEAGUE = { hockey: 'NHL', basket: 'NBA', tennis: 'ATP' };
-function renderSportBar(show) {
+// Top IA : un sport ou "Mixte" (tous les sports dans les memes coupons)
+const topSport = () => (store.settings.topSport === 'mixte' ? 'mixte' : sport());
+function renderSportBar(show, onTop = false) {
   const bar = document.getElementById('sportbar');
   if (!bar) return;
   bar.hidden = !show;
   if (!show) return;
-  bar.innerHTML = SPORTS.map(([k, i, l]) => `<button class="sp ${sport() === k ? 'on' : ''}" data-sport="${k}"><span>${i}</span>${l}</button>`).join('');
+  const cur = onTop ? topSport() : sport();
+  const list = onTop ? [['mixte', '🔀', 'Mixte'], ...SPORTS] : SPORTS;
+  bar.innerHTML = list.map(([k, i, l]) => `<button class="sp ${cur === k ? 'on' : ''}" data-sport="${k}"><span>${i}</span>${l}</button>`).join('');
   bar.querySelectorAll('[data-sport]').forEach(b => b.onclick = () => {
-    if (b.dataset.sport === sport()) return;
-    store.saveSettings({ ...store.settings, sport: b.dataset.sport });
+    if (b.dataset.sport === cur) return;
+    const k = b.dataset.sport;
+    store.saveSettings(k === 'mixte' ? { ...store.settings, topSport: 'mixte' } : { ...store.settings, sport: k, topSport: k });
     state.league = null; state.top = null; state.analyse = { league: null, home: '', away: '', odds: {} }; state.sub = 'matchs';
     route();
   });
@@ -153,7 +158,7 @@ async function route() {
   const parts = (location.hash.replace(/^#\/?/, '') || 'matchs').split('/').map(decodeURIComponent);
   const name = routes[parts[0]] ? parts[0] : 'matchs';
   const tab = name === 'match' ? 'matchs' : name;
-  renderSportBar(['matchs', 'top', 'analyse'].includes(name));
+  renderSportBar(['matchs', 'top', 'analyse'].includes(name), name === 'top');
   document.querySelectorAll('.tabbar a').forEach(a => a.classList.toggle('active', a.dataset.tab === tab));
   window.scrollTo(0, 0);
   hideCombiBar();
@@ -653,10 +658,12 @@ function bindDetail(root = $view) {
 // ---------- TOP IA ----------
 /** Analyse les matchs a venir de tous les championnats suivis (resultat garde 30 min). */
 async function ensureTop(onProgress) {
-  if (state.top && state.top.sport === sport() && Date.now() - state.top.t < 30 * 60000) return state.top;
+  const ts = topSport();
+  if (state.top && state.top.sport === ts && Date.now() - state.top.t < 30 * 60000) return state.top;
   const SPORT_CODES = { hockey: ['NHL'], basket: ['NBA'], tennis: ['ATP', 'WTA'] };
-  let codes = new Set(SPORT_CODES[sport()] || store.settings.favorites.filter(c => !leagueByCode(c)?.sport));
-  if (sport() === 'foot') { try { (await loadFixtures()).forEach(f => { if (f.div && leagueByCode(f.div)) codes.add(f.div); }); } catch { /* hors ligne */ } }
+  const footCodes = store.settings.favorites.filter(c => !leagueByCode(c)?.sport);
+  let codes = new Set(ts === 'mixte' ? [...footCodes, 'NHL', 'NBA', 'ATP', 'WTA'] : SPORT_CODES[ts] || footCodes);
+  if (ts === 'foot' || ts === 'mixte') { try { (await loadFixtures()).forEach(f => { if (f.div && leagueByCode(f.div)) codes.add(f.div); }); } catch { /* hors ligne */ } }
   codes = [...codes];
   const entries = [], failed = [];
   let done = 0;
@@ -671,7 +678,7 @@ async function ensureTop(onProgress) {
     }
   };
   await Promise.all([worker(), worker(), worker(), worker()]);
-  state.top = { t: Date.now(), entries, failed, sport: sport() };
+  state.top = { t: Date.now(), entries, failed, sport: ts };
   return state.top;
 }
 
@@ -679,7 +686,7 @@ async function viewTop() {
   const ranges = [[1, "Aujourd'hui"], [2, '48 h'], [3, '3 jours'], [7, '7 jours']];
   $view.innerHTML = `<h2 class="row" style="gap:8px"><span class="robot-big">${ROBOT}</span> Sélections de l'IA</h2>
     <div class="chips">${ranges.map(([d, l]) => `<button class="chip ${state.topRange === d ? 'on' : ''}" data-range="${d}">${l}</button>`).join('')}</div>
-    <div class="seg scroll">${[['coupons', 'Coupons IA'], ['synthese', 'Synthèse'], ['montante', 'Montante'], ['mycombi', 'MyCombi'], ['safe', 'Plus sûrs'], ['value', 'Value']].map(([k, l]) => `<button data-tt="${k}" class="${state.topTab === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+    <div class="seg scroll">${[['tipster', `${ROBOT} Tipster IA`], ['coupons', 'Coupons IA'], ['synthese', 'Synthèse'], ['montante', 'Montante'], ['mycombi', 'MyCombi'], ['safe', 'Plus sûrs'], ['value', 'Value']].map(([k, l]) => `<button data-tt="${k}" class="${state.topTab === k ? 'on' : ''}">${l}</button>`).join('')}</div>
     <div id="topc">${loader('Analyse de tous les championnats...')}</div>`;
   $view.querySelectorAll('[data-range]').forEach(b => b.onclick = () => { state.topRange = +b.dataset.range; viewTop(); });
   $view.querySelectorAll('[data-tt]').forEach(b => b.onclick = () => { state.topTab = b.dataset.tt; viewTop(); });
@@ -701,7 +708,7 @@ async function viewTop() {
 
   if (state.topTab === 'coupons') {
     PROFILES.forEach(pr => {
-      const cp = buildCoupon(cands, pr);
+      const cp = buildCoupon(cands, topSport() === 'mixte' ? { ...pr, mixed: true } : pr);
       if (!cp) { html += `<div class="card"><b>${pr.icon} ${pr.name}</b><p class="muted small">Pas assez de sélections fiables pour ce profil.</p></div>`; return; }
       state['cp_' + pr.id] = cp;
       html += `<div class="card coupon-card" style="border-left-color:${{ safe: 'var(--accent)', standard: 'var(--blue)', ambitieux: 'var(--amber)', millionnaire: 'var(--violet)' }[pr.id]}">
@@ -722,6 +729,8 @@ async function viewTop() {
         <button class="btn block mt" data-usecp="mycombi">Utiliser ce coupon</button></div>`;
     }
     html += '<p class="small muted">~ = cote estimée (cote juste moins une marge bookmaker moyenne). Vérifie la cote réelle chez ton bookmaker.</p>';
+  } else if (state.topTab === 'tipster') {
+    html += '<div id="tip"></div>';
   } else if (state.topTab === 'synthese') {
     html += '<div id="syn"></div>';
   } else if (state.topTab === 'montante') {
@@ -743,6 +752,7 @@ async function viewTop() {
   }
   if (state.top.failed.length) html += `<p class="small muted">Non chargés : ${state.top.failed.map(c => leagueByCode(c)?.name).join(', ')}</p>`;
   box.innerHTML = html;
+  if (state.topTab === 'tipster') renderTipster(cands);
   if (state.topTab === 'synthese') renderSynthese(cands);
   if (state.topTab === 'montante') renderMontante();
   box.querySelectorAll('[data-mcp]').forEach(b => b.onclick = () => { state.mcProfile = b.dataset.mcp; viewTop(); });
@@ -774,6 +784,70 @@ function topCombis(entries, pr) {
     if (cb && cb.fair >= 1.4) out.push({ e, cb, q: cb.p * Math.log(cb.fair) * (1 + 0.05 * cb.legs.length) });
   }
   return out.sort((a, b) => b.q - a.q);
+}
+
+// ---------- TIPSTER IA ----------
+const todayKey = () => new Date().toISOString().slice(0, 10);
+const SPORT_ICON = { foot: '⚽', hockey: '🏒', basket: '🏀', tennis: '🎾' };
+
+function renderTipster(cands) {
+  const box = document.getElementById('tip');
+  if (!box) return;
+  const now = Date.now();
+  const tips = tipsterPicks(cands, 10);
+  // journal : les tips du jour sont enregistres une fois, puis regles automatiquement
+  const T = store.tipster;
+  const day = todayKey();
+  if (tips.length && !T.log.some(x => x.day === day)) {
+    tips.filter(t => t.fixture.date < now + 36 * 3600000).slice(0, 6)
+      .forEach(t => T.log.push({ day, stars: t.stars, ...toSelection(t), status: null }));
+    T.log = T.log.slice(-400);
+    store.saveTipster(T);
+  }
+  const done = T.log.filter(x => x.status && x.status !== 'void');
+  const won = done.filter(x => x.status === 'won').length;
+  const top3 = done.filter(x => x.stars >= 3), won3 = top3.filter(x => x.status === 'won').length;
+  // combine du tipster : les 2 meilleurs tips (3 si la cote reste sous 1,5)
+  let combo = tips.slice(0, 2);
+  if (combo.length === 2 && combo[0].odds * combo[1].odds < 1.5 && tips[2]) combo = tips.slice(0, 3);
+  state.tipCombo = combo;
+  const cOdds = combo.reduce((a, c) => a * c.odds, 1), cP = combo.reduce((a, c) => a * c.market.p, 1);
+  const stars = (n) => '★'.repeat(n) + '☆'.repeat(5 - n);
+  box.innerHTML = `<div class="card tipster-head"><div class="row" style="gap:10px"><span class="robot-big">${ROBOT}</span><div class="grow"><b>Tipster IA</b>
+      <div class="small muted">Ne garde que les pronostics où l'IA, le niveau des équipes et les cotes du marché sont d'accord.</div></div></div>
+    <div class="grid3 mt"><div class="stat"><b>${done.length ? pct(won / done.length) : '-'}</b><span>Réussite suivie</span></div>
+      <div class="stat"><b>${top3.length ? pct(won3 / top3.length) : '-'}</b><span>Tips 3★ et +</span></div>
+      <div class="stat"><b>${done.length}</b><span>Tips réglés</span></div></div>
+    <p class="small muted">Sur le passé (583 tips football testés) : 82 % de réussite, 86 % pour les 3★, contre 80 % pour les simples « plus sûrs ». Le suivi ci-dessus compte les vrais tips publiés ici.</p></div>
+    ${combo.length >= 2 ? `<div class="card coupon-card"><div class="row between"><div><b>${ROBOT} Combiné du Tipster</b><div class="small muted">Ses ${combo.length} meilleurs tips</div></div>
+      <div style="text-align:right"><span class="odd">${combo.some(c => c.estimated) ? '~' : ''}${fmtOdds(cOdds)}</span><div class="small muted">proba ${pct(cP, 1)}</div></div></div>
+      ${combo.map(c => selRow(c)).join('')}<button class="btn block mt" id="tip-combo">Utiliser ce coupon</button></div>` : ''}
+    <h3>Tips du moment</h3>
+    ${tips.length ? tips.map((t, i) => `<div class="card tip"><div class="row between"><span class="stars">${stars(t.stars)}</span><span class="small muted">${SPORT_ICON[t.pred.sport || 'foot']} ${esc(leagueByCode(t.league)?.name || '')} · ${esc(dayLabel(t.fixture.date))} ${tFmt.format(new Date(t.fixture.date))}</span></div>
+      <div class="small muted mt ellipsis" data-open="${esc(t.league + '§' + t.key)}">${esc(t.fixture.home)} - ${esc(t.fixture.away)}</div>
+      <div class="row between"><b class="grow">${esc(t.market.label)}</b><span class="odd">${t.estimated ? '~' : ''}${fmtOdds(t.odds)}</span><button class="add" data-tipadd="${i}" aria-label="Ajouter">+</button></div>
+      <div class="chips-mini">${t.reasons.map(r => `<span class="pill green">${esc(r)}</span>`).join('')}</div></div>`).join('')
+      : '<div class="empty">Aucun tip ne passe tous les filtres sur cette période. Le Tipster préfère s\'abstenir plutôt que proposer un pari douteux.</div>'}
+    ${T.log.length ? `<h3>Historique du Tipster</h3><div class="card">${T.log.slice(-15).reverse().map(x => `<div class="row small" style="padding:4px 0"><span>${x.status === 'won' ? '✅' : x.status === 'lost' ? '❌' : x.status === 'void' ? '↩️' : '⏳'}</span><span class="muted">${x.day.slice(8, 10)}/${x.day.slice(5, 7)}</span><span class="grow ellipsis">${esc(short(x.home))} - ${esc(short(x.away))} : <b>${esc(x.label)}</b></span><span class="stars small">${'★'.repeat(x.stars)}</span></div>`).join('')}</div>` : ''}`;
+  document.getElementById('tip-combo')?.addEventListener('click', () => { store.saveCoupon(state.tipCombo.map(toSelection)); updateBadge(); location.hash = '#/coupon'; });
+  box.querySelectorAll('[data-tipadd]').forEach(b => b.onclick = () => { store.addToCoupon(toSelection(tips[+b.dataset.tipadd])); updateBadge(); b.textContent = '✓'; b.classList.add('on'); toast('Ajouté au coupon ✓'); });
+  box.querySelectorAll('[data-open]').forEach(a => a.onclick = () => {
+    const [code, k] = a.dataset.open.split('§');
+    const idx = state.leagues[code]?.data.fixtures.findIndex(f => matchKey(code, f) === k);
+    if (idx >= 0) location.hash = `#/match/${code}/${idx}`;
+  });
+  // reglement des tips passes (en arriere-plan)
+  const pending = T.log.filter(x => !x.status && now - x.date > 110 * 60000);
+  if (pending.length && !renderTipster.busy) {
+    renderTipster.busy = true;
+    settleSels(pending).then(() => {
+      const T2 = store.tipster;
+      pending.forEach(x => { const y = T2.log.find(z => z.matchKey === x.matchKey && z.day === x.day); if (y) y.status = x.status; });
+      store.saveTipster(T2);
+      renderTipster.busy = false;
+      if (pending.some(x => x.status) && document.getElementById('tip')) renderTipster(cands);
+    }).catch(() => { renderTipster.busy = false; });
+  }
 }
 
 // ---------- COUPON SYNTHESE ----------

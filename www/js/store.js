@@ -1,5 +1,5 @@
 // Etat persistant : reglages, coupon en cours, historique des paris.
-const K = { settings: 'bs_settings', coupon: 'bs_coupon', bets: 'bs_bets', montante: 'bs_montante' };
+const K = { settings: 'bs_settings', coupon: 'bs_coupon', bets: 'bs_bets', montante: 'bs_montante', tipster: 'bs_tipster' };
 
 export const DEFAULT_SETTINGS = {
   bankroll: 100,
@@ -40,6 +40,9 @@ export const store = {
     c.push(sel); this.saveCoupon(c); return c;
   },
   removeFromCoupon(matchKey) { const c = this.coupon.filter(x => x.matchKey !== matchKey); this.saveCoupon(c); return c; },
+
+  get tipster() { return read(K.tipster, { log: [] }); },
+  saveTipster(t) { write(K.tipster, t); },
 
   get montante() { return read(K.montante, { active: false, history: [] }); },
   saveMontante(m) { write(K.montante, m); },
