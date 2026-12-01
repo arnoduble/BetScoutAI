@@ -39,14 +39,16 @@ export function teamForm(results, team, n = 6, venue = null) {
     .slice(-n)
     .map(m => {
       const isHome = m.home === team;
-      const gf = isHome ? m.hg : m.ag, ga = isHome ? m.ag : m.hg;
+      // hockey : score final (prolongation incluse)
+      const H = m.fh ?? m.hg, A = m.fa ?? m.ag;
+      const gf = isHome ? H : A, ga = isHome ? A : H;
       return { ...m, opp: isHome ? m.away : m.home, isHome, gf, ga, res: gf > ga ? 'V' : gf < ga ? 'D' : 'N' };
     })
     .reverse();
 }
 
 /** Statistiques de buts sur les N derniers matchs. */
-export function teamTrends(results, team, n = 10) {
+export function teamTrends(results, team, n = 10, line = 2.5) {
   const f = teamForm(results, team, n);
   if (!f.length) return null;
   const k = f.length;
@@ -54,7 +56,7 @@ export function teamTrends(results, team, n = 10) {
     n: k,
     gf: f.reduce((s, m) => s + m.gf, 0) / k,
     ga: f.reduce((s, m) => s + m.ga, 0) / k,
-    over25: f.filter(m => m.gf + m.ga > 2).length / k,
+    over25: f.filter(m => m.gf + m.ga > line).length / k,
     btts: f.filter(m => m.gf > 0 && m.ga > 0).length / k,
     cs: f.filter(m => m.ga === 0).length / k,
     fts: f.filter(m => m.gf === 0).length / k,
@@ -70,7 +72,7 @@ export function headToHead(results, a, b, n = 8) {
  * Backtest "walk-forward" : pour chaque semaine de la saison, le modele est
  * reajuste uniquement avec les matchs anterieurs, puis on predit la semaine.
  */
-export function backtest(results, settings = {}, { maxMatches = 220, valueEdge = 0.05, fitExtra = {} } = {}) {
+export function backtest(results, settings = {}, { maxMatches = 220, valueEdge = 0.05, fitExtra = {}, predictFn = null, afterFit = null, overId = 'O2.5', bttsId = 'BTTS_Y' } = {}) {
   // on garde au moins 80 matchs d'historique avant le premier match teste
   const test = results.slice(Math.max(80, results.length - maxMatches));
   if (test.length < 10) return null;
@@ -89,10 +91,11 @@ export function backtest(results, settings = {}, { maxMatches = 220, valueEdge =
     if (!model || m.date - weekStart > 6 * DAY) {
       weekStart = m.date;
       model = fitModel(results.filter(r => r.date < weekStart - 3600000), { halfLife: settings.halfLife, refDate: weekStart, ...fitExtra });
+      afterFit?.(model, results.filter(r => r.date < weekStart - 3600000));
     }
     if ((model.games[m.home] ?? 0) < 3 || (model.games[m.away] ?? 0) < 3) continue;
     const odds = m.odds && m.odds.h ? m.odds : null;
-    const pred = predict(model, m.home, m.away, { eloWeight: settings.eloWeight, marketWeight: settings.marketWeight, odds });
+    const pred = predictFn ? predictFn(model, m) : predict(model, m.home, m.away, { eloWeight: settings.eloWeight, marketWeight: settings.marketWeight, odds });
     const f = pred.final;
     const outcome = m.hg > m.ag ? 'h' : m.hg === m.ag ? 'd' : 'a';
     const pick = f.h >= f.d && f.h >= f.a ? 'h' : f.a >= f.d ? 'a' : 'd';
@@ -111,9 +114,11 @@ export function backtest(results, settings = {}, { maxMatches = 220, valueEdge =
       stats.mktBrier += ['h', 'd', 'a'].reduce((s, k) => s + (mk[k] - (k === outcome ? 1 : 0)) ** 2, 0);
     }
     const mk = computeMarkets(pred, {});
-    const pO = mk.find(x => x.id === 'O2.5').p, pB = mk.find(x => x.id === 'BTTS_Y').p;
+    const pO = mk.find(x => x.id === overId).p, pB = mk.find(x => x.id === bttsId).p;
     stats.ouN++;
-    if ((pO >= 0.5) === (m.hg + m.ag > 2)) stats.ouCorrect++;
+    const line = parseFloat(overId.replace(/^\D+/, '')) || 2.5;
+    const tot = Number.isFinite(m.fh) ? m.fh + m.fa : m.hg + m.ag;
+    if ((pO >= 0.5) === (tot > line)) stats.ouCorrect++;
     if ((pB >= 0.5) === (m.hg > 0 && m.ag > 0)) stats.bttsCorrect++;
     // selection "sure" : double chance du favori
     const dc = f.h >= f.a ? { p: f.h + f.d, win: outcome !== 'a' } : { p: f.a + f.d, win: outcome !== 'h' };

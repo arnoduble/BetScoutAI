@@ -304,3 +304,9 @@ body.has-slip .view { padding-bottom: calc(290px + var(--safe-bottom)); }
 .tabbar a .ico svg { width: 26px; height: 26px; }
 .tabbar a.active .ico { color: var(--brand); }
 .live { color: var(--brand); font-weight: 900; font-size: 12px; text-transform: uppercase; }
+
+/* ---------- choix du sport ---------- */
+.sportbar { position: sticky; top: calc(61px + var(--safe-top)); z-index: 19; display: flex; gap: 8px; padding: 8px 16px; background: #fff; border-bottom: 1px solid var(--line); max-width: 760px; margin: 0 auto; }
+.sp { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); background: #fff; border-radius: 22px; padding: 7px 14px; font-weight: 700; font-size: 14px; box-shadow: var(--shadow); }
+.sp.on { background: var(--navy); color: #fff; border-color: var(--navy); }
+.mscore small { font-size: 10px; color: var(--muted); font-weight: 700; }

@@ -7,6 +7,7 @@
 // Corners : loi de Poisson par equipe (moyennes de corners obtenus / concedes),
 // supposes independants du score.
 import { poisson, scoreMatrix } from './model.js';
+import { settleHockey, hockeyLegLabel } from './hockey.js';
 
 const H1_SHARE = 0.45;
 const N1 = 6, N2 = 7;           // buts max par equipe et par mi-temps
@@ -175,6 +176,7 @@ export function autoCombi(engine, minP = 0.4, maxLegs = 6) {
 
 /** Reglement d'une selection MyCombi sur un resultat (null = donnees manquantes). */
 export function settleLeg(id, r) {
+  if (String(id).startsWith('HK_')) { const st = settleHockey(id, r); return st == null ? null : st === 'won'; }
   const d = legDefs('', '').find(x => x.id === id);
   if (!d) return null;
   if (d.fc) {
@@ -195,5 +197,6 @@ export function settleCombi(legs, r) {
 }
 
 export function legLabel(id, H, A) {
+  if (String(id).startsWith('HK_')) return hockeyLegLabel(id, H, A);
   return legDefs(H, A).find(d => d.id === id)?.label ?? id;
 }

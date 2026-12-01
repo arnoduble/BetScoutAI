@@ -9,7 +9,11 @@ const FD_ALT = 'https://www.football-data.co.uk';
 const OF = 'https://raw.githubusercontent.com/openfootball/football.json/master';
 const DAY = 86400000;
 
+import { loadHockey, normalizeHockeyEvent } from './hockey.js';
+
 export const LEAGUES = [
+  // hockey sur glace (source ESPN)
+  { code: 'NHL', name: 'NHL', country: 'Amérique du Nord', flag: '🏒', sport: 'hockey', hockey: 'nhl' },
   // coupes d'Europe (source ESPN : calendrier, resultats, cotes)
   { code: 'UCL', name: 'Ligue des Champions', country: 'Europe', flag: '🏆', cup: 'uefa.champions' },
   { code: 'UEL', name: 'Ligue Europa', country: 'Europe', flag: '🥈', cup: 'uefa.europa' },
@@ -287,6 +291,7 @@ async function loadOpenFootball(ofCode, season) {
 export async function loadLeague(code, { force = false } = {}) {
   const lg = leagueByCode(code);
   if (!lg) throw new Error('Championnat inconnu');
+  if (lg.sport === 'hockey') return loadHockey(lg, { fetchText, cacheGet, cacheSet }, force);
   if (lg.cup) return loadCup(lg, force);
   const cur = seasonCode(), prev = seasonCode(new Date(), -1);
   let all = [], source = 'football-data.co.uk', updated = 0, stale = false;
@@ -449,13 +454,26 @@ const ESPN_SLUG = {
 const espnDayMemo = new Map();
 /** Matchs termines d'un championnat pour un jour donne (score + corners). */
 export async function espnResults(code, date) {
-  const slug = ESPN_SLUG[code];
+  const lgx = leagueByCode(code);
+  const slug = ESPN_SLUG[code] || (lgx?.sport === 'hockey' ? lgx.hockey : null);
   if (!slug) return [];
   const d = new Date(date);
   const ymd = `${d.getUTCFullYear()}${String(d.getUTCMonth() + 1).padStart(2, '0')}${String(d.getUTCDate()).padStart(2, '0')}`;
   const key = slug + ymd;
   const memo = espnDayMemo.get(key);
   if (memo && Date.now() - memo.t < 5 * 60000) return memo.list;
+  if (lgx?.sport === 'hockey') {
+    // les matchs du soir (heure americaine) tombent sur le jour suivant en UTC : on lit aussi la veille
+    const prev = new Date(d.getTime() - 86400000);
+    const ymd0 = `${prev.getUTCFullYear()}${String(prev.getUTCMonth() + 1).padStart(2, '0')}${String(prev.getUTCDate()).padStart(2, '0')}`;
+    const list = [];
+    for (const day of [ymd0, ymd]) {
+      const json = JSON.parse(await fetchText(`https://site.api.espn.com/apis/site/v2/sports/hockey/${slug}/scoreboard?dates=${day}`, 15000));
+      list.push(...(json.events || []).map(e => normalizeHockeyEvent(e, code)).filter(m => m && Number.isFinite(m.hg)));
+    }
+    espnDayMemo.set(key, { t: Date.now(), list });
+    return list;
+  }
   const json = JSON.parse(await fetchText(`${ESPN}/${slug}/scoreboard?dates=${ymd}`, 15000));
   const list = (json.events || []).filter(e => e.status?.type?.completed).map(e => {
     const c = e.competitions?.[0];

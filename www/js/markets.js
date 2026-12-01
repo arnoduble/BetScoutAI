@@ -1,5 +1,6 @@
 // Calcul de tous les marchés de paris a partir de la matrice des scores.
 import { scoreMatrix } from './model.js';
+import { computeHockeyMarkets, settleHockey, hockeyMainTip } from './hockey.js';
 
 const sumWhere = (M, f) => {
   let s = 0;
@@ -58,6 +59,7 @@ export function marketDefs(H, A) {
  * odds = cote réelle bookmaker si disponible, sinon null.
  */
 export function computeMarkets(pred, odds = {}) {
+  if (pred.sport === 'hockey') return computeHockeyMarkets(pred, odds, pred.engine);
   const HT = scoreMatrix(pred.lh * 0.45, pred.la * 0.45, 0);
   const pFT = sumWhere(pred.matrix, (i, j) => i === j);
   return marketDefs(pred.home, pred.away).map(m => {
@@ -78,6 +80,7 @@ function realOdds(k, o) {
 
 /** Resultat d'un pari : 'won' | 'lost' | 'void' | null (données manquantes). */
 export function settle(marketId, r) {
+  if (String(marketId).startsWith('HK_')) return settleHockey(marketId, r);
   const def = marketDefs('', '').find(m => m.id === marketId);
   if (!def) return null;
   let i = r.hg, j = r.ag;
@@ -136,6 +139,7 @@ export function confidence(pred) {
 
 /** Verdict principal : marche 1X2/DC le plus pertinent. */
 export function mainTip(pred) {
+  if (pred.sport === 'hockey') return hockeyMainTip(pred);
   const { h, d, a } = pred.final;
   if (h >= 0.55) return { code: '1', text: `Victoire ${pred.home}`, p: h };
   if (a >= 0.55) return { code: '2', text: `Victoire ${pred.away}`, p: a };

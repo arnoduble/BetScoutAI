@@ -14,6 +14,12 @@ Le site est publié sur GitHub Pages : **https://arnoduble.github.io/BetScoutAI/
 Sur l'iPhone, ouvre ce lien dans **Safari**, touche **Partager** puis **« Sur l'écran d'accueil »**. L'appli s'ouvre ensuite en plein écran avec son icône.
 Le workflow `Site web (iPhone)` publie le site et recopie les données de football-data.co.uk toutes les 3 heures (un navigateur ne peut pas les lire directement). Il tourne depuis la branche `main`.
 
+## Hockey sur glace (NHL)
+
+Bouton **🏒 Hockey** en haut des écrans Matchs, Top IA et Analyse. Données ESPN (calendrier, résultats par période, prolongations, cotes DraftKings le jour du match).
+Modèle : Poisson Dixon-Coles sur le temps réglementaire, taux d'égalités à 60 min calibré sur les matchs passés, prolongation / tirs au but, 1re période.
+Marchés : 1N2 (60 min), double chance, vainqueur prolongation incluse, totaux, handicap 1,5, les 2 équipes marquent, buts par équipe, prolongation, 1re période, MyCombi.
+
 ## Fonctionnalités
 
 - **Matchs** : matchs à venir par championnat avec probabilités 1/N/2, buts attendus, pronostic principal et indice de confiance.
