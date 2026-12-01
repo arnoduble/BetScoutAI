@@ -240,6 +240,7 @@ function renderFixtures(L) {
       <div class="ev-top"><span class="ev-lg">${sp === 'foot' ? BALL : ''}<span>${lg.flag}</span> ${esc(sp === 'tennis' ? `${f.tournament || lg.name}${f.round ? ' • ' + f.round : ''}` : lg.name)}</span><a class="ev-ia" href="#/match/${L.code}/${idx}">${ROBOT} Analyse IA ›</a></div>
       <a class="ev-teams" href="#/match/${L.code}/${idx}"><span class="h">${esc(f.home)}</span><span class="t">${f.date <= Date.now() ? '<span class="live">En cours</span>' : tFmt.format(new Date(f.date))}</span><span class="a">${esc(f.away)}</span></a>
       <div class="ev-odds ${two ? 'two' : ''}">${btn(ids[0], short(f.home), 0)}${two ? '' : btn(ids[1], 'Nul', 1)}${btn(ids[2], short(f.away), 2)}</div>${hk ? '<div class="small muted center" style="margin-top:4px">Temps réglementaire (60 min)</div>' : ''}
+      ${sp === 'foot' && p.matrix?.[0]?.[0] >= 0.1 ? `<div class="small center" style="margin-top:6px;color:var(--red)">⚠️ Match fermé : risque de 0-0 ${pct(p.matrix[0][0])}</div>` : ''}
       <a class="ev-tip" href="#/match/${L.code}/${idx}"><span class="pill ${c >= 65 ? 'green' : c >= 45 ? 'amber' : 'red'}">${c}</span><span class="grow ellipsis">IA : <b>${esc(tip.text)}</b></span><b>${pct(tip.p)}</b></a>
     </div>`;
   }).join('')}</div>`).join('') + '<p class="small muted center">Barre sous chaque cote = probabilité calculée par l\'IA (vert : issue la plus probable, orange : possible, rouge : peu probable). ~ = cote estimée.</p>';
@@ -448,7 +449,8 @@ function renderDetail(L, f) {
     ${bar(p.final)}
     <div class="probs"><span>1 <b>${pct(p.final.h, 1)}</b></span><span>N <b>${pct(p.final.d, 1)}</b></span><span>2 <b>${pct(p.final.a, 1)}</b></span></div>
     <div class="verdict">${confRing(c)}<div class="grow"><div class="small muted">Pronostic IA</div><b>${esc(tip.text)}</b> <span class="muted">(${pct(tip.p)})</span>
-      <div class="small muted">Score le plus probable${p.sport === 'hockey' ? ' (60 min)' : ''} : <b style="color:var(--text)">${ts[0].score}</b> (${pct(ts[0].p, 1)})</div></div></div>
+      <div class="small muted">Score le plus probable${p.sport === 'hockey' ? ' (60 min)' : ''} : <b style="color:var(--text)">${ts[0].score}</b> (${pct(ts[0].p, 1)})</div>
+      ${p.sport !== 'hockey' ? `<div class="small muted">Risque de 0-0 : <b style="color:${M[0][0] >= 0.1 ? 'var(--red)' : M[0][0] < 0.04 ? 'var(--accent)' : 'var(--text)'}">${pct(M[0][0], 1)}</b>${M[0][0] >= 0.1 ? ' · match très fermé' : M[0][0] < 0.04 ? ' · match ouvert' : ''}</div>` : ''}</div></div>
     ${!p.known ? '<div class="warn mt">Une des équipes a peu de matchs dans la base : prediction moins fiable.</div>' : ''}
     ${inCoupon ? `<div class="small mt center">🎫 Dans ton coupon : <b>${esc(inCoupon.label)}</b></div>` : ''}
   </div>
@@ -792,8 +794,8 @@ function topCombis(entries, pr) {
 // ---------- COUPON C10 ----------
 // resultats du test sur le passe (28 semaines, 10 championnats de football)
 const C10_BACKTEST = {
-  securite: { sel: '86 %', won: '7 semaines sur 28', odds: '2,9' },
-  equilibre: { sel: '81 %', won: '2 semaines sur 28', odds: '4,3' },
+  securite: { sel: '86 %', won: '7 semaines sur 28', odds: '2,8' },
+  equilibre: { sel: '82 %', won: '4 semaines sur 28', odds: '4,3' },
   cote: { sel: '78 %', won: '2 semaines sur 28', odds: '6,6' },
 };
 const C10_LABEL = { res: 'Résultat ~1,40', o15: '+1,5 buts', u45: '-4,5 buts' };

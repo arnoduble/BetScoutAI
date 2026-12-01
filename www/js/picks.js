@@ -104,6 +104,8 @@ export function tipsterCheck(c) {
   const p = c.market.p, pred = c.pred;
   if (!isTipMarket(c.market.id) || c.odds < 1.12) return null;
   if (!pred.known) return null;
+  // filtre anti 0-0 (teste : +1,5 buts passe de 84,5 % a 87 %)
+  if (c.market.id === 'O1.5' && (pred.matrix?.[0]?.[0] ?? 0) >= 0.04) return null;
   const conf = confidence(pred);
   const reasons = [`IA ${Math.round(p * 100)} %`];
   let score = p;
@@ -153,7 +155,8 @@ export function c10Type(c) {
   const id = c.market.id;
   if (C10_RESULT.has(id) && c.odds >= 1.3 && c.odds <= 1.5) return 'res';
   // pas de cote minimale : teste sur le passe, l'imposer degrade nettement les resultats
-  if (id === 'O1.5') return 'o15';
+  // filtre anti 0-0 : pas de « +1,5 buts » si l'IA voit plus de 4 % de risque de 0-0
+  if (id === 'O1.5') return (c.pred?.matrix?.[0]?.[0] ?? 0) < 0.04 ? 'o15' : null;
   if (id === 'U4.5') return 'u45';
   return null;
 }
