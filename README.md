@@ -20,6 +20,12 @@ Bouton **🏒 Hockey** en haut des écrans Matchs, Top IA et Analyse. Données E
 Modèle : Poisson Dixon-Coles sur le temps réglementaire, taux d'égalités à 60 min calibré sur les matchs passés, prolongation / tirs au but, 1re période.
 Marchés : 1N2 (60 min), double chance, vainqueur prolongation incluse, totaux, handicap 1,5, les 2 équipes marquent, buts par équipe, prolongation, 1re période, MyCombi.
 
+## Basket (NBA) et tennis (ATP / WTA)
+
+Boutons **🏀 Basket** et **🎾 Tennis** à côté du football et du hockey.
+- **NBA** (ESPN) : notes d'attaque et de défense en points, avantage du terrain, Elo, écart et total en loi normale, mélange avec les cotes (vainqueur, handicap, total). Marchés : vainqueur, handicaps, totaux, points par équipe, 1re mi-temps, MyCombi.
+- **Tennis** : historique des 12 derniers mois reconstruit depuis ESPN par le workflow `Site web (iPhone)` (`scripts/mirror-tennis.mjs`, publié dans `data/tennis/`), matchs du moment lus en direct. Elo par joueur. Marchés : vainqueur, score exact en sets, nombre de sets, handicap sets, gagne au moins un set, 1er set, MyCombi. Abandon ou forfait = remboursé.
+
 ## Fonctionnalités
 
 - **Matchs** : matchs à venir par championnat avec probabilités 1/N/2, buts attendus, pronostic principal et indice de confiance.

@@ -310,3 +310,7 @@ body.has-slip .view { padding-bottom: calc(290px + var(--safe-bottom)); }
 .sp { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); background: #fff; border-radius: 22px; padding: 7px 14px; font-weight: 700; font-size: 14px; box-shadow: var(--shadow); }
 .sp.on { background: var(--navy); color: #fff; border-color: var(--navy); }
 .mscore small { font-size: 10px; color: var(--muted); font-weight: 700; }
+.ev-odds.two { grid-template-columns: 1fr 1fr; }
+.sportbar { overflow-x: auto; scrollbar-width: none; }
+.sportbar::-webkit-scrollbar { display: none; }
+.sp { flex: none; }

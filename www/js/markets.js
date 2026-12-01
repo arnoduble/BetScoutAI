@@ -1,6 +1,8 @@
 // Calcul de tous les marchés de paris a partir de la matrice des scores.
 import { scoreMatrix } from './model.js';
 import { computeHockeyMarkets, settleHockey, hockeyMainTip } from './hockey.js';
+import { computeBasketMarkets, settleBasket, basketMainTip } from './basket.js';
+import { computeTennisMarkets, settleTennis, tennisMainTip } from './tennis.js';
 
 const sumWhere = (M, f) => {
   let s = 0;
@@ -60,6 +62,8 @@ export function marketDefs(H, A) {
  */
 export function computeMarkets(pred, odds = {}) {
   if (pred.sport === 'hockey') return computeHockeyMarkets(pred, odds, pred.engine);
+  if (pred.sport === 'basket') return computeBasketMarkets(pred, odds);
+  if (pred.sport === 'tennis') return computeTennisMarkets(pred, odds);
   const HT = scoreMatrix(pred.lh * 0.45, pred.la * 0.45, 0);
   const pFT = sumWhere(pred.matrix, (i, j) => i === j);
   return marketDefs(pred.home, pred.away).map(m => {
@@ -81,6 +85,8 @@ function realOdds(k, o) {
 /** Resultat d'un pari : 'won' | 'lost' | 'void' | null (données manquantes). */
 export function settle(marketId, r) {
   if (String(marketId).startsWith('HK_')) return settleHockey(marketId, r);
+  if (String(marketId).startsWith('BK_')) return settleBasket(marketId, r);
+  if (String(marketId).startsWith('TN_')) return settleTennis(marketId, r);
   const def = marketDefs('', '').find(m => m.id === marketId);
   if (!def) return null;
   let i = r.hg, j = r.ag;
@@ -140,6 +146,8 @@ export function confidence(pred) {
 /** Verdict principal : marche 1X2/DC le plus pertinent. */
 export function mainTip(pred) {
   if (pred.sport === 'hockey') return hockeyMainTip(pred);
+  if (pred.sport === 'basket') return basketMainTip(pred);
+  if (pred.sport === 'tennis') return tennisMainTip(pred);
   const { h, d, a } = pred.final;
   if (h >= 0.55) return { code: '1', text: `Victoire ${pred.home}`, p: h };
   if (a >= 0.55) return { code: '2', text: `Victoire ${pred.away}`, p: a };

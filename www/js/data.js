@@ -10,10 +10,16 @@ const OF = 'https://raw.githubusercontent.com/openfootball/football.json/master'
 const DAY = 86400000;
 
 import { loadHockey, normalizeHockeyEvent } from './hockey.js';
+import { loadBasket, normalizeBasketEvent } from './basket.js';
+import { loadTennis, normalizeTennisEvents } from './tennis.js';
 
 export const LEAGUES = [
   // hockey sur glace (source ESPN)
   { code: 'NHL', name: 'NHL', country: 'Amérique du Nord', flag: '🏒', sport: 'hockey', hockey: 'nhl' },
+  // basket et tennis (source ESPN)
+  { code: 'NBA', name: 'NBA', country: 'États-Unis', flag: '🏀', sport: 'basket', basket: 'nba' },
+  { code: 'ATP', name: 'ATP (hommes)', country: 'Circuit mondial', flag: '🎾', sport: 'tennis', tennis: 'atp' },
+  { code: 'WTA', name: 'WTA (femmes)', country: 'Circuit mondial', flag: '🎾', sport: 'tennis', tennis: 'wta' },
   // coupes d'Europe (source ESPN : calendrier, resultats, cotes)
   { code: 'UCL', name: 'Ligue des Champions', country: 'Europe', flag: '🏆', cup: 'uefa.champions' },
   { code: 'UEL', name: 'Ligue Europa', country: 'Europe', flag: '🥈', cup: 'uefa.europa' },
@@ -292,6 +298,8 @@ export async function loadLeague(code, { force = false } = {}) {
   const lg = leagueByCode(code);
   if (!lg) throw new Error('Championnat inconnu');
   if (lg.sport === 'hockey') return loadHockey(lg, { fetchText, cacheGet, cacheSet }, force);
+  if (lg.sport === 'basket') return loadBasket(lg, { fetchText, cacheGet, cacheSet }, force);
+  if (lg.sport === 'tennis') return loadTennis(lg, { fetchText, cacheGet, cacheSet, isNative }, force);
   if (lg.cup) return loadCup(lg, force);
   const cur = seasonCode(), prev = seasonCode(new Date(), -1);
   let all = [], source = 'football-data.co.uk', updated = 0, stale = false;
@@ -455,13 +463,30 @@ const espnDayMemo = new Map();
 /** Matchs termines d'un championnat pour un jour donne (score + corners). */
 export async function espnResults(code, date) {
   const lgx = leagueByCode(code);
-  const slug = ESPN_SLUG[code] || (lgx?.sport === 'hockey' ? lgx.hockey : null);
+  const slug = ESPN_SLUG[code] || lgx?.hockey || lgx?.basket || lgx?.tennis || null;
   if (!slug) return [];
   const d = new Date(date);
   const ymd = `${d.getUTCFullYear()}${String(d.getUTCMonth() + 1).padStart(2, '0')}${String(d.getUTCDate()).padStart(2, '0')}`;
   const key = slug + ymd;
   const memo = espnDayMemo.get(key);
   if (memo && Date.now() - memo.t < 5 * 60000) return memo.list;
+  if (lgx?.sport === 'tennis') {
+    const json = JSON.parse(await fetchText(`https://site.api.espn.com/apis/site/v2/sports/tennis/${slug}/scoreboard?dates=${ymd}`, 15000));
+    const list = normalizeTennisEvents(json, slug, code).filter(m => m.status);
+    espnDayMemo.set(key, { t: Date.now(), list });
+    return list;
+  }
+  if (lgx?.sport === 'basket') {
+    const prevB = new Date(d.getTime() - 86400000);
+    const ymdB = `${prevB.getUTCFullYear()}${String(prevB.getUTCMonth() + 1).padStart(2, '0')}${String(prevB.getUTCDate()).padStart(2, '0')}`;
+    const list = [];
+    for (const day of [ymdB, ymd]) {
+      const json = JSON.parse(await fetchText(`https://site.api.espn.com/apis/site/v2/sports/basketball/${slug}/scoreboard?dates=${day}`, 15000));
+      list.push(...(json.events || []).map(e => normalizeBasketEvent(e, code)).filter(m => m && Number.isFinite(m.hg)));
+    }
+    espnDayMemo.set(key, { t: Date.now(), list });
+    return list;
+  }
   if (lgx?.sport === 'hockey') {
     // les matchs du soir (heure americaine) tombent sur le jour suivant en UTC : on lit aussi la veille
     const prev = new Date(d.getTime() - 86400000);

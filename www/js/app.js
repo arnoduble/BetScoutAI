@@ -6,6 +6,8 @@ import { candidates, safest, valueBets, PROFILES, buildCoupon, bookOdds } from '
 import { store, matchKey, DEFAULT_SETTINGS } from './store.js';
 import { euroPriors, DOMESTIC_FOR_CUPS, sameClub } from './euro.js';
 import { predictHockey, calibrateTies, buildHockeyEngine, hockeyStandings, hockeyMarketName } from './hockey.js';
+import { fitBasket, predictBasket, buildBasketEngine, basketStandings, basketMarketName, backtestBasket } from './basket.js';
+import { fitTennis, predictTennis, buildTennisEngine, tennisRanking, tennisMarketName, backtestTennis } from './tennis.js';
 import { systemStats, systemReturn, montanteCoupon, montantePlan } from './systems.js';
 import { cornerModel, expectedCorners, buildEngine, jointProb, legProbs, autoCombi, COMBI_PROFILES, COMBI_MARGIN, settleCombi, legLabel } from './mycombi.js';
 
@@ -21,15 +23,19 @@ const state = {
 };
 
 // ---------- sport (football / hockey) ----------
-const sport = () => store.settings.sport === 'hockey' ? 'hockey' : 'foot';
-const sportLeagues = () => LEAGUES.filter(l => (l.sport === 'hockey') === (sport() === 'hockey'));
-const isHockey = (L) => L?.data?.league?.sport === 'hockey';
+const SPORTS = [['foot', '⚽', 'Football'], ['hockey', '🏒', 'Hockey'], ['basket', '🏀', 'Basket'], ['tennis', '🎾', 'Tennis']];
+const sport = () => (SPORTS.some(([k]) => k === store.settings.sport) ? store.settings.sport : 'foot');
+const sportLeagues = () => LEAGUES.filter(l => (l.sport || 'foot') === sport());
+const sportOf = (L) => L?.data?.league?.sport || 'foot';
+const isHockey = (L) => sportOf(L) === 'hockey';
+const isTwoWay = (L) => ['basket', 'tennis'].includes(sportOf(L)); // pas de match nul
+const DEFAULT_LEAGUE = { hockey: 'NHL', basket: 'NBA', tennis: 'ATP' };
 function renderSportBar(show) {
   const bar = document.getElementById('sportbar');
   if (!bar) return;
   bar.hidden = !show;
   if (!show) return;
-  bar.innerHTML = [['foot', '⚽', 'Football'], ['hockey', '🏒', 'Hockey']].map(([k, i, l]) => `<button class="sp ${sport() === k ? 'on' : ''}" data-sport="${k}"><span>${i}</span>${l}</button>`).join('');
+  bar.innerHTML = SPORTS.map(([k, i, l]) => `<button class="sp ${sport() === k ? 'on' : ''}" data-sport="${k}"><span>${i}</span>${l}</button>`).join('');
   bar.querySelectorAll('[data-sport]').forEach(b => b.onclick = () => {
     if (b.dataset.sport === sport()) return;
     store.saveSettings({ ...store.settings, sport: b.dataset.sport });
@@ -90,7 +96,10 @@ async function getLeague(code, force = false) {
     L.links = pr.links;
     L.fitExtra = { prior: 6, priorRatings: pr.priorRatings, eloInit: pr.eloInit };
   }
-  L.model = fitModel(data.results, { halfLife: store.settings.halfLife, refDate: Date.now(), ...L.fitExtra });
+  const sp = data.league.sport || 'foot';
+  L.model = sp === 'basket' ? fitBasket(data.results, { refDate: Date.now() })
+    : sp === 'tennis' ? fitTennis(data.results, { refDate: Date.now() })
+    : fitModel(data.results, { halfLife: store.settings.halfLife, refDate: Date.now(), ...L.fitExtra });
   if (data.league.cup) {
     // corners en coupe d'Europe : ratios de corners du championnat national de chaque club
     const att = {}, def = {};
@@ -99,7 +108,7 @@ async function getLeague(code, force = false) {
       if (cm?.att[l.team]) { att[t] = cm.att[l.team]; def[t] = cm.def[l.team]; }
     }
     L.corners = Object.keys(att).length ? { Lh: 5.3, La: 4.5, att, def } : null;
-  } else L.corners = cornerModel(data.results);
+  } else L.corners = sp === 'foot' ? cornerModel(data.results) : null;
   if (data.league.sport === 'hockey') calibrateTies(L.model, data.results);
   state.leagues[code] = L;
   return L;
@@ -126,13 +135,15 @@ async function domesticModels() {
 function predictFixture(L, f) {
   const s = store.settings;
   if (isHockey(L)) return predictHockey(L.model, f.home, f.away, { eloWeight: s.eloWeight, marketWeight: s.marketWeight, odds: f.odds });
+  if (sportOf(L) === 'basket') return predictBasket(L.model, f.home, f.away, { eloWeight: s.eloWeight, marketWeight: s.marketWeight, odds: f.odds });
+  if (sportOf(L) === 'tennis') return predictTennis(L.model, f.home, f.away, { marketWeight: s.marketWeight, odds: f.odds, bestOf: f.bestOf });
   const odds = f.odds && f.odds.h ? f.odds : null;
   return predict(L.model, f.home, f.away, { eloWeight: s.eloWeight, marketWeight: s.marketWeight, odds, neutral: f.neutral });
 }
 
 function refitAll() {
   const s = store.settings;
-  Object.values(state.leagues).forEach(L => { L.model = fitModel(L.data.results, { halfLife: s.halfLife, refDate: Date.now(), ...L.fitExtra }); if (isHockey(L)) calibrateTies(L.model, L.data.results); });
+  Object.values(state.leagues).forEach(L => { if (isTwoWay(L)) return; L.model = fitModel(L.data.results, { halfLife: s.halfLife, refDate: Date.now(), ...L.fitExtra }); if (isHockey(L)) calibrateTies(L.model, L.data.results); });
   state.top = null;
 }
 
@@ -170,7 +181,7 @@ function leagueChips(active, onAttr = 'data-league') {
 
 async function viewMatchs() {
   // a l'ouverture : premier championnat national (les coupes sont plus longues a charger)
-  const code = state.league ||= sport() === 'hockey' ? 'NHL' : (store.settings.favorites.find(c => !leagueByCode(c)?.cup && leagueByCode(c)?.sport !== 'hockey') || 'F1');
+  const code = state.league ||= DEFAULT_LEAGUE[sport()] || (store.settings.favorites.find(c => !leagueByCode(c)?.cup && !leagueByCode(c)?.sport) || 'F1');
   const lg = leagueByCode(code);
   $view.innerHTML = leagueChips(code) + `<div class="seg">${['matchs', 'classement', 'performance'].map(t => `<button data-sub="${t}" class="${state.sub === t ? 'on' : ''}">${{ matchs: 'Matchs', classement: 'Classement', performance: 'Fiabilité IA' }[t]}</button>`).join('')}</div><div id="sub">${loader(lg.cup && !state.leagues[code] ? `Chargement ${lg.name} et calibrage avec les championnats nationaux (1re fois : jusqu'à 30 s)...` : `Chargement ${lg.name}...`)}</div>`;
   $view.querySelector('.chip.on')?.scrollIntoView({ inline: 'center', block: 'nearest' });
@@ -211,9 +222,9 @@ function renderFixtures(L) {
     const sel = coupon.find(x => x.matchKey === key);
     const probs = [p.final.h, p.final.d, p.final.a];
     const top = Math.max(...probs);
-    const hk = isHockey(L);
-    const real = hk ? [] : [f.odds?.h, f.odds?.d, f.odds?.a];
-    const ids = hk ? ['HK_1', 'HK_X', 'HK_2'] : ['1', 'X', '2'];
+    const hk = isHockey(L), two = isTwoWay(L), sp = sportOf(L);
+    const real = hk ? [] : two ? [f.odds?.mlh, null, f.odds?.mla] : [f.odds?.h, f.odds?.d, f.odds?.a];
+    const ids = hk ? ['HK_1', 'HK_X', 'HK_2'] : sp === 'basket' ? ['BK_ML1', null, 'BK_ML2'] : sp === 'tennis' ? ['TN_W1', null, 'TN_W2'] : ['1', 'X', '2'];
     const btn = (k, label, i) => {
       const pr = probs[i], o = real[i] > 1 ? real[i] : Math.max(1.01, 0.93 / pr);
       const col = pr === top ? 'g' : pr >= 0.25 ? 'o' : 'r';
@@ -221,15 +232,29 @@ function renderFixtures(L) {
         <div class="pbar" title="Probabilité IA ${pct(pr)}"><i class="${col}" style="width:${Math.max(3, pr * 100)}%"></i></div></div>`;
     };
     return `<div class="ev">
-      <div class="ev-top"><span class="ev-lg">${BALL}<span>${lg.flag}</span> ${esc(lg.name)}</span><a class="ev-ia" href="#/match/${L.code}/${idx}">${ROBOT} Analyse IA ›</a></div>
+      <div class="ev-top"><span class="ev-lg">${sp === 'foot' ? BALL : ''}<span>${lg.flag}</span> ${esc(sp === 'tennis' ? `${f.tournament || lg.name}${f.round ? ' • ' + f.round : ''}` : lg.name)}</span><a class="ev-ia" href="#/match/${L.code}/${idx}">${ROBOT} Analyse IA ›</a></div>
       <a class="ev-teams" href="#/match/${L.code}/${idx}"><span class="h">${esc(f.home)}</span><span class="t">${f.date <= Date.now() ? '<span class="live">En cours</span>' : tFmt.format(new Date(f.date))}</span><span class="a">${esc(f.away)}</span></a>
-      <div class="ev-odds">${btn(ids[0], short(f.home), 0)}${btn(ids[1], 'Nul', 1)}${btn(ids[2], short(f.away), 2)}</div>${hk ? '<div class="small muted center" style="margin-top:4px">Temps réglementaire (60 min)</div>' : ''}
+      <div class="ev-odds ${two ? 'two' : ''}">${btn(ids[0], short(f.home), 0)}${two ? '' : btn(ids[1], 'Nul', 1)}${btn(ids[2], short(f.away), 2)}</div>${hk ? '<div class="small muted center" style="margin-top:4px">Temps réglementaire (60 min)</div>' : ''}
       <a class="ev-tip" href="#/match/${L.code}/${idx}"><span class="pill ${c >= 65 ? 'green' : c >= 45 ? 'amber' : 'red'}">${c}</span><span class="grow ellipsis">IA : <b>${esc(tip.text)}</b></span><b>${pct(tip.p)}</b></a>
     </div>`;
   }).join('')}</div>`).join('') + '<p class="small muted center">Barre sous chaque cote = probabilité calculée par l\'IA (vert : issue la plus probable, orange : possible, rouge : peu probable). ~ = cote estimée.</p>';
 }
 
 function renderStandings(L) {
+  if (sportOf(L) === 'tennis') {
+    const rk = tennisRanking(L.model, L.data.results);
+    if (!rk.length) return '<div class="empty">Pas encore de classement.</div>';
+    return `<div class="card" style="padding:6px 8px;overflow-x:auto"><table><tr><th>#</th><th class="l">Joueur</th><th>Matchs</th><th>Elo IA</th><th>Forme</th></tr>
+      ${rk.map((r, i) => `<tr><td>${i + 1}</td><td class="l ellipsis" style="max-width:150px">${esc(r.team)}</td><td>${r.p}</td><td><b>${Math.round(r.elo)}</b></td><td>${formBadges(r.form.slice(-3))}</td></tr>`).join('')}
+      </table><p class="small muted">Classement Elo calculé par l'IA sur les 12 derniers mois (joueurs actifs ces 6 derniers mois). Ce n'est pas le classement officiel.</p></div>`;
+  }
+  if (sportOf(L) === 'basket') {
+    const rows = basketStandings(L.data.results, seasonStart(L.data.results));
+    if (!rows.length) return '<div class="empty">Pas encore de classement.</div>';
+    return `<div class="card" style="padding:6px 8px;overflow-x:auto"><table><tr><th>#</th><th class="l">Équipe</th><th>V</th><th>D</th><th>%</th><th>Diff</th><th>Forme</th></tr>
+      ${rows.map((r, i) => `<tr><td>${i + 1}</td><td class="l ellipsis" style="max-width:130px">${esc(short(r.team))}</td><td><b>${r.w}</b></td><td>${r.l}</td><td>${(r.pct * 100).toFixed(0)}</td><td>${r.gd > 0 ? '+' : ''}${r.gd}</td><td>${formBadges(r.form.slice(-3))}</td></tr>`).join('')}
+      </table><p class="small muted">Saison régulière, toutes conférences confondues.</p></div>`;
+  }
   const since = seasonStart(L.data.results);
   const rows = isHockey(L) ? hockeyStandings(L.data.results, since) : standings(L.data.results, since);
   if (!rows.length) return '<div class="empty">Pas encore de classement.</div>';
@@ -247,6 +272,17 @@ function renderStandings(L) {
 let curveData = [];
 function renderPerformance(L) {
   const s = store.settings;
+  if (isTwoWay(L)) {
+    const bt = sportOf(L) === 'basket' ? backtestBasket(L.data.results, s) : backtestTennis(L.data.results);
+    if (!bt) return '<div class="empty">Pas assez de matchs pour évaluer le modèle.</div>';
+    const calib = bt.calib.filter(b => b.n >= 10).map(b => `<tr><td>${pct(b.p / b.n)}</td><td>${pct(b.hit / b.n)}</td><td class="muted">${b.n}</td></tr>`).join('');
+    return `<div class="card"><p class="small muted" style="margin-top:0">Test sur les ${bt.n} derniers matchs : avant chaque match, l'IA ne connaissait que les résultats précédents. Aucun biais du futur.</p>
+      <div class="grid3"><div class="stat"><b>${pct(bt.accuracy, 1)}</b><span>Vainqueur juste</span></div>
+      <div class="stat"><b>${bt.brier.toFixed(3)}</b><span>Brier (bas=mieux)</span></div>
+      <div class="stat"><b>${bt.totMAE != null ? bt.totMAE.toFixed(1) : bt.logloss.toFixed(3)}</b><span>${bt.totMAE != null ? 'Écart moyen total (pts)' : 'Log-loss'}</span></div></div></div>
+      <h3>Calibration</h3><div class="card"><table><tr><th>Proba annoncée</th><th>Réalisé</th><th>Nb</th></tr>${calib}</table>
+      <p class="small muted">Un modèle bien calibré a des valeurs proches dans les deux colonnes.</p></div>`;
+  }
   const hk = isHockey(L);
   const bt = backtest(L.data.results, s, hk ? {
     valueEdge: s.valueEdge, overId: 'HK_O5.5', bttsId: 'HK_BTTS_Y', afterFit: calibrateTies,
@@ -296,7 +332,64 @@ async function viewMatch(code, idx) {
   bindDetail();
 }
 
+/** Fiche match basket / tennis (deux issues, pas de match nul). */
+function renderSimpleDetail(L, f) {
+  const p = predictFixture(L, f);
+  const mks = computeMarkets(p, f.odds || {});
+  const tip = mainTip(p), c = confidence(p);
+  const key = matchKey(L.code, f);
+  const inCoupon = store.coupon.find(x => x.matchKey === key);
+  const lg = leagueByCode(L.code), sp = sportOf(L), s = store.settings;
+  state.selMap = {};
+  mks.forEach(m => {
+    const { odds, estimated } = bookOdds(m);
+    state.selMap[m.id] = { matchKey: key, league: L.code, home: f.home, away: f.away, date: f.date, marketId: m.id, label: m.label, p: m.p, odds, estimated };
+  });
+  const values = mks.filter(m => m.odds && m.p * m.odds - 1 >= s.valueEdge);
+  const groups = {};
+  mks.forEach(m => (groups[m.group] ||= []).push(m));
+  const res = L.data.results;
+  const fh = teamForm(res, f.home, 6), fa = teamForm(res, f.away, 6), h2h = headToHead(res, f.home, f.away, 6);
+  const fl = (arr) => arr.map(m => `<div class="row small" style="padding:3px 0"><span class="form"><i class="${m.res}">${m.res}</i></span><span class="muted">${sFmt.format(new Date(m.date))}</span><span class="grow ellipsis">${sp === 'tennis' ? '' : m.isHome ? 'vs ' : '@ '}${esc(short(m.opp))}</span><b>${m.gf}-${m.ga}</b></div>`).join('') || '<p class="muted small">Aucune donnée</p>';
+  const big = sp === 'basket'
+    ? [p.lh.toFixed(0), p.la.toFixed(0), 'points attendus']
+    : [pct(p.ml.h), pct(p.ml.a), 'chance de gagner'];
+  const srcRow = (name, o) => o ? `<tr><td class="l">${name}</td><td>${pct(o.h)}</td><td>${pct(o.a)}</td></tr>` : '';
+  return `
+  <div class="hero">
+    <div class="small muted center">${lg.flag} ${esc(sp === 'tennis' ? `${f.tournament || lg.name}${f.round ? ' · ' + f.round : ''}` : lg.name)} · ${esc(dayLabel(f.date))} ${tFmt.format(new Date(f.date))}</div>
+    <div class="vs mt">
+      <div><div class="tname">${esc(f.home)}</div><div class="small muted">Elo ${Math.round(p.eloHome)}</div><div class="xg">${big[0]}</div><div class="small muted">${big[2]}</div></div>
+      <div class="muted">VS</div>
+      <div><div class="tname">${esc(f.away)}</div><div class="small muted">Elo ${Math.round(p.eloAway)}</div><div class="xg">${big[1]}</div><div class="small muted">${big[2]}</div></div>
+    </div>
+    ${bar({ h: p.ml.h, d: 0, a: p.ml.a })}
+    <div class="probs" style="grid-template-columns:1fr 1fr"><span>${esc(short(f.home))} <b>${pct(p.ml.h, 1)}</b></span><span>${esc(short(f.away))} <b>${pct(p.ml.a, 1)}</b></span></div>
+    <div class="verdict">${confRing(c)}<div class="grow"><div class="small muted">Pronostic IA</div><b>${esc(tip.text)}</b> <span class="muted">(${pct(tip.p)})</span>
+      <div class="small muted">${sp === 'basket' ? `Écart attendu : <b style="color:var(--text)">${p.mu > 0 ? esc(short(f.home)) : esc(short(f.away))} de ${Math.abs(p.mu).toFixed(1)} pts</b> · total ${p.tot.toFixed(0)} pts`
+        : `${p.bestOf === 5 ? '3' : '2'} sets gagnants · ${esc(short(f.home))} gagne un set à ${pct(p.pSet)}`}</div></div></div>
+    ${!p.known ? '<div class="warn mt">Peu de matchs connus pour un des deux : prédiction moins fiable.</div>' : ''}
+    ${inCoupon ? `<div class="small mt center">🎫 Dans ton coupon : <b>${esc(inCoupon.label)}</b></div>` : ''}
+  </div>
+  ${values.length ? `<h3>💰 Value bets détectés</h3><div class="card">${values.map(m => mkRow(m, inCoupon)).join('')}</div>` : ''}
+  <h3>Probabilités par source</h3>
+  <div class="card"><table><tr><th class="l">Source</th><th>${esc(short(f.home))}</th><th>${esc(short(f.away))}</th></tr>
+    ${srcRow(sp === 'basket' ? 'Notes attaque / défense' : 'Classement Elo', p.model)}${sp === 'basket' ? srcRow('Classement Elo', p.elo) : ''}${srcRow('Marché (sans marge)', p.market)}
+    <tr class="hl"><td class="l"><b>Final IA</b></td><td><b>${pct(p.ml.h)}</b></td><td><b>${pct(p.ml.a)}</b></td></tr></table>
+    ${f.odds?.mlh ? `<p class="small muted">Cotes DraftKings : ${fmtOdds(f.odds.mlh)} / ${fmtOdds(f.odds.mla)}${Number.isFinite(f.odds.spread) ? ` · handicap ${String(f.odds.spread).replace('.', ',')} : ${fmtOdds(f.odds.sph)} / ${fmtOdds(f.odds.spa)}` : ''}${f.odds.line ? ` · total ${String(f.odds.line).replace('.', ',')} : + ${fmtOdds(f.odds.over)} / - ${fmtOdds(f.odds.under)}` : ''}</p>`
+      : `<p class="small muted">${sp === 'tennis' ? 'Pas de cotes fournies pour le tennis : tape celles de ton bookmaker dans Analyse ou corrige-les dans le coupon.' : 'Cotes pas encore publiées (le jour du match). Cotes estimées affichées avec ~.'}</p>`}</div>
+  ${renderCombi(L, f, p)}
+  <h3>Tous les marchés</h3>
+  ${Object.entries(groups).map(([g, list]) => `<div class="card"><div class="small muted" style="font-weight:600;margin-bottom:2px">${esc(g)}</div>${list.map(m => mkRow(m, inCoupon)).join('')}</div>`).join('')}
+  <h3>Forme récente</h3>
+  <div class="grid2"><div class="card"><b class="small">${esc(short(f.home))}</b>${fl(fh)}</div><div class="card"><b class="small">${esc(short(f.away))}</b>${fl(fa)}</div></div>
+  <h3>Confrontations directes</h3>
+  <div class="card">${h2h.length ? h2h.map(m => `<div class="row small" style="padding:4px 0"><span class="muted">${new Date(m.date).toLocaleDateString('fr-FR')}</span><span class="grow ellipsis">${esc(short(m.home))} - ${esc(short(m.away))}</span><b>${m.hg}-${m.ag}</b></div>`).join('') : '<p class="muted small">Aucune confrontation récente dans la base.</p>'}</div>
+  <p class="small muted center">${sp === 'tennis' ? 'Scores en sets. ' : ''}Probabilités issues d'un modèle statistique. Aucun pronostic n'est garanti. Joue de façon responsable.</p>`;
+}
+
 function renderDetail(L, f) {
+  if (isTwoWay(L)) return renderSimpleDetail(L, f);
   const p = predictFixture(L, f);
   const mks = computeMarkets(p, f.odds || {});
   const tip = mainTip(p), c = confidence(p);
@@ -424,10 +517,10 @@ function bindOddsButtons(root, L) {
 // ---------- MYCOMBI (plusieurs paris sur le meme match) ----------
 const engines = new Map();
 function combiEngine(L, f, pred) {
-  const k = matchKey(L.code, f) + '|' + pred.lh.toFixed(3) + '|' + pred.la.toFixed(3);
+  const k = matchKey(L.code, f) + '|' + (pred.lh ?? pred.ml?.h ?? 0).toFixed(3) + '|' + (pred.la ?? pred.bestOf ?? 0).toFixed(3);
   if (!engines.has(k)) {
     if (engines.size > 300) engines.clear();
-    engines.set(k, pred.sport === 'hockey' ? buildHockeyEngine(pred) : buildEngine(pred, expectedCorners(L.corners, f.home, f.away)));
+    engines.set(k, pred.sport === 'hockey' ? buildHockeyEngine(pred) : pred.sport === 'basket' ? buildBasketEngine(pred, f.odds || {}) : pred.sport === 'tennis' ? buildTennisEngine(pred) : buildEngine(pred, expectedCorners(L.corners, f.home, f.away)));
   }
   return engines.get(k);
 }
@@ -467,7 +560,7 @@ function renderCombi(L, f, pred) {
   const groups = {};
   eng.defs.forEach(d => (groups[d.group] ||= []).push(d));
   return `<h3>🎯 MyCombi IA · même match</h3>
-    <p class="small muted">Plusieurs paris sur ce match dans un seul pari. L'IA calcule la probabilité que TOUT passe en tenant compte des liens entre les événements.${pred.sport === 'hockey' ? ' Prolongation et 1re période prises en compte.' : eng.corners ? ` Corners attendus : ${eng.corners.ch.toFixed(1)} - ${eng.corners.ca.toFixed(1)}.` : ' Corners indisponibles pour ce match.'}</p>
+    <p class="small muted">Plusieurs paris sur ce match dans un seul pari. L'IA calcule la probabilité que TOUT passe en tenant compte des liens entre les événements.${pred.sport === 'hockey' ? ' Prolongation et 1re période prises en compte.' : pred.sport === 'basket' ? ' Vainqueur, handicap et total de points combinés.' : pred.sport === 'tennis' ? ' Sets, 1er set et vainqueur combinés.' : eng.corners ? ` Corners attendus : ${eng.corners.ch.toFixed(1)} - ${eng.corners.ca.toFixed(1)}.` : ' Corners indisponibles pour ce match.'}</p>
     ${autos || '<div class="card small muted">Pas de MyCombi fiable proposé pour ce match.</div>'}
     <div class="card"><b>Construire mon MyCombi</b><p class="small muted">Touche les événements à combiner.</p>
       ${Object.entries(groups).map(([g, list]) => `<div class="small muted" style="font-weight:700;margin-top:10px">${esc(g)}</div>
@@ -561,8 +654,9 @@ function bindDetail(root = $view) {
 /** Analyse les matchs a venir de tous les championnats suivis (resultat garde 30 min). */
 async function ensureTop(onProgress) {
   if (state.top && state.top.sport === sport() && Date.now() - state.top.t < 30 * 60000) return state.top;
-  let codes = new Set(sport() === 'hockey' ? ['NHL'] : store.settings.favorites.filter(c => leagueByCode(c)?.sport !== 'hockey'));
-  if (sport() !== 'hockey') { try { (await loadFixtures()).forEach(f => { if (f.div && leagueByCode(f.div)) codes.add(f.div); }); } catch { /* hors ligne */ } }
+  const SPORT_CODES = { hockey: ['NHL'], basket: ['NBA'], tennis: ['ATP', 'WTA'] };
+  let codes = new Set(SPORT_CODES[sport()] || store.settings.favorites.filter(c => !leagueByCode(c)?.sport));
+  if (sport() === 'foot') { try { (await loadFixtures()).forEach(f => { if (f.div && leagueByCode(f.div)) codes.add(f.div); }); } catch { /* hors ligne */ } }
   codes = [...codes];
   const entries = [], failed = [];
   let done = 0;
@@ -885,7 +979,7 @@ function selRow(c, showEv = false) {
 async function viewAnalyse() {
   const a = state.analyse;
   if (a.league && !sportLeagues().some(l => l.code === a.league)) a.league = null;
-  a.league ||= sport() === 'hockey' ? 'NHL' : (state.league && leagueByCode(state.league)?.sport !== 'hockey' ? state.league : 'F1');
+  a.league ||= DEFAULT_LEAGUE[sport()] || (state.league && !leagueByCode(state.league)?.sport ? state.league : 'F1');
   $view.innerHTML = `<h2>🧠 Analyse personnalisée</h2>
     <div class="card">
       <div class="field"><label>Championnat</label><select id="a-lg">${sportLeagues().map(l => `<option value="${l.code}" ${l.code === a.league ? 'selected' : ''}>${l.flag} ${esc(l.name)} (${esc(l.country)})</option>`).join('')}</select></div>
@@ -895,13 +989,14 @@ async function viewAnalyse() {
   let L;
   try { L = await getLeague(a.league); } catch (e) { document.getElementById('a-teams').innerHTML = errorBox(e); return; }
   const since = seasonStart(L.data.results);
-  const teams = [...new Set(L.data.results.filter(r => r.date >= since).flatMap(r => [r.home, r.away]))].sort();
+  const teams = sportOf(L) === 'tennis' ? tennisRanking(L.model, L.data.results).map(r => r.team).sort()
+    : [...new Set(L.data.results.filter(r => r.date >= since).flatMap(r => [r.home, r.away]))].sort();
   const opts = (sel) => `<option value="">Choisir...</option>` + teams.map(t => `<option ${t === sel ? 'selected' : ''}>${esc(t)}</option>`).join('');
   document.getElementById('a-teams').innerHTML = `
     <div class="grid2"><div class="field"><label>Domicile</label><select id="a-h">${opts(a.home)}</select></div>
     <div class="field"><label>Extérieur</label><select id="a-a">${opts(a.away)}</select></div></div>
     <div class="small muted" style="margin-bottom:6px">Cotes de ton bookmaker (optionnel, pour detecter les value bets)</div>
-    <div class="grid3">${(sport() === 'hockey' ? ['mlh:Vainq. dom.', 'mla:Vainq. ext.', 'over:+5,5 buts', 'under:-5,5 buts'] : ['h:1', 'd:N', 'a:2', 'o25:+2.5', 'u25:-2.5']).map(x => { const [k, l] = x.split(':'); return `<div class="field"><label>${l}</label><input inputmode="decimal" data-odd="${k}" value="${a.odds[k] ?? ''}" placeholder="-"></div>`; }).join('')}
+    <div class="grid3">${(sport() === 'hockey' ? ['mlh:Vainq. dom.', 'mla:Vainq. ext.', 'over:+5,5 buts', 'under:-5,5 buts'] : sport() === 'basket' ? ['mlh:Vainq. dom.', 'mla:Vainq. ext.'] : sport() === 'tennis' ? ['mlh:Joueur 1', 'mla:Joueur 2'] : ['h:1', 'd:N', 'a:2', 'o25:+2.5', 'u25:-2.5']).map(x => { const [k, l] = x.split(':'); return `<div class="field"><label>${l}</label><input inputmode="decimal" data-odd="${k}" value="${a.odds[k] ?? ''}" placeholder="-"></div>`; }).join('')}
       <div class="field"><label>Terrain neutre</label><select id="a-n"><option value="">Non</option><option value="1" ${a.neutral ? 'selected' : ''}>Oui</option></select></div></div>
     <button class="btn block" id="a-go">Analyser le match</button>`;
   const run = () => {
@@ -913,7 +1008,7 @@ async function viewAnalyse() {
     const up = L.data.fixtures.find(f => f.home === a.home && f.away === a.away);
     const od = Object.keys(a.odds).length ? { ...a.odds } : (up?.odds ?? {});
     if (sport() === 'hockey' && (od.over || od.under) && !od.line) od.line = 5.5;
-    const f = { home: a.home, away: a.away, date: up?.date ?? Date.now() + DAY, neutral: a.neutral, odds: od };
+    const f = { home: a.home, away: a.away, date: up?.date ?? Date.now() + DAY, neutral: a.neutral, odds: od, bestOf: up?.bestOf || 3 };
     document.getElementById('a-res').innerHTML = renderDetail(L, f);
     bindDetail(document.getElementById('a-res'));
     document.getElementById('a-res').scrollIntoView({ behavior: 'smooth' });
@@ -931,6 +1026,8 @@ const MARKET_NAMES = {
 };
 function betLine(x) {
   if (String(x.marketId).startsWith('HK_')) return { pick: x.label, market: hockeyMarketName(x.marketId, x.home, x.away) };
+  if (String(x.marketId).startsWith('BK_')) return { pick: x.label, market: basketMarketName(x.marketId) };
+  if (String(x.marketId).startsWith('TN_')) return { pick: x.label, market: tennisMarketName(x.marketId) };
   if (x.marketId === 'MC') return { pick: `MyCombi (${x.legs.length})`, market: x.legs.map(id => legLabel(id, short(x.home), short(x.away))).join(' · ') };
   const H = x.home, A = x.away, id = x.marketId, fr = (v) => v.replace('.', ',');
   const def = marketDefs(H, A).find(d => d.id === id);

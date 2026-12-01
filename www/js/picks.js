@@ -4,7 +4,11 @@ import { computeMarkets, expectedValue } from './markets.js';
 // marchés retenus pour les coupons (les plus lisibles / disponibles partout)
 const COUPON_MARKETS = ['1', '2', '1X', 'X2', '12', 'O1.5', 'O2.5', 'U2.5', 'U3.5', 'U4.5', 'BTTS_Y', 'BTTS_N', 'H_O0.5', 'A_O0.5', 'DNB1', 'DNB2', 'HT_O0.5',
   // hockey
-  'HK_ML1', 'HK_ML2', 'HK_1X', 'HK_X2', 'HK_12', 'HK_O4.5', 'HK_O5.5', 'HK_U6.5', 'HK_U7.5', 'HK_PL1+', 'HK_PL2+', 'HK_BTTS_Y', 'HK_H1.5', 'HK_A1.5', 'HK_P1O0.5'];
+  'HK_ML1', 'HK_ML2', 'HK_1X', 'HK_X2', 'HK_12', 'HK_O4.5', 'HK_O5.5', 'HK_U6.5', 'HK_U7.5', 'HK_PL1+', 'HK_PL2+', 'HK_BTTS_Y', 'HK_H1.5', 'HK_A1.5', 'HK_P1O0.5',
+  // basket et tennis
+  'BK_ML1', 'BK_ML2', 'TN_W1', 'TN_W2', 'TN_1S1', 'TN_1S2', 'TN_H1+1.5', 'TN_H2+1.5', 'TN_TU2.5', 'TN_TO2.5', 'TN_TU4.5', 'TN_FS1', 'TN_FS2'];
+// lignes variables du basket (handicap, total) : BK_SP_-4.5, BK_O_221.5...
+const isCouponMarket = (id) => COUPON_MARKETS.includes(id) || /^BK_(SP|SA|O|U)_/.test(id);
 const EST_MARGIN = 0.93; // cote estimée = cote juste x 0.93 (marge bookmaker moyenne)
 
 /** Cote utilisable : reelle si dispo, sinon estimee. */
@@ -31,7 +35,7 @@ export function candidates(entries) {
 
 export function safest(cands, minP = 0.75, limit = 30) {
   const best = new Map();
-  cands.filter(c => COUPON_MARKETS.includes(c.market.id) && c.market.p >= minP && c.odds >= 1.12)
+  cands.filter(c => isCouponMarket(c.market.id) && c.market.p >= minP && c.odds >= 1.12)
     .forEach(c => {
       // score : probabilite, avec petit bonus pour une cote moins ecrasee
       const s = c.market.p + Math.log(c.odds) * 0.15;
@@ -57,7 +61,7 @@ export const PROFILES = [
 
 /** Construit un coupon pour un profil (1 sélection max par match). */
 export function buildCoupon(cands, profile) {
-  const pool = cands.filter(c => COUPON_MARKETS.includes(c.market.id) && c.market.p >= profile.minP && c.odds >= 1.15);
+  const pool = cands.filter(c => isCouponMarket(c.market.id) && c.market.p >= profile.minP && c.odds >= 1.15);
   // meilleure option par match selon le profil
   const perMatch = new Map();
   for (const c of pool) {
