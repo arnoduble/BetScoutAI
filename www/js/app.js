@@ -1,5 +1,5 @@
 import { LEAGUES, leagueByCode, loadLeague, loadFixtures, clearCache, diagnose, netLog, espnResults } from './data.js';
-import { fitModel, predict } from './model.js';
+import { fitModel, fitModelShots, predict } from './model.js';
 import { computeMarkets, topScores, confidence, mainTip, kelly, settle, fairOdds, marketDefs } from './markets.js';
 import { standings, seasonStart, teamForm, teamTrends, headToHead, backtest } from './stats.js';
 import { candidates, safest, valueBets, PROFILES, buildCoupon, bookOdds, tipsterPicks, buildC10, C10_MIXES } from './picks.js';
@@ -104,6 +104,7 @@ async function getLeague(code, force = false) {
   const sp = data.league.sport || 'foot';
   L.model = sp === 'basket' ? fitBasket(data.results, { refDate: Date.now() })
     : sp === 'tennis' ? fitTennis(data.results, { refDate: Date.now() })
+    : sp === 'foot' && !data.league.cup ? fitModelShots(data.results, { halfLife: store.settings.halfLife, refDate: Date.now() })
     : fitModel(data.results, { halfLife: store.settings.halfLife, refDate: Date.now(), ...L.fitExtra });
   if (data.league.cup) {
     // corners en coupe d'Europe : ratios de corners du championnat national de chaque club
@@ -148,7 +149,7 @@ function predictFixture(L, f) {
 
 function refitAll() {
   const s = store.settings;
-  Object.values(state.leagues).forEach(L => { if (isTwoWay(L)) return; L.model = fitModel(L.data.results, { halfLife: s.halfLife, refDate: Date.now(), ...L.fitExtra }); if (isHockey(L)) calibrateTies(L.model, L.data.results); });
+  Object.values(state.leagues).forEach(L => { if (isTwoWay(L)) return; const fit = sportOf(L) === 'foot' && !L.data.league.cup ? fitModelShots : fitModel; L.model = fit(L.data.results, { halfLife: s.halfLife, refDate: Date.now(), ...L.fitExtra }); if (isHockey(L)) calibrateTies(L.model, L.data.results); });
   state.top = null;
 }
 
@@ -293,7 +294,7 @@ function renderPerformance(L) {
   const bt = backtest(L.data.results, s, hk ? {
     valueEdge: s.valueEdge, overId: 'HK_O5.5', bttsId: 'HK_BTTS_Y', afterFit: calibrateTies,
     predictFn: (model, m) => predictHockey(model, m.home, m.away, { eloWeight: s.eloWeight, marketWeight: s.marketWeight }),
-  } : { valueEdge: s.valueEdge, fitExtra: L.fitExtra });
+  } : { valueEdge: s.valueEdge, fitExtra: L.fitExtra, fitFn: L.data.league.cup ? null : fitModelShots });
   if (!bt) return '<div class="empty">Pas assez de matchs pour evaluer le modèle.</div>';
   curveData = bt.curve;
   const calib = bt.calib.filter(b => b.n >= 5).map(b => `<tr><td>${pct(b.p / b.n)}</td><td>${pct(b.hit / b.n)}</td><td class="muted">${b.n}</td></tr>`).join('');
