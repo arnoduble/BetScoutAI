@@ -25,3 +25,12 @@ test('cartons : modele, marches et reglement', () => {
   assert.equal(settle('CKH_O2.5', r), 'won');
   assert.equal(settle('CK_O4.5', { hg: 1, ag: 0 }), null); // cartons inconnus
 });
+
+import { lineupAdjust, expectedGoals } from '../www/js/model.js';
+test('attaquants cles : le rapport de force change, pas le total de buts', () => {
+  const m = { att: { A: 1.2, B: 0.9 }, def: { A: 0.9, B: 1.1 }, base: 1.4, home: 1.1, rho: -0.05, elo: {}, games: { A: 10, B: 10 } };
+  const b = expectedGoals(m, 'A', 'B'), a = expectedGoals(lineupAdjust(m, 'A', 'B', 0.4, 0), 'A', 'B');
+  assert.ok(a.lh < b.lh && a.la > b.la);
+  assert.ok(Math.abs((a.lh + a.la) - (b.lh + b.la)) < 1e-9);
+  assert.equal(lineupAdjust(m, 'A', 'B', 0, 0), m);
+});

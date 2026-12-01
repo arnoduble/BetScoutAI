@@ -1,5 +1,5 @@
-import { LEAGUES, leagueByCode, loadLeague, loadFixtures, clearCache, diagnose, netLog, espnResults, loadPossession } from './data.js';
-import { fitModel, fitModelShots, predict, possAdjust } from './model.js';
+import { LEAGUES, leagueByCode, loadLeague, loadFixtures, clearCache, diagnose, netLog, espnResults, loadPossession, espnLineup } from './data.js';
+import { fitModel, fitModelShots, predict, possAdjust, lineupAdjust } from './model.js';
 import { computeMarkets, topScores, confidence, mainTip, kelly, settle, fairOdds, marketDefs } from './markets.js';
 import { standings, seasonStart, teamForm, teamTrends, headToHead, backtest } from './stats.js';
 import { candidates, safest, valueBets, PROFILES, buildCoupon, bookOdds, tipsterPicks, buildC10, C10_MIXES } from './picks.js';
@@ -152,7 +152,9 @@ function predictFixture(L, f) {
   if (sportOf(L) === 'tennis') return predictTennis(L.model, f.home, f.away, { marketWeight: s.marketWeight, odds: f.odds, bestOf: f.bestOf });
   const odds = f.odds && f.odds.h ? f.odds : null;
   // football : la possession moyenne ajuste les forces d'attaque / defense avant le calcul
-  const model = L.poss ? possAdjust(L.model, f.home, f.away, L.poss) : L.model;
+  let model = L.poss ? possAdjust(L.model, f.home, f.away, L.poss) : L.model;
+  const lu = state.lineups?.[matchKey(L.code, f)];
+  if (lu?.published) model = lineupAdjust(model, f.home, f.away, lu.home.miss, lu.away.miss);
   return predict(model, f.home, f.away, { eloWeight: s.eloWeight, marketWeight: s.marketWeight, odds, neutral: f.neutral });
 }
 
@@ -208,7 +210,16 @@ async function viewMatchs() {
   if (state.league !== code) return;
   const info = `<div class="row between small muted" style="margin-bottom:6px"><span>${L.data.results.length} matchs analysés · ${esc(L.data.source)}</span><button class="btn sm secondary" id="refresh">↻ Actualiser</button></div>`
     + (L.data.stale ? '<div class="warn">Hors ligne : données en cache affichées.</div>' : '');
-  if (state.sub === 'matchs') { sub.innerHTML = info + renderFixtures(L); bindOddsButtons(sub, L); }
+  if (state.sub === 'matchs') {
+    sub.innerHTML = info + renderFixtures(L); bindOddsButtons(sub, L);
+    // compositions des matchs qui commencent dans les 2 heures
+    if (sportOf(L) === 'foot') {
+      const soon = L.data.fixtures.filter(x => x.date - Date.now() < 2 * 3600000 && x.date - Date.now() > -30 * 60000).slice(0, 8);
+      Promise.all(soon.map(x => loadLineup(L, x))).then(ch => {
+        if (ch.some(Boolean) && state.league === code && state.sub === 'matchs' && document.getElementById('sub') === sub) { sub.innerHTML = info + renderFixtures(L); bindOddsButtons(sub, L); document.getElementById('refresh')?.addEventListener('click', () => viewMatchs()); }
+      }).catch(() => {});
+    }
+  }
   else if (state.sub === 'classement') sub.innerHTML = info + renderStandings(L);
   else { sub.innerHTML = info + loader('Backtest du modèle sur les matchs passes...'); await tick(); sub.innerHTML = info + renderPerformance(L); drawCurve(); }
   document.getElementById('refresh').onclick = async () => {
@@ -250,6 +261,8 @@ function renderFixtures(L) {
       <div class="ev-top"><span class="ev-lg">${sp === 'foot' ? BALL : ''}<span>${lg.flag}</span> ${esc(sp === 'tennis' ? `${f.tournament || lg.name}${f.round ? ' • ' + f.round : ''}` : lg.name)}</span><a class="ev-ia" href="#/match/${L.code}/${idx}">${ROBOT} Analyse IA ›</a></div>
       <a class="ev-teams" href="#/match/${L.code}/${idx}"><span class="h">${esc(f.home)}</span><span class="t">${f.date <= Date.now() ? '<span class="live">En cours</span>' : tFmt.format(new Date(f.date))}</span><span class="a">${esc(f.away)}</span></a>
       <div class="ev-odds ${two ? 'two' : ''}">${btn(ids[0], short(f.home), 0)}${two ? '' : btn(ids[1], 'Nul', 1)}${btn(ids[2], short(f.away), 2)}</div>${hk ? '<div class="small muted center" style="margin-top:4px">Temps réglementaire (60 min)</div>' : ''}
+      ${(() => { const lu = state.lineups[key]; if (!lu?.published) return ''; const out = [...lu.home.rows.filter(r => r.status === 'out' && r.goals >= 3).map(r => `${r.name} (${esc(short(f.home))})`), ...lu.away.rows.filter(r => r.status === 'out' && r.goals >= 3).map(r => `${r.name} (${esc(short(f.away))})`)];
+        return out.length ? `<div class="small center" style="margin-top:6px;color:var(--red)">⚠️ Buteur absent du onze : ${esc(out.join(', '))}</div>` : '<div class="small center muted" style="margin-top:6px">✅ Compositions publiées : meilleurs buteurs titulaires</div>'; })()}
       ${sp === 'foot' && p.matrix?.[0]?.[0] >= 0.1 ? `<div class="small center" style="margin-top:6px;color:var(--red)">⚠️ Match fermé : risque de 0-0 ${pct(p.matrix[0][0])}</div>` : ''}
       <a class="ev-tip" href="#/match/${L.code}/${idx}"><span class="pill ${c >= 65 ? 'green' : c >= 45 ? 'amber' : 'red'}">${c}</span><span class="grow ellipsis">IA : <b>${esc(tip.text)}</b></span><b>${pct(tip.p)}</b></a>
     </div>`;
@@ -339,6 +352,47 @@ function drawCurve(id = 'curve', data = curveData, color = '#10a04c') {
 }
 
 // ---------- DETAIL MATCH ----------
+// ---------- ATTAQUANTS CLES ----------
+state.lineups = {};
+/** Charge meilleurs buteurs + composition (si publiee) d'un match de football. true si l'info a change. */
+async function loadLineup(L, f) {
+  if (sportOf(L) !== 'foot' || L.data.league.cup === undefined && false) return false;
+  const key = matchKey(L.code, f);
+  const prev = state.lineups[key];
+  if (prev && Date.now() - prev.t < 8 * 60000) return false;
+  let info = null;
+  try { info = await espnLineup(L.code, f, sameClub); } catch { /* hors ligne */ }
+  if (!info) { state.lineups[key] = { t: Date.now(), none: true }; return false; }
+  const since = seasonStart(L.data.results);
+  const teamGoals = (team) => L.data.results.filter(r => r.date >= since && (r.home === team || r.away === team)).reduce((s, r) => s + (r.home === team ? r.hg : r.ag), 0);
+  const side = (x, team) => {
+    const tg = teamGoals(team);
+    const rows = x.scorers.slice(0, 3).map(sc => {
+      const starter = x.starters.includes(sc.name);
+      return { ...sc, status: !info.published ? 'wait' : starter ? 'in' : 'out', share: tg ? sc.goals / tg : 0 };
+    });
+    // meme regle que le test : buteurs a 3 buts ou plus, equipe a 8 buts ou plus
+    const miss = info.published && tg >= 8 ? rows.filter(r => r.status === 'out' && r.goals >= 3).reduce((s, r) => s + r.share, 0) : 0;
+    return { rows, miss: Math.min(0.8, miss) };
+  };
+  const res = { t: Date.now(), published: info.published, home: side(info.home, f.home), away: side(info.away, f.away) };
+  state.lineups[key] = res;
+  return !prev || prev.published !== res.published || prev.home?.miss !== res.home.miss || prev.away?.miss !== res.away.miss || !!prev.none;
+}
+
+function renderLineup(L, f) {
+  if (sportOf(L) !== 'foot') return '';
+  const lu = state.lineups[matchKey(L.code, f)];
+  const icon = { in: '✅ titulaire', out: '❌ absent du onze', wait: '⏳' };
+  const col = (x, team) => `<div class="card"><b class="small">${esc(short(team))}</b>${x.rows.length ? x.rows.map(r => `<div class="row small" style="padding:4px 0"><span class="grow ellipsis">${esc(r.name)}</span><span class="muted">${r.goals} but${r.goals > 1 ? 's' : ''}</span><span style="margin-left:6px">${icon[r.status]}</span></div>`).join('') : '<p class="small muted">Aucun buteur connu</p>'}
+    ${x.miss > 0 ? `<div class="small" style="color:var(--red)">-${Math.round(x.miss * 50)} % de force offensive appliqué</div>` : ''}</div>`;
+  return `<h3>⚽ Attaquants clés</h3>
+    ${!lu ? ''
+      : lu.none ? '<div class="card small muted">Meilleurs buteurs indisponibles pour ce match.</div>'
+      : `<div class="grid2">${col(lu.home, f.home)}${col(lu.away, f.away)}</div>
+        <p class="small muted">${lu.published ? 'Composition officielle publiée : l\'IA en tient compte (test sur 1 489 matchs : meilleurs pronostics 1X2).' : 'Composition pas encore publiée (environ 1 h avant le match). Reviens plus tard : l\'IA ajustera son pronostic si un buteur est absent.'}</p>`}`;
+}
+
 async function viewMatch(code, idx) {
   $view.innerHTML = loader();
   const L = await getLeague(code);
@@ -346,6 +400,16 @@ async function viewMatch(code, idx) {
   if (!f) { location.hash = '#/matchs'; return; }
   $view.innerHTML = `<button class="back" onclick="history.back()">‹ Retour</button>` + renderDetail(L, f);
   bindDetail();
+  // meilleurs buteurs / composition : chargement puis nouvel affichage si quelque chose a change
+  const here = location.hash;
+  if (sportOf(L) === 'foot') {
+    const changed = await loadLineup(L, f);
+    if (location.hash === here && (changed || !document.querySelector('.lineup-done'))) {
+      const y = window.scrollY;
+      $view.innerHTML = `<button class="back" onclick="history.back()">‹ Retour</button>` + renderDetail(L, f);
+      bindDetail(); window.scrollTo(0, y);
+    }
+  }
 }
 
 /** Fiche match basket / tennis (deux issues, pas de match nul). */
@@ -482,6 +546,7 @@ function renderDetail(L, f) {
 
   ${values.length ? `<h3>💰 Value bets détectés</h3><div class="card">${values.map(m => mkRow(m, inCoupon)).join('')}</div>` : ''}
 
+  <div class="lineup-done" hidden></div>${renderLineup(L, f)}
   ${renderCombi(L, f, p)}
 
   <h3>Probabilités par source</h3>

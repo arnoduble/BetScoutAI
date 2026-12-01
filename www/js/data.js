@@ -530,3 +530,46 @@ export async function loadPossession(force = false) {
   }
   return c?.data || null;
 }
+
+// ---------- compositions officielles et meilleurs buteurs (ESPN) ----------
+const lineupMemo = new Map();
+/**
+ * Pour un match a venir : meilleurs buteurs de la saison de chaque equipe et,
+ * quand la composition est publiee (~1 h avant), la liste des titulaires.
+ * Renvoie null si le match n'est pas trouve chez ESPN.
+ */
+export async function espnLineup(code, fx, sameClub) {
+  const slug = ESPN_SLUG[code];
+  if (!slug) return null;
+  const key = `${code}|${fx.home}|${fx.away}|${fx.date}`;
+  const memo = lineupMemo.get(key);
+  if (memo && Date.now() - memo.t < 8 * 60000) return memo.data;
+  const day = (t) => { const d = new Date(t); return `${d.getUTCFullYear()}${String(d.getUTCMonth() + 1).padStart(2, '0')}${String(d.getUTCDate()).padStart(2, '0')}`; };
+  let ev = null;
+  for (const t of [fx.date, fx.date - 86400000]) {
+    const j = JSON.parse(await fetchText(`${ESPN}/${slug}/scoreboard?dates=${day(t)}`, 15000));
+    ev = (j.events || []).find(e => {
+      const c = e.competitions?.[0]?.competitors || [];
+      const h = c.find(x => x.homeAway === 'home'), a = c.find(x => x.homeAway === 'away');
+      return h && a && sameClub(h.team.displayName, fx.home) && sameClub(a.team.displayName, fx.away);
+    });
+    if (ev) break;
+  }
+  if (!ev) { lineupMemo.set(key, { t: Date.now(), data: null }); return null; }
+  const d = JSON.parse(await fetchText(`${ESPN}/${slug}/summary?event=${ev.id}`, 15000));
+  const side = (homeAway) => {
+    const r = (d.rosters || []).find(x => x.homeAway === homeAway);
+    const teamName = r?.team?.displayName || ev.competitions[0].competitors.find(x => x.homeAway === homeAway).team.displayName;
+    const ld = (d.leaders || []).find(x => x.team?.displayName === teamName);
+    const goals = (ld?.leaders || []).find(x => x.name === 'goalsLeaders')?.leaders || [];
+    return {
+      team: teamName,
+      starters: (r?.roster || []).filter(p => p.starter).map(p => p.athlete?.displayName),
+      scorers: goals.map(x => ({ name: x.athlete?.displayName, goals: parseInt(String(x.displayValue).match(/Goals:\s*(\d+)/)?.[1] ?? x.value ?? 0, 10) || 0 })).filter(x => x.name),
+    };
+  };
+  const data = { home: side('home'), away: side('away') };
+  data.published = data.home.starters.length >= 11 && data.away.starters.length >= 11;
+  lineupMemo.set(key, { t: Date.now(), data });
+  return data;
+}

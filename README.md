@@ -46,6 +46,8 @@ Boutons **🏀 Basket** et **🎾 Tennis** à côté du football et du hockey.
 
 ## Le modèle
 
+**Attaquants clés** : meilleurs buteurs de la saison de chaque équipe et composition officielle (ESPN, ~1 h avant le match). Si des buteurs (3 buts ou plus) ne sont pas titulaires, le rapport de force bouge de 50 % de leur part des buts de l'équipe, sans changer le total de buts attendu. Testé sur 1 489 matchs avec les feuilles de match ESPN : Brier 1X2 0,5884 → 0,5863 (avec 30 % de cotes).
+
 **Possession de balle** : possession moyenne récente de chaque équipe (ESPN, demi-vie 120 jours), calculée par le workflow `Site web (iPhone)` (`scripts/mirror-possession.mjs`, publiée dans `data/poss.json`, 30 championnats). L'équipe qui a le plus le ballon voit son attaque renforcée et la défense adverse affaiblie. Testé sur 1 411 matchs des 5 grands championnats : Brier 1X2 0,5932 → 0,5888 (modèle seul), 0,5881 → 0,5851 avec 30 % de cotes.
 
 **Pression offensive (quasi-xG)** : en football, le niveau d'attaque et de défense est calculé sur 30 % de buts, 30 % de tirs cadrés, 20 % de tirs totaux et 20 % de corners (convertis en buts au taux du championnat). Testé sur 2 843 matchs : Brier 1X2 0,6034 → 0,5989, Brier +/-2,5 buts 0,2490 → 0,2425.

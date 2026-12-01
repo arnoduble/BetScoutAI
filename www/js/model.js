@@ -286,3 +286,20 @@ export function possAdjust(model, home, away, poss, beta = POSS_BETA) {
   att[away] = (model.att[away] ?? 1) / k; def[home] = (model.def[home] ?? 1) / k;
   return { ...model, att, def };
 }
+
+// ---------- attaquants cles absents du onze ----------
+// miss = part des buts de l'equipe marques par ses meilleurs buteurs absents du onze de depart (0 a 1).
+// Le rapport de force bouge, le total de buts attendu reste le meme (les remplacants marquent aussi).
+// Test (1 489 matchs, 5 grands championnats, feuilles de match ESPN) : Brier 1X2 0,5884 -> 0,5863
+// avec 30 % de cotes (0,5933 -> 0,5911 sans cotes) ; +/-2,5 buts inchange. Force retenue : 50 %.
+export const LINEUP_GAMMA = 0.5;
+export function lineupAdjust(model, home, away, missH = 0, missA = 0, gamma = LINEUP_GAMMA) {
+  if (!missH && !missA) return model;
+  const { lh, la } = expectedGoals(model, home, away);
+  const kh = 1 - gamma * missH, ka = 1 - gamma * missA;
+  const s = (lh + la) / (lh * kh + la * ka);
+  const att = { ...model.att };
+  att[home] = (model.att[home] ?? 1) * kh * s;
+  att[away] = (model.att[away] ?? 1) * ka * s;
+  return { ...model, att };
+}
