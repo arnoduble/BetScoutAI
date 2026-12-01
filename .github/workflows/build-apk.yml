@@ -9,8 +9,9 @@ permissions:
   contents: write
 
 concurrency:
-  group: apk-${{ github.ref }}
-  cancel-in-progress: true
+  # une seule publication a la fois : deux builds du meme commit (branche + main) se battaient pour le tag
+  group: apk-publish
+  cancel-in-progress: false
 
 jobs:
   build:

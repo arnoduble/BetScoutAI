@@ -1347,6 +1347,7 @@ function viewCoupon() {
       <div class="row between gainrow"><span>Gains possibles</span><b class="gain" id="gain">${money(0)}</b></div>
       <div class="small muted" id="slip-info"></div>
       <button class="btn block" id="save" disabled>Parier</button>
+      <div class="row" style="gap:8px;margin-top:8px"><button class="btn gray grow" style="font-size:15px" id="bc-copy">📋 Copier pour Betclic</button><button class="btn gray grow" style="font-size:15px" id="bc-open">Ouvrir Betclic ↗</button></div>
     </div>`;
   document.body.classList.add('has-slip');
   const stake = document.getElementById('stake');
@@ -1386,6 +1387,8 @@ function viewCoupon() {
     toast(fresh.length ? `${fresh.length} nouvelle${fresh.length > 1 ? 's' : ''} sélection${fresh.length > 1 ? 's' : ''} ajoutée${fresh.length > 1 ? 's' : ''}` : 'Aucune sélection assez sûre trouvée');
     viewCoupon();
   });
+  document.getElementById('bc-copy').onclick = () => copyText(shareText(c, { odds: mode === 'system' ? sys.allWin : mode === 'simple' ? null : odds, system: mode === 'system' ? sys.m : null }), 'Liste copiée. Ouvre Betclic et ajoute les sélections dans l\'ordre.');
+  document.getElementById('bc-open').onclick = () => { toast(BETCLIC_HELP); openBetclic(); };
   document.getElementById('clear').onclick = (e) => { e.preventDefault(); store.saveCoupon([]); updateBadge(); viewCoupon(); };
   document.getElementById('save').onclick = () => {
     const st = parseFloat(stake.value.replace(',', '.'));
@@ -1396,9 +1399,35 @@ function viewCoupon() {
     else if (mode === 'system') bets.unshift(mk(c, { odds: sys.allWin, p: sys.pAny, system: sys.m }));
     else bets.unshift(mk(c, { odds, p }));
     store.saveBets(bets); store.saveCoupon([]); state.slipStake = ''; updateBadge();
-    toast('Pari enregistré. Place-le aussi chez ton bookmaker.'); state.suiviTab = 'pending'; location.hash = '#/suivi';
+    toast('Pari enregistré. Place-le sur Betclic, puis colle ton lien Betclic dans le Suivi.'); state.suiviTab = 'pending'; location.hash = '#/suivi';
   };
 }
+
+// ---------- PARTAGE FACON BETCLIC ----------
+// Betclic ne permet pas a une autre appli de remplir le coupon : on prepare le texte a recopier
+// et on ouvre Betclic. Le vrai lien « Copie mon pari ! » se colle ensuite dans le Suivi.
+const BETCLIC_URL = 'https://www.betclic.ci/';
+function openBetclic() { window.open(BETCLIC_URL, '_blank'); }
+function pickName(x) {
+  const L = betLine(x);
+  return L.pick.includes(x.home) || L.pick.includes(x.away) ? L.pick : x.home;
+}
+function shareText(sels, { odds, system, stake, link } = {}) {
+  const list = byKickoff(sels), n = list.length;
+  const names = list.slice(0, 4).map(pickName).join(', ') + (n > 4 ? ',...' : '');
+  const kind = system ? `Système ${system}/${n}` : n === 1 ? 'Simple' : `Combiné (${n})`;
+  return `${names}${odds ? ` @${fmtOdds(odds)}` : ''} : Copie mon pari !${link ? `\n${link}` : ''}\n\n${kind} :\n`
+    + list.map((x, i) => { const L = betLine(x); return `${i + 1}. ${x.home} - ${x.away} (${kickoff(x.date)})\n   ${L.market} : ${L.pick} @ ${fmtOdds(x.odds)}`; }).join('\n')
+    + (stake ? `\n\nMise ${money(stake)} · gains possibles ${money(stake * odds)}` : '') + '\n— IA PronoBet';
+}
+async function shareOrCopy(text) {
+  try { if (navigator.share) { await navigator.share({ text }); return; } } catch { return; /* annule */ }
+  try { await navigator.clipboard.writeText(text); toast('Coupon copié : colle-le où tu veux'); } catch { toast('Partage impossible sur cet appareil'); }
+}
+async function copyText(text, msg) {
+  try { await navigator.clipboard.writeText(text); toast(msg); } catch { await shareOrCopy(text); }
+}
+const BETCLIC_HELP = 'Betclic ne permet pas à une autre appli de remplir ton coupon. Copie la liste, ouvre Betclic, ajoute les sélections dans l\'ordre, puis partage ton pari dans Betclic et colle le lien dans le Suivi.';
 
 function newRef() {
   const r = () => Math.floor(Math.random() * 0x10000).toString(16).padStart(4, '0');
@@ -1515,6 +1544,8 @@ function betCard(b) {
       <div class="row between"><span class="lbl">Cote totale</span><span class="odd big">${fmtOdds(b.odds)}</span></div>
       <div class="row between"><span class="lbl">Mise</span><b>${money(b.stake)}</b></div>
       <div class="row between"><span class="lbl">${gainLabel}</span><b class="gain ${b.status === 'lost' ? 'lost' : ''}">${money(gain)}</b></div>
+      ${b.betclic ? `<a class="btn gray block" href="${esc(b.betclic)}" target="_blank" rel="noopener">🔗 Mon pari sur Betclic</a>` : ''}
+      <div class="row" style="gap:8px"><button class="btn gray grow" style="font-size:15px" data-bclink="${b.id}">${b.betclic ? 'Changer le lien' : '🔗 Coller lien Betclic'}</button><button class="btn gray grow" style="font-size:15px" data-bcopen="1">Ouvrir Betclic ↗</button></div>
       <button class="btn gray block" data-share="${b.id}"><svg viewBox="0 0 24 24" width="22" height="22"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4" stroke="#111" stroke-width="2"/></svg> Partager</button>
       ${b.status === 'pending' ? `<button class="btn black block" data-check="1">↻ Vérifier le résultat</button>` : `<button class="btn black block" data-again="${b.id}">⧉ Placer à nouveau</button>`}
     </div>
@@ -1562,12 +1593,19 @@ function viewSuivi() {
   });
   $view.querySelectorAll('[data-share]').forEach(b => b.onclick = async () => {
     const bet = store.bets.find(x => String(x.id) === b.dataset.share);
-    const n = bet.selections.length;
-    const text = `${bet.system ? `Système ${bet.system}/${n}` : n === 1 ? 'Simple' : `Combiné (${n})`} · cote ${fmtOdds(bet.odds)}\n`
-      + byKickoff(bet.selections).map(x => { const L = betLine(x); return `• ${x.home} - ${x.away} : ${L.pick} (${L.market}) @ ${fmtOdds(x.odds)}`; }).join('\n')
-      + `\nMise ${money(bet.stake)} · gains possibles ${money(bet.stake * bet.odds)}\n— IA PronoBet`;
-    try { if (navigator.share) { await navigator.share({ text }); return; } } catch { /* annule */ }
-    try { await navigator.clipboard.writeText(text); toast('Coupon copié : colle-le où tu veux'); } catch { toast('Partage impossible sur cet appareil'); }
+    await shareOrCopy(shareText(bet.selections, { odds: bet.odds, system: bet.system, stake: bet.stake, link: bet.betclic }));
+  });
+  $view.querySelectorAll('[data-bcopen]').forEach(b => b.onclick = () => openBetclic());
+  $view.querySelectorAll('[data-bclink]').forEach(b => b.onclick = async () => {
+    let v = '';
+    try { v = (await navigator.clipboard.readText()).trim(); } catch { /* pas d'acces */ }
+    v = v.match(/https?:\/\/[^\s]*betclic\.[a-z.]+\/bet\/[A-Za-z0-9]+/i)?.[0] || '';
+    v = prompt('Colle ici le lien « Copie mon pari ! » donné par Betclic (ex. https://www.betclic.ci/bet/5utiiqff) :', v) ?? null;
+    if (v == null) return;
+    const m = v.match(/https?:\/\/[^\s]*betclic\.[a-z.]+\/bet\/[A-Za-z0-9]+/i);
+    if (v.trim() && !m) { toast('Ce n\'est pas un lien de pari Betclic'); return; }
+    const all = store.bets; const bet = all.find(x => String(x.id) === b.dataset.bclink);
+    bet.betclic = m ? m[0] : undefined; store.saveBets(all); toast(m ? 'Lien Betclic enregistré ✓' : 'Lien retiré'); rerender();
   });
   $view.querySelectorAll('[data-again]').forEach(b => b.onclick = () => {
     const bet = store.bets.find(x => String(x.id) === b.dataset.again);
