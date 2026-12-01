@@ -113,6 +113,7 @@ export function normalizeRow(r) {
     hthg: num(r.HTHG), htag: num(r.HTAG),
     hc: num(r.HC), ac: num(r.AC), // corners
     hst: num(r.HST), ast: num(r.AST), // tirs cadres
+    hy: num(r.HY), ay: num(r.AY), hr: num(r.HR), ar: num(r.AR), ref: r.Referee || null, // cartons, arbitre
     odds: {
       h: first(r, ['AvgH', 'B365H', 'PSH', 'AvgCH', 'PSCH', 'BbAvH']),
       d: first(r, ['AvgD', 'B365D', 'PSD', 'AvgCD', 'PSCD', 'BbAvD']),
@@ -135,10 +136,10 @@ export function seasonCode(date = new Date(), offset = 0) {
 }
 
 // ---------- cache ----------
-const CACHE_PREFIX = 'bs_c3_';
+const CACHE_PREFIX = 'bs_c4_';
 const TTL = 4 * 3600 * 1000;
 // nettoyage de l'ancien format de cache (sans corners)
-try { Object.keys(localStorage).filter(k => k.startsWith('bs_c_') || k.startsWith('bs_c2_')).forEach(k => localStorage.removeItem(k)); } catch { /* */ }
+try { Object.keys(localStorage).filter(k => /^bs_c[123]?_/.test(k)).forEach(k => localStorage.removeItem(k)); } catch { /* */ }
 
 function cacheGet(key) {
   try { const v = localStorage.getItem(CACHE_PREFIX + key); return v ? JSON.parse(v) : null; } catch { return null; }
@@ -166,8 +167,8 @@ export function clearCache() {
 }
 
 // compacte un match pour le cache
-const pack = (m) => [m.date, m.home, m.away, m.hg, m.ag, m.hthg, m.htag, m.odds.h, m.odds.d, m.odds.a, m.odds.o25, m.odds.u25, m.odds.ch, m.odds.cd, m.odds.ca, m.div, m.id, m.hc, m.ac, m.hst, m.ast];
-const unpack = (a) => ({ date: a[0], home: a[1], away: a[2], hg: a[3], ag: a[4], hthg: a[5], htag: a[6], odds: { h: a[7], d: a[8], a: a[9], o25: a[10], u25: a[11], ch: a[12], cd: a[13], ca: a[14] }, div: a[15], id: a[16], hc: a[17] ?? null, ac: a[18] ?? null, hst: a[19] ?? null, ast: a[20] ?? null });
+const pack = (m) => [m.date, m.home, m.away, m.hg, m.ag, m.hthg, m.htag, m.odds.h, m.odds.d, m.odds.a, m.odds.o25, m.odds.u25, m.odds.ch, m.odds.cd, m.odds.ca, m.div, m.id, m.hc, m.ac, m.hst, m.ast, m.hy, m.ay, m.hr, m.ar, m.ref];
+const unpack = (a) => ({ date: a[0], home: a[1], away: a[2], hg: a[3], ag: a[4], hthg: a[5], htag: a[6], odds: { h: a[7], d: a[8], a: a[9], o25: a[10], u25: a[11], ch: a[12], cd: a[13], ca: a[14] }, div: a[15], id: a[16], hc: a[17] ?? null, ac: a[18] ?? null, hst: a[19] ?? null, ast: a[20] ?? null, hy: a[21] ?? null, ay: a[22] ?? null, hr: a[23] ?? null, ar: a[24] ?? null, ref: a[25] ?? null });
 
 // journal des derniers telechargements (affiche dans Reglages > Diagnostic)
 export const netLog = [];

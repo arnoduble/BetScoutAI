@@ -9,7 +9,7 @@ import { predictHockey, calibrateTies, buildHockeyEngine, hockeyStandings, hocke
 import { fitBasket, predictBasket, buildBasketEngine, basketStandings, basketMarketName, backtestBasket } from './basket.js';
 import { fitTennis, predictTennis, buildTennisEngine, tennisRanking, tennisMarketName, backtestTennis } from './tennis.js';
 import { systemStats, systemReturn, montanteCoupon, montantePlan } from './systems.js';
-import { cornerModel, expectedCorners, buildEngine, jointProb, legProbs, autoCombi, COMBI_PROFILES, COMBI_MARGIN, settleCombi, legLabel } from './mycombi.js';
+import { cardModel, expectedCards, cornerModel, expectedCorners, buildEngine, jointProb, legProbs, autoCombi, COMBI_PROFILES, COMBI_MARGIN, settleCombi, legLabel } from './mycombi.js';
 
 const DAY = 86400000;
 const $view = document.getElementById('view');
@@ -114,7 +114,12 @@ async function getLeague(code, force = false) {
       if (cm?.att[l.team]) { att[t] = cm.att[l.team]; def[t] = cm.def[l.team]; }
     }
     L.corners = Object.keys(att).length ? { Lh: 5.3, La: 4.5, att, def } : null;
+    // cartons en coupe d'Europe : tendances du championnat national de chaque club
+    const katt = {}, kdef = {};
+    for (const [t, l] of Object.entries(L.links || {})) { const k = state.leagues[l.code]?.cards; if (k?.att[l.team]) { katt[t] = k.att[l.team]; kdef[t] = k.def[l.team]; } }
+    L.cardsCup = Object.keys(katt).length ? { Lh: 2.0, La: 2.2, red: 0.15, att: katt, def: kdef, ref: {} } : null;
   } else L.corners = sp === 'foot' ? cornerModel(data.results) : null;
+  L.cards = sp === 'foot' && !data.league.cup ? cardModel(data.results) : null;
   if (data.league.sport === 'hockey') calibrateTies(L.model, data.results);
   state.leagues[code] = L;
   return L;
@@ -399,6 +404,16 @@ function renderDetail(L, f) {
   if (isTwoWay(L)) return renderSimpleDetail(L, f);
   const p = predictFixture(L, f);
   const mks = computeMarkets(p, f.odds || {});
+  // cartons (football) : marches ajoutes a la fiche
+  let cardInfo = null;
+  if (p.sport !== 'hockey') {
+    const eng0 = combiEngine(L, f, p);
+    if (eng0.km) {
+      cardInfo = eng0.cards;
+      const sp1 = legProbs(eng0);
+      eng0.defs.filter(d => d.id.startsWith('CK')).forEach(d => mks.push({ id: d.id, group: 'Cartons', label: d.label, p: sp1[d.id], odds: null }));
+    }
+  }
   const tip = mainTip(p), c = confidence(p);
   const key = matchKey(L.code, f);
   const inCoupon = store.coupon.find(x => x.matchKey === key);
@@ -451,7 +466,8 @@ function renderDetail(L, f) {
     <div class="probs"><span>1 <b>${pct(p.final.h, 1)}</b></span><span>N <b>${pct(p.final.d, 1)}</b></span><span>2 <b>${pct(p.final.a, 1)}</b></span></div>
     <div class="verdict">${confRing(c)}<div class="grow"><div class="small muted">Pronostic IA</div><b>${esc(tip.text)}</b> <span class="muted">(${pct(tip.p)})</span>
       <div class="small muted">Score le plus probable${p.sport === 'hockey' ? ' (60 min)' : ''} : <b style="color:var(--text)">${ts[0].score}</b> (${pct(ts[0].p, 1)})</div>
-      ${p.sport !== 'hockey' ? `<div class="small muted">Risque de 0-0 : <b style="color:${M[0][0] >= 0.1 ? 'var(--red)' : M[0][0] < 0.04 ? 'var(--accent)' : 'var(--text)'}">${pct(M[0][0], 1)}</b>${M[0][0] >= 0.1 ? ' · match très fermé' : M[0][0] < 0.04 ? ' · match ouvert' : ''}</div>` : ''}</div></div>
+      ${p.sport !== 'hockey' ? `<div class="small muted">Risque de 0-0 : <b style="color:${M[0][0] >= 0.1 ? 'var(--red)' : M[0][0] < 0.04 ? 'var(--accent)' : 'var(--text)'}">${pct(M[0][0], 1)}</b>${M[0][0] >= 0.1 ? ' · match très fermé' : M[0][0] < 0.04 ? ' · match ouvert' : ''}</div>` : ''}
+      ${cardInfo ? `<div class="small muted">Cartons attendus : <b style="color:var(--text)">${(cardInfo.kh + cardInfo.ka).toFixed(1)}</b> (${cardInfo.kh.toFixed(1)} - ${cardInfo.ka.toFixed(1)}) · rouge ${pct(cardInfo.pRed)}</div>` : ''}</div></div>
     ${!p.known ? '<div class="warn mt">Une des équipes a peu de matchs dans la base : prediction moins fiable.</div>' : ''}
     ${inCoupon ? `<div class="small mt center">🎫 Dans ton coupon : <b>${esc(inCoupon.label)}</b></div>` : ''}
   </div>
@@ -528,7 +544,7 @@ function combiEngine(L, f, pred) {
   const k = matchKey(L.code, f) + '|' + (pred.lh ?? pred.ml?.h ?? 0).toFixed(3) + '|' + (pred.la ?? pred.bestOf ?? 0).toFixed(3);
   if (!engines.has(k)) {
     if (engines.size > 300) engines.clear();
-    engines.set(k, pred.sport === 'hockey' ? buildHockeyEngine(pred) : pred.sport === 'basket' ? buildBasketEngine(pred, f.odds || {}) : pred.sport === 'tennis' ? buildTennisEngine(pred) : buildEngine(pred, expectedCorners(L.corners, f.home, f.away)));
+    engines.set(k, pred.sport === 'hockey' ? buildHockeyEngine(pred) : pred.sport === 'basket' ? buildBasketEngine(pred, f.odds || {}) : pred.sport === 'tennis' ? buildTennisEngine(pred) : buildEngine(pred, expectedCorners(L.corners, f.home, f.away), expectedCards(L.cards || L.cardsCup, f.home, f.away)));
   }
   return engines.get(k);
 }

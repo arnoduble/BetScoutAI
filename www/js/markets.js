@@ -3,6 +3,7 @@ import { scoreMatrix } from './model.js';
 import { computeHockeyMarkets, settleHockey, hockeyMainTip } from './hockey.js';
 import { computeBasketMarkets, settleBasket, basketMainTip } from './basket.js';
 import { computeTennisMarkets, settleTennis, tennisMainTip } from './tennis.js';
+import { settleLeg } from './mycombi.js';
 
 const sumWhere = (M, f) => {
   let s = 0;
@@ -84,6 +85,7 @@ function realOdds(k, o) {
 
 /** Resultat d'un pari : 'won' | 'lost' | 'void' | null (données manquantes). */
 export function settle(marketId, r) {
+  if (String(marketId).startsWith('CK')) { const v = settleLeg(marketId, r); return v == null ? null : v ? 'won' : 'lost'; }
   if (String(marketId).startsWith('HK_')) return settleHockey(marketId, r);
   if (String(marketId).startsWith('BK_')) return settleBasket(marketId, r);
   if (String(marketId).startsWith('TN_')) return settleTennis(marketId, r);

@@ -96,7 +96,7 @@ export function expectedCorners(cm, home, away) {
  * Prepare un match : cellules (h1, a1, h2, a2) ponderees pour retrouver
  * exactement la matrice des scores du modele.
  */
-export function buildEngine(pred, corners = null) {
+export function buildEngine(pred, corners = null, cards = null) {
   const l1h = pred.lh * H1_SHARE, l1a = pred.la * H1_SHARE;
   const l2h = pred.lh * (1 - H1_SHARE), l2a = pred.la * (1 - H1_SHARE);
   const p1h = [], p1a = [], p2h = [], p2a = [];
@@ -121,18 +121,28 @@ export function buildEngine(pred, corners = null) {
     for (let i = 0; i <= NC; i++) for (let j = 0; j <= NC; j++) cm.push({ h: i, a: j, p: poissonN(i, corners.ch) * poissonN(j, corners.ca) });
     const s = cm.reduce((x, c) => x + c.p, 0); cm.forEach(c => { c.p /= s; });
   }
-  const defs = legDefs(pred.home, pred.away).filter(d => !d.fc || cm);
-  return { cells, cm, defs, byId: Object.fromEntries(defs.map(d => [d.id, d])), corners };
+  // cartons : loi binomiale negative par equipe (les cartons sont plus disperses qu'un Poisson)
+  let km = null;
+  if (cards) {
+    const nb = (k, m, r = 8) => { let lg = 0; for (let i = 0; i < k; i++) lg += Math.log(r + i) - Math.log(i + 1); return Math.exp(lg + r * Math.log(r / (r + m)) + k * Math.log(m / (r + m))); };
+    km = [];
+    for (let i = 0; i <= 12; i++) for (let j = 0; j <= 12; j++) km.push({ h: i, a: j, p: nb(i, cards.kh) * nb(j, cards.ka) });
+    const s2 = km.reduce((x, c) => x + c.p, 0); km.forEach(c => { c.p /= s2; });
+  }
+  const defs = [...legDefs(pred.home, pred.away).filter(d => !d.fc || cm), ...(cards ? cardLegDefs(pred.home, pred.away) : [])];
+  return { cells, cm, km, cards, defs, byId: Object.fromEntries(defs.map(d => [d.id, d])), corners };
 }
 
 /** Probabilite que TOUTES les selections passent. */
 export function jointProb(engine, ids) {
   const legs = ids.map(id => engine.byId[id]).filter(Boolean);
-  const g = legs.filter(l => l.f), c = legs.filter(l => l.fc);
-  let pg = 1, pc = 1;
+  const g = legs.filter(l => l.f), c = legs.filter(l => l.fc), k = legs.filter(l => l.fk), r = legs.filter(l => l.red);
+  let pg = 1, pc = 1, pk = 1, pr = 1;
   if (g.length) pg = engine.cells.reduce((s, x) => (g.every(l => l.f(x)) ? s + x.p : s), 0);
   if (c.length) pc = engine.cm.reduce((s, x) => (c.every(l => l.fc(x.h, x.a)) ? s + x.p : s), 0);
-  return pg * pc;
+  if (k.length) pk = engine.km.reduce((s, x) => (k.every(l => l.fk(x.h, x.a)) ? s + x.p : s), 0);
+  if (r.length) { const y = r.filter(l => l.red === 'Y').length, n = r.length - y; pr = y && n ? 0 : y ? engine.cards.pRed : 1 - engine.cards.pRed; }
+  return pg * pc * pk * pr;
 }
 
 /** Probabilite de chaque selection seule. */
@@ -160,7 +170,7 @@ export function autoCombi(engine, minP = 0.4, maxLegs = 6) {
   for (let step = 0; step < maxLegs; step++) {
     let best = null;
     for (const d of engine.defs) {
-      if (fams.has(d.fam) || single[d.id] < 0.5) continue;
+      if (d.manual || fams.has(d.fam) || single[d.id] < 0.5) continue; // cartons : choix manuel uniquement
       const np = jointProb(engine, [...legs, d.id]);
       if (np < minP || np > p * 0.94) continue; // doit apporter de la cote (au moins +6 %)
       // on privilegie la selection la plus probable SACHANT les precedentes
@@ -183,8 +193,16 @@ export function settleLeg(id, r) {
     const st = f(id, r);
     return st == null ? null : st !== 'lost'; // rembourse = selection neutre
   }
-  const d = legDefs('', '').find(x => x.id === id);
+  const d = legDefs('', '').find(x => x.id === id) || cardLegDefs('', '').find(x => x.id === id);
   if (!d) return null;
+  if (d.fk) {
+    if (!Number.isFinite(r.hy) || !Number.isFinite(r.ay)) return null;
+    return d.fk(r.hy + (r.hr || 0), r.ay + (r.ar || 0));
+  }
+  if (d.red) {
+    if (!Number.isFinite(r.hr) || !Number.isFinite(r.ar)) return null;
+    return (r.hr + r.ar > 0) === (d.red === 'Y');
+  }
   if (d.fc) {
     if (!Number.isFinite(r.hc) || !Number.isFinite(r.ac)) return null;
     return d.fc(r.hc, r.ac);
@@ -203,8 +221,65 @@ export function settleCombi(legs, r) {
 }
 
 export function legLabel(id, H, A) {
+  if (String(id).startsWith('CK')) return cardLegDefs(H, A).find(d => d.id === id)?.label ?? id;
   if (String(id).startsWith('HK_')) return hockeyLegLabel(id, H, A);
   if (String(id).startsWith('BK_')) return basketLabel(id, H, A);
   if (String(id).startsWith('TN_')) return tennisLabel(id, H, A);
   return legDefs(H, A).find(d => d.id === id)?.label ?? id;
+}
+
+// ---------- modele de cartons ----------
+// Cartons d'une equipe = jaunes + rouges. Pour chaque equipe : tendance a etre sanctionnee
+// et a faire sanctionner l'adversaire ; + severite de l'arbitre quand il est connu.
+export function cardModel(results, prior = 8, refPrior = 10) {
+  const rows = results.filter(r => Number.isFinite(r.hy) && Number.isFinite(r.ay)).slice(-700);
+  if (rows.length < 60) return null;
+  const cards = (r, side) => (side === 'h' ? r.hy + (r.hr || 0) : r.ay + (r.ar || 0));
+  const Lh = rows.reduce((s, r) => s + cards(r, 'h'), 0) / rows.length;
+  const La = rows.reduce((s, r) => s + cards(r, 'a'), 0) / rows.length;
+  const red = rows.reduce((s, r) => s + (r.hr || 0) + (r.ar || 0), 0) / rows.length;
+  const acc = {}, refs = {};
+  const get = (t) => (acc[t] ??= { forN: 0, forE: 0, agN: 0, agE: 0 });
+  rows.forEach(r => {
+    const h = get(r.home), a = get(r.away), ch = cards(r, 'h'), ca = cards(r, 'a');
+    h.forN += ch; h.forE += Lh; h.agN += ca; h.agE += La;
+    a.forN += ca; a.forE += La; a.agN += ch; a.agE += Lh;
+    if (r.ref) { const x = (refs[r.ref] ??= { n: 0, e: 0 }); x.n += ch + ca; x.e += Lh + La; }
+  });
+  const att = {}, def = {}, ref = {};
+  for (const [t, v] of Object.entries(acc)) {
+    att[t] = (v.forN + prior * Lh) / (v.forE + prior * Lh);
+    def[t] = (v.agN + prior * La) / (v.agE + prior * La);
+  }
+  for (const [n, v] of Object.entries(refs)) ref[n] = (v.n + refPrior * (Lh + La)) / (v.e + refPrior * (Lh + La));
+  return { Lh, La, red, att, def, ref };
+}
+
+/** Cartons attendus (domicile, exterieur) et probabilite d'au moins un rouge. */
+export function expectedCards(km, home, away, referee = null) {
+  if (!km) return null;
+  const ah = km.att[home], aa = km.att[away];
+  if (ah == null || aa == null) return null;
+  const rf = (referee && km.ref[referee]) || 1;
+  const kh = km.Lh * ah * (km.def[away] ?? 1) * rf, ka = km.La * aa * (km.def[home] ?? 1) * rf;
+  const redRate = km.red * ((kh + ka) / (km.Lh + km.La));
+  return { kh, ka, pRed: 1 - Math.exp(-redRate), referee: km.ref[referee] ? referee : null, refFactor: rf };
+}
+
+/** Selections cartons (jaunes + rouges). Pas utilisees par les MyCombi automatiques. */
+export function cardLegDefs(H, A) {
+  const L = [];
+  const fr = (l) => String(l).replace('.', ',');
+  const add = (id, fam, label, fk, extra = {}) => L.push({ id, fam, group: 'Cartons', label, fk, manual: true, ...extra });
+  for (const l of [2.5, 3.5, 4.5, 5.5, 6.5]) add(`CK_O${l}`, 'kt', `Cartons : + de ${fr(l)}`, (h, a) => h + a > l);
+  for (const l of [3.5, 4.5, 5.5]) add(`CK_U${l}`, 'kt', `Cartons : - de ${fr(l)}`, (h, a) => h + a < l);
+  for (const l of [1.5, 2.5]) {
+    add(`CKH_O${l}`, 'kh', `Cartons ${H} : + de ${fr(l)}`, (h) => h > l);
+    add(`CKA_O${l}`, 'ka', `Cartons ${A} : + de ${fr(l)}`, (h, a) => a > l);
+  }
+  add('CK_MOREH', 'km', `${H} prend plus de cartons`, (h, a) => h > a);
+  add('CK_MOREA', 'km', `${A} prend plus de cartons`, (h, a) => a > h);
+  L.push({ id: 'CK_RED_Y', fam: 'kr', group: 'Cartons', label: 'Carton rouge dans le match : Oui', red: 'Y', manual: true });
+  L.push({ id: 'CK_RED_N', fam: 'kr', group: 'Cartons', label: 'Carton rouge dans le match : Non', red: 'N', manual: true });
+  return L;
 }
