@@ -46,7 +46,7 @@ Boutons **🏀 Basket** et **🎾 Tennis** à côté du football et du hockey.
 
 ## Le modèle
 
-**Tirs cadrés (quasi-xG)** : en football, le niveau d'attaque et de défense est calculé sur 50 % de buts et 50 % de tirs cadrés (convertis en buts au taux du championnat). Testé sur 2 843 matchs : Brier 1X2 0,6034 → 0,5997, Brier +/-2,5 buts 0,2490 → 0,2438.
+**Pression offensive (quasi-xG)** : en football, le niveau d'attaque et de défense est calculé sur 30 % de buts, 30 % de tirs cadrés, 20 % de tirs totaux et 20 % de corners (convertis en buts au taux du championnat). Testé sur 2 843 matchs : Brier 1X2 0,6034 → 0,5989, Brier +/-2,5 buts 0,2490 → 0,2425.
 
 Pour les **coupes d'Europe**, chaque club part de son niveau dans son championnat national, corrigé par la force de ce championnat (Premier League > LaLiga > ... > Roumanie). Les résultats européens des 3 coupes, sur 2 saisons, affinent ensuite l'estimation. Calendrier, scores et cotes viennent d'ESPN.
 

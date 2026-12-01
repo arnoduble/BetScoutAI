@@ -234,17 +234,31 @@ function fitSupremacy(diff, total, rho) {
   return { lh: Math.max(0.05, (total + s) / 2), la: Math.max(0.05, (total - s) / 2) };
 }
 
-// ---------- tirs cadres ("quasi-xG") ----------
-// Les tirs cadres disent si une equipe s'est cree des occasions, meme sans marquer.
-// Teste sur 2 843 matchs : 50 % buts + 50 % tirs cadres x (buts / tir cadre du championnat)
-// ameliore le Brier 1X2 de 0,6034 a 0,5997 et le Brier +/-2,5 de 0,2490 a 0,2438.
-export const SHOTS_WEIGHT = 0.5;
-export function blendShots(results, w = 1 - SHOTS_WEIGHT) {
-  const ok = results.filter(m => Number.isFinite(m.hst) && Number.isFinite(m.ast));
+// ---------- pression offensive ("quasi-xG") ----------
+// Tirs cadres, tirs totaux et corners disent si une equipe s'est cree des occasions, meme sans marquer.
+// Chaque indicateur est converti en buts au taux du championnat, puis melange aux vrais buts.
+// Tests (2 843 matchs, modele seul) :
+//   buts seuls                                   Brier 1X2 0,6034 | +/-2,5 0,2490
+//   50 % buts + 50 % tirs cadres                 Brier 1X2 0,5997 | +/-2,5 0,2438
+//   30 % buts + 30 % cadres + 20 % tirs + 20 % corners  0,5989 | 0,2425  <- retenu
+export const PRESSURE_MIX = { goals: 0.3, sot: 0.3, shots: 0.2, corners: 0.2 };
+export function blendShots(results, mix = PRESSURE_MIX) {
+  const full = (m) => [m.hst, m.ast, m.hs, m.as, m.hc, m.ac].every(Number.isFinite);
+  const sotOnly = (m) => Number.isFinite(m.hst) && Number.isFinite(m.ast);
+  const ok = results.filter(sotOnly);
   if (ok.length < 50) return null;
-  const k = ok.reduce((s, m) => s + m.hg + m.ag, 0) / Math.max(1, ok.reduce((s, m) => s + m.hst + m.ast, 0));
-  return results.map(m => (Number.isFinite(m.hst) && Number.isFinite(m.ast)
-    ? { ...m, hg: w * m.hg + (1 - w) * k * m.hst, ag: w * m.ag + (1 - w) * k * m.ast } : m));
+  const G = ok.reduce((s, m) => s + m.hg + m.ag, 0);
+  const rate = (f) => { const l = results.filter(full); const d = l.reduce((s, m) => s + f(m), 0); return d ? l.reduce((s, m) => s + m.hg + m.ag, 0) / d : 0; };
+  const ks = G / Math.max(1, ok.reduce((s, m) => s + m.hst + m.ast, 0));
+  const kt = rate(m => m.hs + m.as), kc = rate(m => m.hc + m.ac);
+  return results.map(m => {
+    if (full(m) && kt && kc) {
+      return { ...m, hg: mix.goals * m.hg + mix.sot * ks * m.hst + mix.shots * kt * m.hs + mix.corners * kc * m.hc,
+        ag: mix.goals * m.ag + mix.sot * ks * m.ast + mix.shots * kt * m.as + mix.corners * kc * m.ac };
+    }
+    if (sotOnly(m)) return { ...m, hg: 0.5 * m.hg + 0.5 * ks * m.hst, ag: 0.5 * m.ag + 0.5 * ks * m.ast };
+    return m;
+  });
 }
 /** Modele football : forces d'attaque/defense sur buts + tirs cadres ; rho et Elo sur les vrais buts. */
 export function fitModelShots(results, opts = {}) {
