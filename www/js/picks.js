@@ -138,3 +138,66 @@ export function tipsterPicks(cands, limit = 8) {
     return perLeague[t.league] <= 2;
   }).slice(0, limit);
 }
+
+// ---------- COUPON C10 ----------
+// 10 matchs (1 par championnat si possible) melangeant trois paris testes sur le passe :
+//  - resultat / double chance a cote ~1,40 (1,30 a 1,50) : ~71 % de reussite
+//  - +1,5 buts : ~85 %          - -4,5 buts : ~89 %
+const C10_RESULT = new Set(['1', '2', '1X', 'X2', '12']);
+export const C10_MIXES = [
+  { id: 'equilibre', name: 'Équilibré', res: 4, o15: 3, u45: 3 },
+  { id: 'securite', name: 'Sécurité', res: 2, o15: 4, u45: 4 },
+  { id: 'cote', name: 'Cote', res: 6, o15: 2, u45: 2 },
+];
+export function c10Type(c) {
+  const id = c.market.id;
+  if (C10_RESULT.has(id) && c.odds >= 1.3 && c.odds <= 1.5) return 'res';
+  // pas de cote minimale : teste sur le passe, l'imposer degrade nettement les resultats
+  if (id === 'O1.5') return 'o15';
+  if (id === 'U4.5') return 'u45';
+  return null;
+}
+/**
+ * cands : candidats (football). mix : quotas par type. size : nombre de matchs (10).
+ * Chaque match recoit au plus un pari ; on remplit d'abord avec 1 match par championnat.
+ */
+export function buildC10(cands, mix = C10_MIXES[0], size = 10) {
+  // meilleure option de chaque type pour chaque match
+  const byMatch = new Map();
+  for (const c of cands) {
+    if ((c.pred?.sport || 'foot') !== 'foot') continue;
+    const t = c10Type(c);
+    if (!t) continue;
+    const m = byMatch.get(c.key) || {};
+    if (!m[t] || c.market.p > m[t].market.p) m[t] = c;
+    byMatch.set(c.key, m);
+  }
+  const quota = { res: mix.res, o15: mix.o15, u45: mix.u45 };
+  // toutes les options classees : d'abord la plus sure par rapport au taux de reussite moyen de son type
+  const base = { res: 0.71, o15: 0.85, u45: 0.89 };
+  const opts = [];
+  for (const [key, m] of byMatch) for (const t of Object.keys(m)) opts.push({ key, t, c: m[t], s: m[t].market.p - base[t] });
+  opts.sort((a, b) => b.s - a.s);
+  const picks = [], usedMatch = new Set(), perLeague = {};
+  for (const pass of [1, 2]) {
+    for (const o of opts) {
+      if (picks.length >= size) break;
+      if (usedMatch.has(o.key) || quota[o.t] <= 0) continue;
+      if ((perLeague[o.c.league] ?? 0) >= pass) continue;
+      picks.push({ ...o.c, c10: o.t }); usedMatch.add(o.key); quota[o.t]--;
+      perLeague[o.c.league] = (perLeague[o.c.league] ?? 0) + 1;
+    }
+  }
+  // quotas impossibles a remplir : on complete avec les meilleures options restantes
+  if (picks.length < size) {
+    for (const o of opts) {
+      if (picks.length >= size) break;
+      if (usedMatch.has(o.key)) continue;
+      picks.push({ ...o.c, c10: o.t }); usedMatch.add(o.key);
+    }
+  }
+  if (picks.length < 3) return null;
+  picks.sort((a, b) => a.fixture.date - b.fixture.date);
+  const odds = picks.reduce((a, c) => a * c.odds, 1), p = picks.reduce((a, c) => a * c.market.p, 1);
+  return { mix, picks, odds, p };
+}

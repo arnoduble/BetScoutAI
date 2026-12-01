@@ -2,7 +2,7 @@ import { LEAGUES, leagueByCode, loadLeague, loadFixtures, clearCache, diagnose, 
 import { fitModel, predict } from './model.js';
 import { computeMarkets, topScores, confidence, mainTip, kelly, settle, fairOdds, marketDefs } from './markets.js';
 import { standings, seasonStart, teamForm, teamTrends, headToHead, backtest } from './stats.js';
-import { candidates, safest, valueBets, PROFILES, buildCoupon, bookOdds, tipsterPicks } from './picks.js';
+import { candidates, safest, valueBets, PROFILES, buildCoupon, bookOdds, tipsterPicks, buildC10, C10_MIXES } from './picks.js';
 import { store, matchKey, DEFAULT_SETTINGS } from './store.js';
 import { euroPriors, DOMESTIC_FOR_CUPS, sameClub } from './euro.js';
 import { predictHockey, calibrateTies, buildHockeyEngine, hockeyStandings, hockeyMarketName } from './hockey.js';
@@ -686,7 +686,7 @@ async function viewTop() {
   const ranges = [[1, "Aujourd'hui"], [2, '48 h'], [3, '3 jours'], [7, '7 jours']];
   $view.innerHTML = `<h2 class="row" style="gap:8px"><span class="robot-big">${ROBOT}</span> Sélections de l'IA</h2>
     <div class="chips">${ranges.map(([d, l]) => `<button class="chip ${state.topRange === d ? 'on' : ''}" data-range="${d}">${l}</button>`).join('')}</div>
-    <div class="seg scroll">${[['tipster', `${ROBOT} Tipster IA`], ['coupons', 'Coupons IA'], ['synthese', 'Synthèse'], ['montante', 'Montante'], ['mycombi', 'MyCombi'], ['safe', 'Plus sûrs'], ['value', 'Value']].map(([k, l]) => `<button data-tt="${k}" class="${state.topTab === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+    <div class="seg scroll">${[['tipster', `${ROBOT} Tipster IA`], ['c10', 'C10'], ['coupons', 'Coupons IA'], ['synthese', 'Synthèse'], ['montante', 'Montante'], ['mycombi', 'MyCombi'], ['safe', 'Plus sûrs'], ['value', 'Value']].map(([k, l]) => `<button data-tt="${k}" class="${state.topTab === k ? 'on' : ''}">${l}</button>`).join('')}</div>
     <div id="topc">${loader('Analyse de tous les championnats...')}</div>`;
   $view.querySelectorAll('[data-range]').forEach(b => b.onclick = () => { state.topRange = +b.dataset.range; viewTop(); });
   $view.querySelectorAll('[data-tt]').forEach(b => b.onclick = () => { state.topTab = b.dataset.tt; viewTop(); });
@@ -729,6 +729,8 @@ async function viewTop() {
         <button class="btn block mt" data-usecp="mycombi">Utiliser ce coupon</button></div>`;
     }
     html += '<p class="small muted">~ = cote estimée (cote juste moins une marge bookmaker moyenne). Vérifie la cote réelle chez ton bookmaker.</p>';
+  } else if (state.topTab === 'c10') {
+    html += '<div id="c10"></div>';
   } else if (state.topTab === 'tipster') {
     html += '<div id="tip"></div>';
   } else if (state.topTab === 'synthese') {
@@ -753,6 +755,7 @@ async function viewTop() {
   if (state.top.failed.length) html += `<p class="small muted">Non chargés : ${state.top.failed.map(c => leagueByCode(c)?.name).join(', ')}</p>`;
   box.innerHTML = html;
   if (state.topTab === 'tipster') renderTipster(cands);
+  if (state.topTab === 'c10') renderC10(cands);
   if (state.topTab === 'synthese') renderSynthese(cands);
   if (state.topTab === 'montante') renderMontante();
   box.querySelectorAll('[data-mcp]').forEach(b => b.onclick = () => { state.mcProfile = b.dataset.mcp; viewTop(); });
@@ -784,6 +787,61 @@ function topCombis(entries, pr) {
     if (cb && cb.fair >= 1.4) out.push({ e, cb, q: cb.p * Math.log(cb.fair) * (1 + 0.05 * cb.legs.length) });
   }
   return out.sort((a, b) => b.q - a.q);
+}
+
+// ---------- COUPON C10 ----------
+// resultats du test sur le passe (28 semaines, 10 championnats de football)
+const C10_BACKTEST = {
+  securite: { sel: '86 %', won: '7 semaines sur 28', odds: '2,9' },
+  equilibre: { sel: '81 %', won: '2 semaines sur 28', odds: '4,3' },
+  cote: { sel: '78 %', won: '2 semaines sur 28', odds: '6,6' },
+};
+const C10_LABEL = { res: 'Résultat ~1,40', o15: '+1,5 buts', u45: '-4,5 buts' };
+function renderC10(cands) {
+  const box = document.getElementById('c10');
+  if (!box) return;
+  if (!['foot', 'mixte'].includes(topSport())) {
+    box.innerHTML = '<div class="empty">Le coupon C10 est un coupon <b>football</b>. Choisis ⚽ Football ou 🔀 Mixte en haut de l\'écran.</div>';
+    return;
+  }
+  const mix = C10_MIXES.find(m => m.id === state.c10Mix) || C10_MIXES[1];
+  const cp = buildC10(cands, mix, 10);
+  const bt = C10_BACKTEST[mix.id];
+  const chips = `<div class="chips">${C10_MIXES.map(m => `<button class="chip ${m.id === mix.id ? 'on' : ''}" data-c10="${m.id}">${m.name} (${m.res}/${m.o15}/${m.u45})</button>`).join('')}</div>`;
+  if (!cp) { box.innerHTML = chips + '<div class="empty">Pas assez de matchs de football sur cette période. Choisis « 7 jours » ou attends la prochaine journée.</div>'; bindC10(box, null); return; }
+  const legs = cp.picks.map(c => ({ p: c.market.p, odds: c.odds }));
+  const s8 = cp.picks.length >= 8 ? systemStats(legs, cp.picks.length - 8) : null;
+  const s9 = cp.picks.length >= 9 ? systemStats(legs, cp.picks.length - 9) : null;
+  state.c10 = cp;
+  const n = cp.picks.length;
+  box.innerHTML = chips + `<div class="card coupon-card" style="border-left-color:var(--navy)">
+    <div class="row between"><div><b>🔟 Coupon C10 · ${esc(mix.name)}</b><div class="small muted">${mix.res} résultat / double chance (cote ~1,40) · ${mix.o15} « +1,5 buts » · ${mix.u45} « -4,5 buts »</div></div>
+      <div style="text-align:right"><span class="odd">${cp.picks.some(c => c.estimated) ? '~' : ''}${fmtOdds(cp.odds)}</span><div class="small muted">proba ${pct(cp.p, 1)}</div></div></div>
+    ${n < 10 ? `<div class="warn mt">Seulement ${n} matchs disponibles sur cette période (choisis « 7 jours » pour en avoir 10).</div>` : ''}
+    ${cp.picks.map(c => `<div class="sel" data-open="${esc(c.league + '§' + c.key)}"><div class="grow" style="min-width:0">
+      <div class="small muted ellipsis">${leagueByCode(c.league)?.flag ?? ''} ${esc(short(c.fixture.home))} - ${esc(short(c.fixture.away))} · ${esc(dayLabel(c.fixture.date))} ${tFmt.format(new Date(c.fixture.date))}</div>
+      <div class="row" style="gap:6px"><span class="pill ${c.c10 === 'res' ? 'blue' : c.c10 === 'o15' ? 'amber' : 'green'}">${C10_LABEL[c.c10]}</span><b class="ellipsis">${esc(c.market.label)}</b></div></div>
+      <div style="text-align:right;flex:none"><span class="odd">${c.estimated ? '~' : ''}${fmtOdds(c.odds)}</span><div class="small muted">${pct(c.market.p)}</div></div></div>`).join('')}
+    <div class="grid3 mt"><div class="stat"><b>${pct(cp.p, 1)}</b><span>Combiné ${n}/${n}</span></div>
+      <div class="stat"><b>${s9 ? pct(s9.pAny, 0) : '-'}</b><span>Système 9/${n} *</span></div>
+      <div class="stat"><b>${s8 ? pct(s8.pAny, 0) : '-'}</b><span>Système 8/${n} *</span></div></div>
+    <p class="small muted">* chance de récupérer quelque chose. Avec seulement 8 bons, le système 8/${n} ne rend qu'une petite partie de la mise.</p>
+    <div class="grid2 mt"><button class="btn secondary" id="c10-coupon">Mettre dans le coupon</button><button class="btn" id="c10-sys">Système 8/${n} au suivi</button></div></div>
+    <div class="card"><b class="small">Test sur le passé (28 semaines, 10 championnats)</b>
+      <p class="small muted" style="margin:6px 0 0">Répartition ${esc(mix.name)} : ${bt.sel} des sélections réussies, cote moyenne ${bt.odds}, combiné de 10 gagné <b>${bt.won}</b>. Aucune répartition n'a été rentable sur la durée : la marge du bookmaker se multiplie sur 10 matchs. « Sécurité » est la plus régulière.</p></div>
+    <p class="small muted">~ = cote estimée : vérifie les vraies cotes chez ton bookmaker, surtout pour « +1,5 » et « -4,5 ».</p>`;
+  bindC10(box, cp);
+}
+function bindC10(box, cp) {
+  box.querySelectorAll('[data-c10]').forEach(b => b.onclick = () => { state.c10Mix = b.dataset.c10; viewTop(); });
+  if (!cp) return;
+  document.getElementById('c10-coupon').onclick = () => { store.saveCoupon(cp.picks.map(toSelection)); state.slipMode = 'combi'; updateBadge(); location.hash = '#/coupon'; };
+  document.getElementById('c10-sys').onclick = () => { store.saveCoupon(cp.picks.map(toSelection)); state.slipMode = 'system'; state.slipErrors = cp.picks.length - 8; updateBadge(); location.hash = '#/coupon'; };
+  box.querySelectorAll('[data-open]').forEach(a => a.onclick = () => {
+    const [code, k] = a.dataset.open.split('§');
+    const idx = state.leagues[code]?.data.fixtures.findIndex(f => matchKey(code, f) === k);
+    if (idx >= 0) location.hash = `#/match/${code}/${idx}`;
+  });
 }
 
 // ---------- TIPSTER IA ----------
