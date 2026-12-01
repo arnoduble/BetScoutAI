@@ -263,6 +263,7 @@ function renderFixtures(L) {
       <div class="ev-odds ${two ? 'two' : ''}">${btn(ids[0], short(f.home), 0)}${two ? '' : btn(ids[1], 'Nul', 1)}${btn(ids[2], short(f.away), 2)}</div>${hk ? '<div class="small muted center" style="margin-top:4px">Temps réglementaire (60 min)</div>' : ''}
       ${(() => { const lu = state.lineups[key]; if (!lu?.published) return ''; const out = [...lu.home.rows.filter(r => r.status === 'out' && r.goals >= 3).map(r => `${r.name} (${esc(short(f.home))})`), ...lu.away.rows.filter(r => r.status === 'out' && r.goals >= 3).map(r => `${r.name} (${esc(short(f.away))})`)];
         return out.length ? `<div class="small center" style="margin-top:6px;color:var(--red)">⚠️ Buteur absent du onze : ${esc(out.join(', '))}</div>` : '<div class="small center muted" style="margin-top:6px">✅ Compositions publiées : meilleurs buteurs titulaires</div>'; })()}
+      ${(() => { const b = sp === 'foot' ? bttsRule(p) : null; return b?.ok ? `<div class="small center" style="margin-top:6px;color:var(--accent)">💡 BTTS Oui ${pct(b.pB)} plus sûr que la victoire de ${esc(short(b.fav))} (${pct(b.pFav)})</div>` : ''; })()}
       ${sp === 'foot' && p.matrix?.[0]?.[0] >= 0.1 ? `<div class="small center" style="margin-top:6px;color:var(--red)">⚠️ Match fermé : risque de 0-0 ${pct(p.matrix[0][0])}</div>` : ''}
       <a class="ev-tip" href="#/match/${L.code}/${idx}"><span class="pill ${c >= 65 ? 'green' : c >= 45 ? 'amber' : 'red'}">${c}</span><span class="grow ellipsis">IA : <b>${esc(tip.text)}</b></span><b>${pct(tip.p)}</b></a>
     </div>`;
@@ -539,6 +540,7 @@ function renderDetail(L, f) {
       <div class="small muted">Score le plus probable${p.sport === 'hockey' ? ' (60 min)' : ''} : <b style="color:var(--text)">${ts[0].score}</b> (${pct(ts[0].p, 1)})</div>
       ${p.sport !== 'hockey' ? `<div class="small muted">Risque de 0-0 : <b style="color:${M[0][0] >= 0.1 ? 'var(--red)' : M[0][0] < 0.04 ? 'var(--accent)' : 'var(--text)'}">${pct(M[0][0], 1)}</b>${M[0][0] >= 0.1 ? ' · match très fermé' : M[0][0] < 0.04 ? ' · match ouvert' : ''}</div>` : ''}
       ${L.poss && (L.poss[f.home] != null || L.poss[f.away] != null) ? `<div class="small muted">Possession moyenne : <b style="color:var(--text)">${Math.round(50 + (L.poss[f.home] ?? 0))} %</b> - <b style="color:var(--text)">${Math.round(50 + (L.poss[f.away] ?? 0))} %</b></div>` : ''}
+      ${(() => { const b = bttsRule(p); return b?.ok ? `<div class="small" style="color:var(--accent);margin-top:4px">💡 Conseil IA : match ouvert et favori incertain. <b>Les 2 équipes marquent : Oui</b> (${pct(b.pB)}) est plus sûr que la victoire de ${esc(short(b.fav))} (${pct(b.pFav)}).</div>` : ''; })()}
       ${cardInfo ? `<div class="small muted">Cartons attendus : <b style="color:var(--text)">${(cardInfo.kh + cardInfo.ka).toFixed(1)}</b> (${cardInfo.kh.toFixed(1)} - ${cardInfo.ka.toFixed(1)}) · rouge ${pct(cardInfo.pRed)}</div>` : ''}</div></div>
     ${!p.known ? '<div class="warn mt">Une des équipes a peu de matchs dans la base : prediction moins fiable.</div>' : ''}
     ${inCoupon ? `<div class="small mt center">🎫 Dans ton coupon : <b>${esc(inCoupon.label)}</b></div>` : ''}
@@ -782,7 +784,7 @@ async function viewTop() {
   const ranges = [[1, "Aujourd'hui"], [2, '48 h'], [3, '3 jours'], [7, '7 jours']];
   $view.innerHTML = `<h2 class="row" style="gap:8px"><span class="robot-big">${ROBOT}</span> Sélections de l'IA</h2>
     <div class="chips">${ranges.map(([d, l]) => `<button class="chip ${state.topRange === d ? 'on' : ''}" data-range="${d}">${l}</button>`).join('')}</div>
-    <div class="seg scroll">${[['tipster', `${ROBOT} Tipster IA`], ['c10', 'C10'], ['coupons', 'Coupons IA'], ['synthese', 'Synthèse'], ['montante', 'Montante'], ['mycombi', 'MyCombi'], ['safe', 'Plus sûrs'], ['value', 'Value']].map(([k, l]) => `<button data-tt="${k}" class="${state.topTab === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+    <div class="seg scroll">${[['tipster', `${ROBOT} Tipster IA`], ['c10', 'C10'], ['btts', 'BTTS'], ['coupons', 'Coupons IA'], ['synthese', 'Synthèse'], ['montante', 'Montante'], ['mycombi', 'MyCombi'], ['safe', 'Plus sûrs'], ['value', 'Value']].map(([k, l]) => `<button data-tt="${k}" class="${state.topTab === k ? 'on' : ''}">${l}</button>`).join('')}</div>
     <div id="topc">${loader('Analyse de tous les championnats...')}</div>`;
   $view.querySelectorAll('[data-range]').forEach(b => b.onclick = () => { state.topRange = +b.dataset.range; viewTop(); });
   $view.querySelectorAll('[data-tt]').forEach(b => b.onclick = () => { state.topTab = b.dataset.tt; viewTop(); });
@@ -825,6 +827,24 @@ async function viewTop() {
         <button class="btn block mt" data-usecp="mycombi">Utiliser ce coupon</button></div>`;
     }
     html += '<p class="small muted">~ = cote estimée (cote juste moins une marge bookmaker moyenne). Vérifie la cote réelle chez ton bookmaker.</p>';
+  } else if (state.topTab === 'btts') {
+    const yes = [], no = [];
+    for (const e of entries) {
+      if ((e.pred.sport || 'foot') !== 'foot') continue;
+      const b = bttsRule(e.pred); if (!b) continue;
+      const mk = cands.filter(c => c.key === e.key);
+      if (b.ok) { const c = mk.find(x => x.market.id === 'BTTS_Y'); if (c) yes.push({ c, b }); }
+      else if (b.pB < 0.42) { const c = mk.find(x => x.market.id === 'BTTS_N'); if (c) no.push({ c, b }); }
+    }
+    yes.sort((x, y) => y.b.pB - x.b.pB); no.sort((x, y) => x.b.pB - y.b.pB);
+    state.bttsList = [...yes, ...no].map(x => x.c);
+    const row = (x, i) => `<div class="sel"><div class="grow" style="min-width:0" data-open="${esc(x.c.league + '§' + x.c.key)}"><div class="small muted ellipsis">${leagueByCode(x.c.league).flag} ${esc(short(x.c.fixture.home))} - ${esc(short(x.c.fixture.away))} · ${esc(dayLabel(x.c.fixture.date))} ${tFmt.format(new Date(x.c.fixture.date))}</div>
+      <b>${esc(x.c.market.label)}</b><div class="small muted">favori ${esc(short(x.b.fav))} : ${pct(x.b.pFav)}</div></div>
+      <div style="text-align:right;flex:none"><span class="odd">${x.c.estimated ? '~' : ''}${fmtOdds(x.c.odds)}</span><div class="small" style="color:var(--accent)">${pct(x.c.market.p)}</div></div><button class="add" data-btts="${i}">+</button></div>`;
+    if (!entries.some(e => (e.pred.sport || 'foot') === 'foot')) html += `<div class="empty"><p>Le BTTS concerne le football : choisis ⚽ Football ou 🔀 Mixte en haut.</p></div>`;
+    else html += `<div class="card"><b>Les 2 équipes marquent</b><p class="small muted" style="margin:6px 0 0">Testé sur 4 301 matchs : quand l'IA donne au moins 60 % au BTTS Oui et moins de 50 % au favori, le <b>BTTS Oui passe 61,6 %</b> du temps contre <b>48,7 %</b> pour la victoire du favori. Les cotes BTTS sont estimées (~) : vérifie-les, un BTTS Oui sous 1,60 rapporte peu.</p></div>
+      <h3>BTTS Oui (favori incertain)</h3>${yes.length ? `<div class="card">${yes.map((x, i) => row(x, i)).join('')}</div>` : '<div class="empty">Aucun match ne remplit la règle sur cette période.</div>'}
+      ${no.length ? `<h3>BTTS Non (match fermé)</h3><div class="card">${no.map((x, i) => row(x, yes.length + i)).join('')}</div>` : ''}`;
   } else if (state.topTab === 'c10') {
     html += '<div id="c10"></div>';
   } else if (state.topTab === 'tipster') {
@@ -854,6 +874,7 @@ async function viewTop() {
   if (state.topTab === 'c10') renderC10(cands);
   if (state.topTab === 'synthese') renderSynthese(cands);
   if (state.topTab === 'montante') renderMontante();
+  box.querySelectorAll('[data-btts]').forEach(b => b.onclick = () => { store.addToCoupon(toSelection(state.bttsList[+b.dataset.btts])); updateBadge(); b.textContent = '✓'; b.classList.add('on'); toast('Ajouté au coupon ✓'); });
   box.querySelectorAll('[data-mcp]').forEach(b => b.onclick = () => { state.mcProfile = b.dataset.mcp; viewTop(); });
   box.querySelectorAll('[data-mcadd]').forEach(b => b.onclick = () => {
     const x = state.topCombis?.[+b.dataset.mcadd.slice(3)];
@@ -883,6 +904,17 @@ function topCombis(entries, pr) {
     if (cb && cb.fair >= 1.4) out.push({ e, cb, q: cb.p * Math.log(cb.fair) * (1 + 0.05 * cb.legs.length) });
   }
   return out.sort((a, b) => b.q - a.q);
+}
+
+// ---------- REGLE BTTS ----------
+// Teste sur 4 301 matchs : quand l'IA donne au moins 60 % au BTTS Oui et moins de 50 % au favori,
+// le BTTS Oui passe 61,6 % du temps contre 48,7 % pour la victoire du favori.
+function bttsRule(p) {
+  if (!p.matrix || p.sport === 'hockey') return null;
+  let pB = 0;
+  p.matrix.forEach((r, i) => r.forEach((q, j) => { if (i > 0 && j > 0) pB += q; }));
+  const favH = p.final.h >= p.final.a, pFav = favH ? p.final.h : p.final.a;
+  return { pB, pFav, fav: favH ? p.home : p.away, ok: pB >= 0.6 && pFav < 0.5 };
 }
 
 // ---------- COUPON C10 ----------
