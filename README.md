@@ -46,6 +46,8 @@ Boutons **🏀 Basket** et **🎾 Tennis** à côté du football et du hockey.
 
 ## Le modèle
 
+**Possession de balle** : possession moyenne récente de chaque équipe (ESPN, demi-vie 120 jours), calculée par le workflow `Site web (iPhone)` (`scripts/mirror-possession.mjs`, publiée dans `data/poss.json`, 30 championnats). L'équipe qui a le plus le ballon voit son attaque renforcée et la défense adverse affaiblie. Testé sur 1 411 matchs des 5 grands championnats : Brier 1X2 0,5932 → 0,5888 (modèle seul), 0,5881 → 0,5851 avec 30 % de cotes.
+
 **Pression offensive (quasi-xG)** : en football, le niveau d'attaque et de défense est calculé sur 30 % de buts, 30 % de tirs cadrés, 20 % de tirs totaux et 20 % de corners (convertis en buts au taux du championnat). Testé sur 2 843 matchs : Brier 1X2 0,6034 → 0,5989, Brier +/-2,5 buts 0,2490 → 0,2425.
 
 Pour les **coupes d'Europe**, chaque club part de son niveau dans son championnat national, corrigé par la force de ce championnat (Premier League > LaLiga > ... > Roumanie). Les résultats européens des 3 coupes, sur 2 saisons, affinent ensuite l'estimation. Calendrier, scores et cotes viennent d'ESPN.

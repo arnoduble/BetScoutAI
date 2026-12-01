@@ -35,6 +35,7 @@ jobs:
           cp -r www/. site/
           node scripts/mirror-data.mjs site/data/fd
           node scripts/mirror-tennis.mjs site/data/tennis
+          node scripts/mirror-possession.mjs site/data/fd site/data/poss.json
 
       - uses: actions/configure-pages@v5
 

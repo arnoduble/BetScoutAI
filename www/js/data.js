@@ -456,7 +456,7 @@ async function loadCup(lg, force) {
 }
 
 // ---------- resultats rapides (ESPN, quelques minutes apres la fin du match) ----------
-const ESPN_SLUG = {
+export const ESPN_SLUG = {
   F1: 'fra.1', F2: 'fra.2', E0: 'eng.1', E1: 'eng.2', E2: 'eng.3', E3: 'eng.4', SP1: 'esp.1', SP2: 'esp.2', I1: 'ita.1', I2: 'ita.2',
   D1: 'ger.1', D2: 'ger.2', N1: 'ned.1', B1: 'bel.1', P1: 'por.1', T1: 'tur.1', G1: 'gre.1', SC0: 'sco.1', SC1: 'sco.2',
   AUT: 'aut.1', SWZ: 'sui.1', DNK: 'den.1', ROU: 'rou.1', NOR: 'nor.1', SWE: 'swe.1', BRA: 'bra.1', ARG: 'arg.1', MEX: 'mex.1',
@@ -513,4 +513,20 @@ export async function espnResults(code, date) {
   }).filter(m => m.home && Number.isFinite(m.hg) && Number.isFinite(m.ag));
   espnDayMemo.set(key, { t: Date.now(), list });
   return list;
+}
+
+// ---------- possession de balle (fichier publie avec le site, voir scripts/mirror-possession.mjs) ----------
+let possMemo = null;
+export async function loadPossession(force = false) {
+  if (possMemo && !force && Date.now() - possMemo.t < 3600000) return possMemo.data;
+  const c = cacheGet('poss');
+  if (c?.data && !force && Date.now() - c.t < 12 * 3600000) { possMemo = { t: Date.now(), data: c.data }; return c.data; }
+  const urls = isNative() ? ['https://arnoduble.github.io/BetScoutAI/data/poss.json'] : ['data/poss.json', 'https://arnoduble.github.io/BetScoutAI/data/poss.json'];
+  for (const u of urls) {
+    try {
+      const j = JSON.parse(await fetchText(u, 15000));
+      if (j?.leagues) { try { localStorage.setItem(CACHE_PREFIX + 'poss', JSON.stringify({ t: Date.now(), data: j })); } catch { /* */ } possMemo = { t: Date.now(), data: j }; return j; }
+    } catch { /* source suivante */ }
+  }
+  return c?.data || null;
 }

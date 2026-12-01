@@ -269,3 +269,20 @@ export function fitModelShots(results, opts = {}) {
   m.rho = base.rho; m.elo = base.elo; m.games = base.games; m.shots = true;
   return m;
 }
+
+// ---------- possession de balle ----------
+// poss = { equipe: possession moyenne recente - 50 (en points) } (calcule depuis ESPN, voir scripts/mirror-possession.mjs)
+// Test (1 411 matchs, 5 grands championnats) : Brier 1X2 0,5932 -> 0,5888 (modele seul),
+// 0,5881 -> 0,5851 avec 30 % de cotes, 0,5837 -> 0,5824 avec 70 %.
+export const POSS_BETA = 0.04;
+/** Copie du modele ou l'equipe qui a le plus le ballon voit son attaque renforcee et la defense adverse affaiblie. */
+export function possAdjust(model, home, away, poss, beta = POSS_BETA) {
+  if (!poss) return model;
+  const ph = poss[home], pa = poss[away];
+  if (ph == null && pa == null) return model;
+  const k = Math.exp(beta * ((ph ?? 0) - (pa ?? 0)) / 4);
+  const att = { ...model.att }, def = { ...model.def };
+  att[home] = (model.att[home] ?? 1) * k; def[away] = (model.def[away] ?? 1) * k;
+  att[away] = (model.att[away] ?? 1) / k; def[home] = (model.def[home] ?? 1) / k;
+  return { ...model, att, def };
+}

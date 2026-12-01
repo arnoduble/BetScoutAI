@@ -1,5 +1,5 @@
-import { LEAGUES, leagueByCode, loadLeague, loadFixtures, clearCache, diagnose, netLog, espnResults } from './data.js';
-import { fitModel, fitModelShots, predict } from './model.js';
+import { LEAGUES, leagueByCode, loadLeague, loadFixtures, clearCache, diagnose, netLog, espnResults, loadPossession } from './data.js';
+import { fitModel, fitModelShots, predict, possAdjust } from './model.js';
 import { computeMarkets, topScores, confidence, mainTip, kelly, settle, fairOdds, marketDefs } from './markets.js';
 import { standings, seasonStart, teamForm, teamTrends, headToHead, backtest } from './stats.js';
 import { candidates, safest, valueBets, PROFILES, buildCoupon, bookOdds, tipsterPicks, buildC10, C10_MIXES } from './picks.js';
@@ -120,6 +120,8 @@ async function getLeague(code, force = false) {
     L.cardsCup = Object.keys(katt).length ? { Lh: 2.0, La: 2.2, red: 0.15, att: katt, def: kdef, ref: {} } : null;
   } else L.corners = sp === 'foot' ? cornerModel(data.results) : null;
   L.cards = sp === 'foot' && !data.league.cup ? cardModel(data.results) : null;
+  // possession moyenne recente des equipes (football)
+  if (sp === 'foot' && !data.league.cup) { try { L.poss = (await loadPossession())?.leagues?.[code] || null; } catch { L.poss = null; } }
   if (data.league.sport === 'hockey') calibrateTies(L.model, data.results);
   state.leagues[code] = L;
   return L;
@@ -149,7 +151,9 @@ function predictFixture(L, f) {
   if (sportOf(L) === 'basket') return predictBasket(L.model, f.home, f.away, { eloWeight: s.eloWeight, marketWeight: s.marketWeight, odds: f.odds });
   if (sportOf(L) === 'tennis') return predictTennis(L.model, f.home, f.away, { marketWeight: s.marketWeight, odds: f.odds, bestOf: f.bestOf });
   const odds = f.odds && f.odds.h ? f.odds : null;
-  return predict(L.model, f.home, f.away, { eloWeight: s.eloWeight, marketWeight: s.marketWeight, odds, neutral: f.neutral });
+  // football : la possession moyenne ajuste les forces d'attaque / defense avant le calcul
+  const model = L.poss ? possAdjust(L.model, f.home, f.away, L.poss) : L.model;
+  return predict(model, f.home, f.away, { eloWeight: s.eloWeight, marketWeight: s.marketWeight, odds, neutral: f.neutral });
 }
 
 function refitAll() {
@@ -470,6 +474,7 @@ function renderDetail(L, f) {
     <div class="verdict">${confRing(c)}<div class="grow"><div class="small muted">Pronostic IA</div><b>${esc(tip.text)}</b> <span class="muted">(${pct(tip.p)})</span>
       <div class="small muted">Score le plus probable${p.sport === 'hockey' ? ' (60 min)' : ''} : <b style="color:var(--text)">${ts[0].score}</b> (${pct(ts[0].p, 1)})</div>
       ${p.sport !== 'hockey' ? `<div class="small muted">Risque de 0-0 : <b style="color:${M[0][0] >= 0.1 ? 'var(--red)' : M[0][0] < 0.04 ? 'var(--accent)' : 'var(--text)'}">${pct(M[0][0], 1)}</b>${M[0][0] >= 0.1 ? ' · match très fermé' : M[0][0] < 0.04 ? ' · match ouvert' : ''}</div>` : ''}
+      ${L.poss && (L.poss[f.home] != null || L.poss[f.away] != null) ? `<div class="small muted">Possession moyenne : <b style="color:var(--text)">${Math.round(50 + (L.poss[f.home] ?? 0))} %</b> - <b style="color:var(--text)">${Math.round(50 + (L.poss[f.away] ?? 0))} %</b></div>` : ''}
       ${cardInfo ? `<div class="small muted">Cartons attendus : <b style="color:var(--text)">${(cardInfo.kh + cardInfo.ka).toFixed(1)}</b> (${cardInfo.kh.toFixed(1)} - ${cardInfo.ka.toFixed(1)}) · rouge ${pct(cardInfo.pRed)}</div>` : ''}</div></div>
     ${!p.known ? '<div class="warn mt">Une des équipes a peu de matchs dans la base : prediction moins fiable.</div>' : ''}
     ${inCoupon ? `<div class="small mt center">🎫 Dans ton coupon : <b>${esc(inCoupon.label)}</b></div>` : ''}

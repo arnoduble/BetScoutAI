@@ -31,6 +31,7 @@ const ALIAS = {
   'fc midtjylland': 'midtjylland', 'fc nordsjaelland': 'nordsjaelland', 'fc twente': 'twente', 'fc utrecht': 'utrecht',
   'nec nijmegen': 'nijmegen', 'fc porto': 'porto', 'heart of midlothian': 'heart of midlothian',
   // noms differents entre football-data.co.uk et ESPN (reglement rapide des paris)
+  'paris fc': 'paris fc', 'levadeiakos': 'levadiakos', 'asteras tripolis': 'asteras tripoli', 'st etienne': 'saint etienne',
   'espanol': 'espanyol', 'la coruna': 'deportivo', 'deportivo la coruna': 'deportivo', 'cologne': 'koln',
   'for sittard': 'fortuna sittard', 'qpr': 'queens park rangers', 'west brom': 'west bromwich albion',
   'amedspor': 'amed', 'amed sfk': 'amed', 'erzurumspor': 'erzurum', 'erzurum bb': 'erzurum', 'goztep': 'goztepe',
