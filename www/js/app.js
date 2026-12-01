@@ -427,6 +427,9 @@ function renderDetail(L, f) {
 
   const res = L.data.results;
   const fh = teamForm(res, f.home, 6), fa = teamForm(res, f.away, 6);
+  // forme selon le lieu : l'equipe qui recoit a domicile, l'equipe qui se deplace a l'exterieur
+  const fhH = teamForm(res, f.home, 5, 'home'), faA = teamForm(res, f.away, 5, 'away');
+  const ppg = (l) => (l.length ? (l.reduce((s, m) => s + (m.res === 'V' ? 3 : m.res === 'N' ? 1 : 0), 0) / l.length).toFixed(1) : '-');
   const tl = p.sport === 'hockey' ? 5.5 : 2.5;
   const th = teamTrends(res, f.home, 10, tl), ta = teamTrends(res, f.away, 10, tl);
   const h2h = headToHead(res, f.home, f.away, 6);
@@ -494,6 +497,10 @@ function renderDetail(L, f) {
 
   <h3>Forme récente</h3>
   <div class="grid2"><div class="card"><b class="small">${esc(short(f.home))}</b>${formList(fh)}</div><div class="card"><b class="small">${esc(short(f.away))}</b>${formList(fa)}</div></div>
+  <h3>À domicile / à l'extérieur</h3>
+  <div class="grid2"><div class="card"><b class="small">${esc(short(f.home))} à domicile</b><div class="small muted">${ppg(fhH)} pt / match</div>${formList(fhH)}</div>
+    <div class="card"><b class="small">${esc(short(f.away))} à l'extérieur</b><div class="small muted">${ppg(faA)} pt / match</div>${formList(faA)}</div></div>
+  <p class="small muted">L'avantage du terrain est déjà compté dans le calcul (environ +10 % de buts pour l'équipe qui reçoit). Un avantage propre à chaque équipe a été testé sur 3 292 matchs : il n'améliorait pas les pronostics.</p>
 
   ${th && ta ? `<h3>Tendances (10 derniers matchs)</h3>
   <div class="card"><table><tr><th class="l"></th><th>${esc(short(f.home))}</th><th>${esc(short(f.away))}</th></tr>

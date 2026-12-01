@@ -320,3 +320,4 @@ body.has-slip .view { padding-bottom: calc(290px + var(--safe-bottom)); }
 .chips-mini { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
 .tip .odd { margin: 0 8px; }
 .seg.scroll button svg { vertical-align: -4px; }
+.grid2 > .card, .grid2 > div { min-width: 0; overflow: hidden; }
