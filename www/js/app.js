@@ -787,7 +787,7 @@ async function viewTop() {
   const ranges = [[1, "Aujourd'hui"], [2, '48 h'], [3, '3 jours'], [7, '7 jours']];
   $view.innerHTML = `<h2 class="row" style="gap:8px"><span class="robot-big">${ROBOT}</span> Sélections de l'IA</h2>
     <div class="chips">${ranges.map(([d, l]) => `<button class="chip ${state.topRange === d ? 'on' : ''}" data-range="${d}">${l}</button>`).join('')}</div>
-    <div class="seg scroll">${[['tipster', `${ROBOT} Tipster IA`], ['c10', 'C10'], ['btts', 'BTTS'], ['coupons', 'Coupons IA'], ['synthese', 'Synthèse'], ['montante', 'Montante'], ['mycombi', 'MyCombi'], ['safe', 'Plus sûrs'], ['value', 'Value']].map(([k, l]) => `<button data-tt="${k}" class="${state.topTab === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+    <div class="seg scroll">${[['tipster', `${ROBOT} Tipster IA`], ['c10', 'C10'], ['btts', 'BTTS'], ['pieges', '⚠️ Pièges'], ['coupons', 'Coupons IA'], ['synthese', 'Synthèse'], ['montante', 'Montante'], ['mycombi', 'MyCombi'], ['safe', 'Plus sûrs'], ['value', 'Value']].map(([k, l]) => `<button data-tt="${k}" class="${state.topTab === k ? 'on' : ''}">${l}</button>`).join('')}</div>
     <div id="topc">${loader('Analyse de tous les championnats...')}</div>`;
   $view.querySelectorAll('[data-range]').forEach(b => b.onclick = () => { state.topRange = +b.dataset.range; viewTop(); });
   $view.querySelectorAll('[data-tt]').forEach(b => b.onclick = () => { state.topTab = b.dataset.tt; viewTop(); });
@@ -839,6 +839,16 @@ async function viewTop() {
         <button class="btn block mt" data-usecp="mycombi">Utiliser ce coupon</button></div>`;
     }
     html += '<p class="small muted">~ = cote estimée (cote juste moins une marge bookmaker moyenne). Vérifie la cote réelle chez ton bookmaker.</p>';
+  } else if (state.topTab === 'pieges') {
+    const list = entries.filter(e => e.trap).sort((a, b) => b.trap.level - a.trap.level || b.trap.drift - a.trap.drift || a.fixture.date - b.fixture.date);
+    html += `<div class="card"><b>⚠️ Matchs pièges</b><p class="small muted" style="margin:6px 0 0">Testé sur 2 006 favoris : quand la cote du favori monte de 5 % ou plus avant le match, il ne gagne que <b>57,8 %</b> du temps (50,7 % si elle monte de 8 % ou plus) contre <b>66,7 %</b> sinon. Les paris sur la victoire de ces favoris sont retirés des coupons IA. Une hausse de 15 % ou plus est un mouvement anormal : évite le match.</p></div>`;
+    html += list.length ? list.map(e => { const t = e.trap, f = e.fixture, o = f.odds || {}; const cur = t.favH ? o.h : o.a;
+      return `<div class="card" style="border-left:4px solid ${t.level > 1 ? 'var(--red)' : 'var(--amber)'}" data-open="${esc(e.league + '§' + e.key)}">
+        <div class="row between"><div class="small muted ellipsis">${leagueByCode(e.league).flag} ${esc(dayLabel(f.date))} ${tFmt.format(new Date(f.date))}</div><b style="color:${t.level > 1 ? 'var(--red)' : 'var(--amber)'}">${t.drift >= 0.15 ? 'Anormal' : t.level > 1 ? 'Risque fort' : 'Prudence'}</b></div>
+        <b>${esc(f.home)} - ${esc(f.away)}</b>
+        <div class="small">Favori : <b>${esc(t.fav)}</b> · cote ${t.oOpen && t.drift > 0.005 ? `${fmtOdds(t.oOpen)} → ` : ''}<b>${fmtOdds(cur)}</b>${t.drift > 0.005 ? ` <b style="color:var(--red)">(+${Math.round(t.drift * 100)} %)</b>` : ''} · IA ${pct(t.favH ? e.pred.final.h : e.pred.final.a)}</div>
+        ${t.reasons.map(r => `<div class="small muted" style="margin-top:4px">• ${esc(r)}</div>`).join('')}</div>`; }).join('')
+      : '<div class="empty">Aucun match piège détecté sur cette période. Les hausses de cote apparaissent au fil des heures, quand les cotes bougent.</div>';
   } else if (state.topTab === 'btts') {
     const yes = [], no = [];
     for (const e of entries) {
@@ -957,7 +967,8 @@ function openOdds(L, f) {
  * Signaux d'alerte, testes sur 2 006 favoris (cote <= 1,80, 16 championnats) :
  *  - cote du favori en hausse d'au moins 5 % : il gagne 57,8 % contre 66,7 % sinon ;
  *    au moins 8 % : 50,7 %. Le marche sait souvent quelque chose (blessure, rotation, info...).
- *  - IA plus optimiste que les bookmakers d'au moins 3 points : 50 a 60 % contre 59 a 75 %.
+ *  (« IA plus optimiste que les bookmakers » : trop peu de cas dans le test, 70, et bien plus frequent
+ *  dans l'appli que dans le test : non retenu.)
  */
 function trapInfo(L, f, p) {
   if (!L || (p.sport && p.sport !== 'foot') || !p.final) return null;
@@ -971,10 +982,6 @@ function trapInfo(L, f, p) {
   if (drift >= 0.15) { level = 2; reasons.push(`Mouvement de cote anormal : ${fav} est passé de ${fmtOdds(oOpen)} à ${fmtOdds(oFav)} (+${Math.round(drift * 100)} %). Évite ce match.`); }
   else if (drift >= 0.08) { level = 2; reasons.push(`La cote de ${fav} monte fort : ${fmtOdds(oOpen)} → ${fmtOdds(oFav)} (+${Math.round(drift * 100)} %). Dans le test, ces favoris ne gagnaient que 51 % du temps.`); }
   else if (drift >= 0.05) { level = 1; reasons.push(`La cote de ${fav} monte : ${fmtOdds(oOpen)} → ${fmtOdds(oFav)} (+${Math.round(drift * 100)} %). Le marché doute (blessure, rotation, info…).`); }
-  if (p.model && p.market && (favH ? p.model.h - p.market.h : p.model.a - p.market.a) >= 0.03) {
-    level = Math.max(level, 1);
-    reasons.push(`L'IA est plus optimiste que les bookmakers sur ${fav} : ils voient peut-être quelque chose que les statistiques ignorent.`);
-  }
   return level ? { level, fav, favH, drift, oOpen, reasons } : null;
 }
 
