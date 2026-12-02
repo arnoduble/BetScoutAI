@@ -184,8 +184,8 @@ function refitAll() {
 // ---------- routeur ----------
 const routes = { matchs: viewMatchs, match: viewMatch, top: viewTop, analyse: viewAnalyse, coupon: viewCoupon, suivi: viewSuivi, chat: viewChat };
 async function route() {
-  const parts = (location.hash.replace(/^#\/?/, '') || 'matchs').split('/').map(decodeURIComponent);
-  const name = routes[parts[0]] ? parts[0] : 'matchs';
+  const parts = (location.hash.replace(/^#\/?/, '') || 'chat').split('/').map(decodeURIComponent);
+  const name = routes[parts[0]] ? parts[0] : 'chat'; // Dublé est la page d'accueil
   const tab = name === 'match' ? 'matchs' : name;
   renderSportBar(['matchs', 'top', 'analyse'].includes(name), name === 'top');
   document.querySelectorAll('.tabbar a').forEach(a => a.classList.toggle('active', a.dataset.tab === tab));
@@ -1622,13 +1622,14 @@ function chatSave(m) { try { localStorage.setItem('bs_chat', JSON.stringify(m.sl
 
 function viewChat() {
   state.chat ||= chatLoad();
-  if (!state.chat.length) state.chat.push({ who: 'bot', html: welcomeHtml() });
+  if (!state.chat.length) state.chat.push({ who: 'bot', html: welcomeHtml(), welcome: true });
   else {
     let seen = 0; try { seen = +localStorage.getItem('bs_chat_seen') || 0; } catch { /* */ }
     if (Date.now() - seen > 4 * 3600000 && !state.chat[state.chat.length - 1]?.welcome) {
       const name = userName();
-      state.chat.push({ who: 'bot', welcome: true, html: `${hello()}${name ? ' ' + esc(name) : ''} ! 😊 Ravi de te revoir. Je suis tout à toi : qu'est-ce qui te ferait plaisir aujourd'hui ?` + chipsHtml(CHAT_SUGGEST.slice(0, 4)) });
+      state.chat.push({ who: 'bot', welcome: true, html: `${hello()}${name ? ' ' + esc(name) : ''} ! 😊 Ravi de te revoir. Je suis tout à toi : qu'est-ce qui te ferait plaisir aujourd'hui ?` + chipsHtml(CHAT_SUGGEST.slice(0, 4)) + (name ? '' : NAME_ASK) });
       chatSave(state.chat);
+      state.speakWelcome = true; // Dublé dit bonjour a voix haute
     }
   }
   try { localStorage.setItem('bs_chat_seen', String(Date.now())); } catch { /* */ }
@@ -1712,6 +1713,7 @@ function bindChat(log) {
   log.querySelectorAll('[data-sug]').forEach(b => b.onclick = () => { const i = document.getElementById('chat-in'); i.value = b.dataset.sug; document.getElementById('chat-form').requestSubmit(); });
 }
 
+const NAME_ASK = `<div class="no-say" style="margin-top:8px">Pour mieux te connaître, quel est ton prénom ? 😉<form class="row name-form" style="gap:6px;margin-top:6px"><input class="grow" name="n" placeholder="Ton prénom" maxlength="20" autocomplete="given-name"><button class="btn sm">OK</button></form></div>`;
 const userName = () => { try { return localStorage.getItem('bs_name') || ''; } catch { return ''; } };
 const hello = () => { const h = new Date().getHours(); return h < 5 || h >= 18 ? 'Bonsoir' : 'Bonjour'; };
 function welcomeHtml() {
@@ -1719,7 +1721,7 @@ function welcomeHtml() {
     <b>Salut${userName() ? ' ' + esc(userName()) : ''} ! Moi, c'est ${ASSISTANT_NAME}, ton assistant IA PronoBet.</b> ⚽<br>
     J'analyse les matchs de football, de hockey, de basket et de tennis pour te trouver les paris les plus sûrs, te préparer des coupons et repérer les matchs pièges.<br>
     Je suis là pour toi à chaque instant : un coupon sur mesure, l'analyse d'un match, les matchs pièges, ou simplement t'expliquer comment marche l'appli.<br>
-    <b>Comment puis-je t'aider ?</b>${userName() ? '' : `<div class="no-say" style="margin-top:8px">Pour mieux te connaître, quel est ton prénom ? 😉<form class="row name-form" style="gap:6px;margin-top:6px"><input class="grow" name="n" placeholder="Ton prénom" maxlength="20" autocomplete="given-name"><button class="btn sm">OK</button></form></div>`}
+    <b>Comment puis-je t'aider ?</b>${userName() ? '' : NAME_ASK}
     <a class="btn block wa" href="${WHATSAPP_URL}" target="_blank" rel="noopener">${WA_ICON} Rejoins ma chaîne WhatsApp</a>
     <div class="chips no-say" style="flex-wrap:wrap;margin-top:8px">${['Les paris les plus sûrs aujourd\'hui', 'Crée-moi un coupon de 20 matchs en 1N2', 'Comment utiliser l\'appli ?'].map(t => `<button class="chip" data-sug="${esc(t)}">${esc(t)}</button>`).join('')}</div>`;
 }
@@ -1751,7 +1753,9 @@ function greetReturn() {
 /** Premiere ouverture : Dublé se presente (puis plus jamais automatiquement) */
 function welcomeDuble() {
   try { if (localStorage.getItem('bs_welcomed')) return; localStorage.setItem('bs_welcomed', '1'); } catch { return; }
-  state.chat = [...(state.chat || chatLoad()), { who: 'bot', html: welcomeHtml(), welcome: true }];
+  const prev = state.chat || chatLoad();
+  // discussion vide : la page Dublé affiche deja l'accueil ; sinon on l'ajoute a la suite
+  state.chat = prev.length && prev[prev.length - 1].welcome ? prev : [...prev, { who: 'bot', html: welcomeHtml(), welcome: true }];
   chatSave(state.chat);
   state.speakWelcome = true;
   if (location.hash === '#/chat') viewChat(); else location.hash = '#/chat';
@@ -2416,6 +2420,9 @@ document.addEventListener('backbutton', () => {
   if (!document.getElementById('sheet').hidden) closeSheet();
   else if (location.hash.startsWith('#/match/')) history.back();
 });
+
+// ouverture de l'appli : la page d'accueil est Dublé (sauf lien direct vers un match)
+if (!/^#\/match\//.test(location.hash) && location.hash !== '#/chat') history.replaceState(null, '', '#/chat');
 
 // premier lancement : avertissement
 try {
