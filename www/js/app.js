@@ -178,6 +178,7 @@ async function route() {
   hideCombiBar();
   document.body.classList.remove('has-slip');
   document.body.classList.toggle('on-chat', name === 'chat');
+  if (name !== 'chat') stopSpeak();
   try { await routes[name](...parts.slice(1)); }
   catch (e) { console.error(e); $view.innerHTML = errorBox(e); }
   updateBadge();
@@ -1323,13 +1324,57 @@ function selRow(c, showEv = false) {
 // ---------- ASSISTANT IA (gratuit, sans Internet ni cle) ----------
 const CHAT_SUGGEST = ['Les paris les plus sûrs aujourd\'hui', 'Fais-moi un coupon de 4 matchs', 'Coupon cote 3 demain', 'Matchs pièges', 'BTTS ce week-end', 'Le tipster du jour', 'C\'est quoi une montante ?'];
 const SPORT_NAME = { foot: 'football', hockey: 'hockey', basket: 'basket', tennis: 'tennis', mixte: 'tous les sports' };
+// ---- synthese vocale : module natif sur Android (la WebView ne parle pas), voix du navigateur sur iPhone / web
+const voiceOn = () => { try { return localStorage.getItem('bs_voice') !== '0'; } catch { return true; } };
+const nativeTTS = () => !!globalThis.Capacitor?.isNativePlatform?.() && !!globalThis.Capacitor?.isPluginAvailable?.('TextToSpeech');
+function speechFrom(el) {
+  const c = el.cloneNode(true);
+  c.querySelectorAll('button, .typing').forEach(b => b.remove());
+  c.querySelectorAll('div, li, p, br, h3').forEach(e => { e.before('\n'); e.after('\n'); });
+  c.querySelectorAll('.odd').forEach(e => { e.before(' cote '); e.after(' CHANCE '); });
+  let t = (c.textContent || '')
+    .replace(/[\u{1F1E6}-\u{1F1FF}\u{E0020}-\u{E007F}]/gu, '').replace(/\p{Extended_Pictographic}\uFE0F?/gu, '')
+    .replace(/(^|\n)\s*1 : /g, '$1victoire domicile : ').replace(/· N : /g, ', nul : ').replace(/· 2 : /g, ', victoire extérieur : ')
+    .replace(/→/g, ' passe à ').replace(/~/g, 'environ ').replace(/·/g, ', ')
+    .replace(/(\d+(?:[.,]\d+)?) ?%/g, '$1 pour cent').replace(/\+ ?de /g, 'plus de ').replace(/- de /g, 'moins de ').replace(/\+(\d)/g, 'plus $1')
+    .replace(/(\d)\.(\d)/g, '$1,$2').replace(/(\d) ?- ?(\d)/g, '$1 à $2').replace(/ - /g, ' contre ').replace(/\/100/g, ' sur 100')
+    .replace(/1re MT/g, 'première mi-temps').replace(/\bBTTS\b/g, 'B.T.T.S.').replace(/\bIA\b/g, 'I.A.').replace(/[«»()]/g, ' ')
+    .replace(/\s*CHANCE\s*(?=\d)/g, ', chance ').replace(/\s*CHANCE\s*/g, '\n')
+    .replace(/[ \t]*\n+[ \t]*/g, '. ').replace(/([.!?…])(\s*\.)+/g, '$1').replace(/:\s*\./g, ' :').replace(/\s+/g, ' ').replace(/\s+([.,])/g, '$1').trim();
+  if (t.length > 900) t = t.slice(0, t.lastIndexOf('.', 900) + 1 || 900) + ' Et d\'autres paris, à lire à l\'écran.';
+  return t;
+}
+let webVoice = null;
+function frVoice() {
+  if (webVoice || !globalThis.speechSynthesis) return webVoice;
+  const v = speechSynthesis.getVoices().filter(x => /^fr/i.test(x.lang));
+  webVoice = v.find(x => /fr-FR/i.test(x.lang) && /google|amelie|thomas|audrey|marie/i.test(x.name)) || v.find(x => /fr-FR/i.test(x.lang)) || v[0] || null;
+  return webVoice;
+}
+async function stopSpeak() {
+  try { if (nativeTTS()) await globalThis.Capacitor.nativePromise('TextToSpeech', 'stop', {}); else globalThis.speechSynthesis?.cancel(); } catch { /* */ }
+}
+async function speak(text) {
+  if (!text) return;
+  await stopSpeak();
+  try {
+    if (nativeTTS()) { await globalThis.Capacitor.nativePromise('TextToSpeech', 'speak', { text, lang: 'fr-FR', rate: 1.0, pitch: 1.0, volume: 1.0, category: 'ambient', queueStrategy: 0 }); return; }
+    if (!globalThis.speechSynthesis) { toast('La voix n\'est pas disponible sur cet appareil'); return; }
+    const u = new SpeechSynthesisUtterance(text); u.lang = 'fr-FR'; u.rate = 1.0;
+    const v = frVoice(); if (v) u.voice = v;
+    speechSynthesis.speak(u);
+  } catch (e) { console.warn(e); toast('Lecture vocale impossible : vérifie qu\'une voix française est installée'); }
+}
+// iPhone : la voix doit etre « debloquee » par un geste de l'utilisateur
+function unlockSpeech() { try { if (!nativeTTS() && globalThis.speechSynthesis && !unlockSpeech.done) { speechSynthesis.speak(new SpeechSynthesisUtterance(' ')); unlockSpeech.done = true; } } catch { /* */ } }
+
 function chatLoad() { try { return JSON.parse(localStorage.getItem('bs_chat') || '[]'); } catch { return []; } }
 function chatSave(m) { try { localStorage.setItem('bs_chat', JSON.stringify(m.slice(-30))); } catch { /* */ } }
 
 function viewChat() {
   state.chat ||= chatLoad();
   if (!state.chat.length) state.chat.push({ who: 'bot', html: chatHelp(true) });
-  $view.innerHTML = `<div class="chat-head row" style="gap:8px"><span class="robot-big">${ROBOT}</span><div class="grow"><b>Assistant IA</b><div class="small muted">Gratuit · répond avec les pronostics de l'appli</div></div><button class="btn sm secondary" id="chat-clear">Effacer</button></div>
+  $view.innerHTML = `<div class="chat-head row" style="gap:8px"><span class="robot-big">${ROBOT}</span><div class="grow"><b>Assistant IA</b><div class="small muted">Gratuit · répond avec les pronostics de l'appli</div></div><button class="btn sm secondary" id="chat-voice" aria-label="Voix">${voiceOn() ? '🔊 Voix' : '🔇 Muet'}</button><button class="btn sm secondary" id="chat-clear">Effacer</button></div>
     <div id="chat-log" class="chat-log">${state.chat.map(chatBubble).join('')}</div>
     <div class="chat-bar"><div class="chips scroll" id="chat-sug">${CHAT_SUGGEST.map(t => `<button class="chip" data-sug="${esc(t)}">${esc(t)}</button>`).join('')}</div>
       <form id="chat-form" class="row" style="gap:8px"><input id="chat-in" class="grow" placeholder="Pose ta question… ex. : analyse PSG Lyon" autocomplete="off" enterkeyhint="send"><button class="btn" id="chat-send" aria-label="Envoyer">➤</button></form></div>`;
@@ -1347,14 +1392,21 @@ function viewChat() {
     wait.html = html; chatSave(state.chat.filter(m => !m.temp));
     if (!document.getElementById('chat-log')) return; // page quittee
     log.innerHTML = state.chat.map(chatBubble).join(''); bindChat(log); scrollEnd();
+    if (voiceOn()) { const last = log.querySelector('.msg.bot:last-of-type') || [...log.querySelectorAll('.msg.bot')].pop(); if (last) speak(speechFrom(last)); }
   };
-  document.getElementById('chat-form').onsubmit = (e) => { e.preventDefault(); const i = document.getElementById('chat-in'); const t = i.value; i.value = ''; send(t); };
-  document.querySelectorAll('[data-sug]').forEach(b => b.onclick = () => send(b.dataset.sug));
+  document.getElementById('chat-voice').onclick = (e) => {
+    const on = !voiceOn(); try { localStorage.setItem('bs_voice', on ? '1' : '0'); } catch { /* */ }
+    e.currentTarget.textContent = on ? '🔊 Voix' : '🔇 Muet';
+    if (on) { unlockSpeech(); speak('Lecture vocale activée.'); } else stopSpeak();
+  };
+  document.getElementById('chat-form').onsubmit = (e) => { e.preventDefault(); if (voiceOn()) unlockSpeech(); const i = document.getElementById('chat-in'); const t = i.value; i.value = ''; send(t); };
+  document.querySelectorAll('[data-sug]').forEach(b => b.onclick = () => { if (voiceOn()) unlockSpeech(); send(b.dataset.sug); });
   document.getElementById('chat-clear').onclick = () => { state.chat = []; chatSave([]); viewChat(); };
 }
-const chatBubble = (m) => m.who === 'me' ? `<div class="msg me">${esc(m.text)}</div>` : `<div class="msg bot">${m.html}</div>`;
+const chatBubble = (m) => m.who === 'me' ? `<div class="msg me">${esc(m.text)}</div>` : `<div class="msg bot">${m.html.includes('class="typing"') ? '' : '<button class="say" aria-label="Écouter">🔊</button>'}${m.html}</div>`;
 
 function bindChat(log) {
+  log.querySelectorAll('.say').forEach(b => b.onclick = (e) => { e.stopPropagation(); unlockSpeech(); speak(speechFrom(b.parentElement)); });
   log.querySelectorAll('[data-open]').forEach(a => a.onclick = () => {
     const [code, k] = a.dataset.open.split('§');
     const idx = state.leagues[code]?.data.fixtures.findIndex(f => matchKey(code, f) === k);
