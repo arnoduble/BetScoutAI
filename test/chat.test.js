@@ -45,3 +45,19 @@ test('assistant : periodes', () => {
   const we = periodRange('ce week end', now);
   assert.equal(new Date(we.from).getDay(), 6);
 });
+
+test('assistant : guide de l appli, prenom, coupon parametre, fautes de frappe', () => {
+  assert.equal(parseQuery('comment utiliser l\'appli ?').intent, 'guide');
+  assert.equal(parseQuery('que sais-tu faire').intent, 'guide');
+  assert.equal(parseQuery('comment créer mon coupon').intent, 'glossary');
+  assert.equal(glossaryFor(norm('comment on fait les sous-coupons')).title, '🛠️ Créer mon coupon');
+  assert.equal(glossaryFor(norm('c est quoi nul probable')).title.startsWith('Risque de match nul'), true);
+  assert.equal(glossaryFor(norm('comment partager sur betclic')).title.startsWith('Partager'), true);
+  const n = parseQuery('Je m\'appelle arnaud'); assert.equal(n.intent, 'name'); assert.equal(n.name, 'Arnaud');
+  const c = parseQuery('fais moi un coupon de 30 matchs en 1N2 cote minimum 1,6 avec sous-coupons');
+  assert.equal(c.intent, 'coupon'); assert.equal(c.n, 30); assert.equal(c.minOdds, 1.6); assert.equal(c.markets, '1n2'); assert.equal(c.subs, true); assert.equal(c.target, null);
+  assert.equal(parseQuery('coupon de 45 matchs').n, 30);
+  const fx = [{ home: 'Arsenal', away: 'Chelsea', date: 1 }];
+  assert.equal(findFixture('arsnal', fx), null);
+  assert.equal(findFixture('arsnal', fx, { fuzzy: true }).home, 'Arsenal');
+});

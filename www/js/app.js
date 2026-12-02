@@ -9,7 +9,7 @@ import { predictHockey, calibrateTies, buildHockeyEngine, hockeyStandings, hocke
 import { fitBasket, predictBasket, buildBasketEngine, basketStandings, basketMarketName, backtestBasket } from './basket.js';
 import { fitTennis, predictTennis, buildTennisEngine, tennisRanking, tennisMarketName, backtestTennis } from './tennis.js';
 import { systemStats, systemReturn, montanteCoupon, montantePlan } from './systems.js';
-import { parseQuery, parseSport, periodRange, glossaryFor, findFixture, GLOSSARY } from './chat.js';
+import { parseQuery, parseSport, periodRange, glossaryFor, findFixture, GLOSSARY, GUIDE } from './chat.js';
 import { cardModel, expectedCards, cornerModel, expectedCorners, buildEngine, jointProb, legProbs, autoCombi, COMBI_PROFILES, COMBI_MARGIN, settleCombi, legLabel } from './mycombi.js';
 
 const DAY = 86400000;
@@ -22,6 +22,21 @@ const state = {
   analyse: { league: null, home: '', away: '', odds: {} },
   selMap: {},             // id -> sélection affichee (pour le bouton +)
 };
+
+// ---------- coupon : 30 selections au plus ----------
+const MAX_SEL = 30;
+{
+  const add = store.addToCoupon.bind(store), save = store.saveCoupon.bind(store);
+  store.addToCoupon = (sel) => {
+    const c = store.coupon;
+    if (c.length >= MAX_SEL && !c.some(x => x.matchKey === sel.matchKey)) { toast(`Ton coupon est plein : ${MAX_SEL} sélections au plus`); return c; }
+    return add(sel);
+  };
+  store.saveCoupon = (c) => {
+    if (c.length > MAX_SEL) { toast(`Coupon limité à ${MAX_SEL} sélections : les ${c.length - MAX_SEL} dernières ne sont pas ajoutées`); c = [...c].sort((x, y) => x.date - y.date).slice(0, MAX_SEL); }
+    return save(c);
+  };
+}
 
 // ---------- sport (football / hockey) ----------
 const SPORTS = [['foot', '⚽', 'Football'], ['hockey', '🏒', 'Hockey'], ['basket', '🏀', 'Basket'], ['tennis', '🎾', 'Tennis']];
@@ -964,13 +979,13 @@ const CR_MARKETS = [['1n2', '1N2'], ['dc', '1N2 + double chance'], ['all', 'Tous
 function renderCreator(cands) {
   const box = document.getElementById('creator'); if (!box) return;
   const cr = state.creator ||= {};
-  cr.n ||= 10; cr.mk ||= '1n2'; cr.mode ||= 'keep60'; if (cr.target === undefined) cr.target = null; if (cr.hasard == null) cr.hasard = 0; /* teste : 0 % donne le plus de sous-coupons gagnants */ cr.seed ||= 4242; if (cr.minOdds == null) cr.minOdds = 1.6; if (cr.avoidDraw == null) cr.avoidDraw = true;
+  cr.n ||= 10; cr.n = Math.min(cr.n, MAX_SEL); cr.mk ||= '1n2'; cr.mode ||= 'keep60'; if (cr.target === undefined) cr.target = null; if (cr.hasard == null) cr.hasard = 0; /* teste : 0 % donne le plus de sous-coupons gagnants */ cr.seed ||= 4242; if (cr.minOdds == null) cr.minOdds = 1.6; if (cr.avoidDraw == null) cr.avoidDraw = true;
   const nMatches = new Set(cands.map(c => c.key)).size;
   const chips = (list, cur, attr) => `<div class="chips" style="flex-wrap:wrap">${list.map(([k, l]) => `<button class="chip ${cur === k ? 'on' : ''}" ${attr}="${k}">${l}</button>`).join('')}</div>`;
   box.innerHTML = `<div class="card"><b>🛠️ Créer mon coupon</b>
     <p class="small muted" style="margin:4px 0 10px">L'IA compose ton coupon principal, puis 10 sous-coupons tirés de la même sélection : ils retirent des matchs pour augmenter tes chances, comme un système.</p>
     <div class="field"><label>Type de paris</label>${chips(CR_MARKETS, cr.mk, 'data-crmk')}</div>
-    <div class="grid2"><div class="field"><label>Nombre d'équipes</label><select id="cr-n">${Array.from({ length: 39 }, (_, i) => i + 2).map(v => `<option ${v === cr.n ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
+    <div class="grid2"><div class="field"><label>Nombre d'équipes</label><select id="cr-n">${Array.from({ length: MAX_SEL - 1 }, (_, i) => i + 2).map(v => `<option ${v === cr.n ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
     <div class="field"><label>Cote recherchée</label><input id="cr-t" inputmode="decimal" placeholder="facultatif" value="${cr.target ? String(cr.target).replace('.', ',') : ''}"></div></div>
     <div class="grid2"><div class="field"><label>Cote minimum par match</label><select id="cr-min">${[[1, 'Aucune'], [1.3, '1,30'], [1.5, '1,50'], [1.6, '1,60'], [1.8, '1,80'], [2, '2,00'], [2.5, '2,50'], [3, '3,00']].map(([v, l]) => `<option value="${v}" ${v === cr.minOdds ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
     <div class="field"><label>Matchs à risque de nul</label><label class="row small" style="gap:6px;font-weight:600;margin-top:10px"><input type="checkbox" id="cr-draw" ${cr.avoidDraw ? 'checked' : ''}> Les écarter (nul ≥ 28 %)</label></div></div>
@@ -1450,7 +1465,7 @@ function selRow(c, showEv = false) {
 }
 
 // ---------- ASSISTANT IA (gratuit, sans Internet ni cle) ----------
-const CHAT_SUGGEST = ['Les paris les plus sûrs aujourd\'hui', 'Fais-moi un coupon de 4 matchs', 'Coupon cote 3 demain', 'Matchs pièges', 'BTTS ce week-end', 'Le tipster du jour', 'C\'est quoi une montante ?'];
+const CHAT_SUGGEST = ['Les paris les plus sûrs aujourd\'hui', 'Crée-moi un coupon de 20 matchs en 1N2', 'Coupon cote 3 demain', 'Matchs pièges', 'Comment utiliser l\'appli ?', 'Les nuls probables', 'Le tipster du jour', 'BTTS ce week-end'];
 const SPORT_NAME = { foot: 'football', hockey: 'hockey', basket: 'basket', tennis: 'tennis', mixte: 'tous les sports' };
 // ---- synthese vocale : module natif sur Android (la WebView ne parle pas), voix du navigateur sur iPhone / web
 const voiceOn = () => { try { return localStorage.getItem('bs_voice') !== '0'; } catch { return true; } };
@@ -1573,6 +1588,15 @@ function chatSave(m) { try { localStorage.setItem('bs_chat', JSON.stringify(m.sl
 function viewChat() {
   state.chat ||= chatLoad();
   if (!state.chat.length) state.chat.push({ who: 'bot', html: welcomeHtml() });
+  else {
+    let seen = 0; try { seen = +localStorage.getItem('bs_chat_seen') || 0; } catch { /* */ }
+    if (Date.now() - seen > 4 * 3600000 && !state.chat[state.chat.length - 1]?.welcome) {
+      const name = userName();
+      state.chat.push({ who: 'bot', welcome: true, html: `${hello()}${name ? ' ' + esc(name) : ''} ! 😊 Ravi de te revoir. Je suis tout à toi : qu'est-ce qui te ferait plaisir aujourd'hui ?` + chipsHtml(CHAT_SUGGEST.slice(0, 4)) });
+      chatSave(state.chat);
+    }
+  }
+  try { localStorage.setItem('bs_chat_seen', String(Date.now())); } catch { /* */ }
   $view.innerHTML = `<div class="chat-head row" style="gap:10px">${BOT_AVATAR}<div class="grow" style="min-width:0"><b>${ASSISTANT_NAME}</b><div class="small muted" id="bot-status">Ton assistant IA PronoBet</div></div><button class="btn sm secondary" id="chat-voice" aria-label="Voix">${voiceOn() ? '🔊 Voix' : '🔇 Muet'}</button><button class="btn sm secondary" id="chat-clear">Effacer</button></div>
     <div id="chat-log" class="chat-log">${state.chat.map(chatBubble).join('')}</div>
     <div class="chat-bar"><div class="chips scroll" id="chat-sug">${CHAT_SUGGEST.map(t => `<button class="chip" data-sug="${esc(t)}">${esc(t)}</button>`).join('')}</div>
@@ -1632,18 +1656,51 @@ function bindChat(log) {
     list.forEach(c => store.addToCoupon(toSelection(c))); updateBadge();
     b.textContent = '✓ Ajouté au coupon'; b.disabled = true; toast(`${list.length} pari${list.length > 1 ? 's' : ''} ajouté${list.length > 1 ? 's' : ''} au coupon`);
   });
+  log.querySelectorAll('[data-goto]').forEach(b => b.onclick = () => {
+    const [page, tab] = b.dataset.goto.split(':');
+    if (page === 'reglages') { document.getElementById('btn-settings')?.click(); return; }
+    if (tab) state.topTab = tab;
+    location.hash = '#/' + page;
+  });
   log.querySelectorAll('[data-sug]').forEach(b => b.onclick = () => { const i = document.getElementById('chat-in'); i.value = b.dataset.sug; document.getElementById('chat-form').requestSubmit(); });
 }
 
+const userName = () => { try { return localStorage.getItem('bs_name') || ''; } catch { return ''; } };
+const hello = () => { const h = new Date().getHours(); return h < 5 || h >= 18 ? 'Bonsoir' : 'Bonjour'; };
 function welcomeHtml() {
   return `<img class="duble-big" src="img/duble.jpg" alt="${ASSISTANT_NAME}">
-    <b>Salut ! Moi, c'est ${ASSISTANT_NAME}, ton assistant IA PronoBet.</b> ⚽<br>
+    <b>Salut${userName() ? ' ' + esc(userName()) : ''} ! Moi, c'est ${ASSISTANT_NAME}, ton assistant IA PronoBet.</b> ⚽<br>
     J'analyse les matchs de football, de hockey, de basket et de tennis pour te trouver les paris les plus sûrs, te préparer des coupons et repérer les matchs pièges.<br>
-    <b>Comment puis-je t'aider ?</b>
+    Je suis là pour toi à chaque instant : un coupon sur mesure, l'analyse d'un match, les matchs pièges, ou simplement t'expliquer comment marche l'appli.<br>
+    <b>Comment puis-je t'aider ?</b>${userName() ? '' : '<br>Et dis-moi ton prénom (« je m\'appelle … ») pour que je t\'appelle par ton nom 😉'}
     <a class="btn block wa" href="${WHATSAPP_URL}" target="_blank" rel="noopener">${WA_ICON} Rejoins ma chaîne WhatsApp</a>
-    <div class="small muted no-say" style="margin-top:6px">Écris ta question, ou touche 🎤 pour parler.</div>`;
+    <div class="chips no-say" style="flex-wrap:wrap;margin-top:8px">${['Les paris les plus sûrs aujourd\'hui', 'Crée-moi un coupon de 20 matchs en 1N2', 'Comment utiliser l\'appli ?'].map(t => `<button class="chip" data-sug="${esc(t)}">${esc(t)}</button>`).join('')}</div>`;
 }
 const WA_ICON = '<svg viewBox="0 0 24 24" width="20" height="20" style="vertical-align:-4px"><path fill="#fff" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.2-.4.7-1.4.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.2.6.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.2-1.2-.1-.1-.3-.2-.5-.3z"/></svg>';
+/** Retour dans l'appli : Dublé accueille le parieur (au plus toutes les 4 h), avec ce qui le concerne */
+function greetReturn() {
+  try {
+    if (!localStorage.getItem('bs_welcomed') || location.hash === '#/chat') return;
+    const last = +localStorage.getItem('bs_greet_t') || 0;
+    if (Date.now() - last < 4 * 3600000) return;
+    localStorage.setItem('bs_greet_t', String(Date.now()));
+  } catch { return; }
+  const name = userName(), pending = store.bets.filter(b => b.status === 'pending').length;
+  const lines = [
+    pending ? `Tu as <b>${pending} pari${pending > 1 ? 's' : ''} en cours</b> : je surveille les résultats pour toi.` : 'Prêt à préparer ton prochain coupon ensemble ?',
+    'Je suis disponible pour toi : coupon sur mesure, analyse d\'un match ou matchs pièges, demande-moi !',
+  ];
+  const d = document.createElement('div');
+  d.className = 'duble-pop';
+  d.innerHTML = `<img src="img/duble-avatar.jpg" alt=""><div class="grow"><b>${hello()}${name ? ' ' + esc(name) : ''} ! 👋 Content de te revoir.</b><div class="small">${lines[0]} ${lines[1]}</div>
+    <div class="row" style="gap:6px;margin-top:8px"><button class="btn sm" data-a="go">Parler à ${ASSISTANT_NAME}</button><button class="btn sm secondary" data-a="x">Plus tard</button></div></div>`;
+  const close = () => { d.classList.add('out'); setTimeout(() => d.remove(), 300); };
+  d.querySelector('[data-a="x"]').onclick = close;
+  d.querySelector('[data-a="go"]').onclick = () => { close(); location.hash = '#/chat'; };
+  document.body.appendChild(d);
+  setTimeout(close, 15000);
+}
+
 /** Premiere ouverture : Dublé se presente (puis plus jamais automatiquement) */
 function welcomeDuble() {
   try { if (localStorage.getItem('bs_welcomed')) return; localStorage.setItem('bs_welcomed', '1'); } catch { return; }
@@ -1653,11 +1710,19 @@ function welcomeDuble() {
   if (location.hash === '#/chat') viewChat(); else location.hash = '#/chat';
 }
 
-function chatHelp(first) {
-  return `${first ? '<b>Salut ! Je suis l\'assistant IA de PronoBet.</b> ' : ''}Je réponds avec les calculs de l'appli. Tu peux me demander :
-    <ul class="small"><li>les <b>paris les plus sûrs</b> (aujourd'hui, demain, ce week-end…)</li><li>un <b>coupon</b> : « coupon de 5 matchs », « coupon cote 3 »</li>
-    <li>l'<b>analyse d'un match</b> : « analyse Chelsea Crystal Palace », « pronostic du PSG »</li><li>les <b>matchs pièges</b>, le <b>BTTS</b>, le <b>tipster</b>, les <b>+1,5 buts</b>, les <b>-4,5 buts</b>, les <b>nuls</b>, les <b>value bets</b></li>
-    <li>un autre sport : ajoute « hockey », « basket », « tennis » ou « mixte »</li><li>une <b>explication</b> : « c'est quoi le BTTS ? », « c'est quoi une montante ? »</li></ul>`;
+function chatHelp() {
+  return `Voici tout ce que je peux faire pour toi${userName() ? ', ' + esc(userName()) : ''} :
+    <ul class="small"><li>les <b>paris les plus sûrs</b> (aujourd'hui, demain, ce week-end…)</li>
+    <li>un <b>coupon sur mesure</b> : « coupon de 20 matchs en 1N2 cote minimum 1,6 avec sous-coupons », « coupon cote 3 demain » (30 sélections au plus)</li>
+    <li>l'<b>analyse d'un match</b> : « analyse Chelsea Arsenal », « pronostic du Barça »</li>
+    <li>les <b>matchs pièges</b>, les <b>nuls probables</b>, le <b>BTTS</b>, le <b>tipster</b>, les <b>+1,5 buts</b>, les <b>-4,5 buts</b>, les <b>value bets</b></li>
+    <li>un autre sport : « hockey », « basket », « tennis » ou « mixte »</li>
+    <li><b>t'expliquer l'appli</b> : « comment créer mon coupon ? », « c'est quoi le 1N2 ? », « comment partager sur Betclic ? »</li></ul>`;
+}
+function chatGuide() {
+  return `Avec plaisir${userName() ? ' ' + esc(userName()) : ''} ! Voici l'appli en bref 👇` + GUIDE.filter(g => g[3]).slice(0, 9).map(([, title, text, link]) =>
+    `<div class="card chat-card"><b>${esc(title)}</b><div class="small">${esc(text.split('. ').slice(0, 2).join('. '))}${text.split('. ').length > 2 ? '.' : ''}</div><button class="btn sm secondary block" data-goto="${link[1]}" style="margin-top:6px">${esc(link[0])}</button></div>`).join('')
+    + '<div class="small muted">Demande-moi les détails de n\'importe quelle rubrique, par exemple « comment marchent les sous-coupons ? ».</div>';
 }
 
 /** Ajoute une liste de paris a la reponse, avec un bouton pour tout mettre au coupon */
@@ -1670,12 +1735,16 @@ function chatPicksHtml(list, label = 'Tout ajouter au coupon') {
 
 async function chatAnswer(text) {
   const Q = parseQuery(text), q = Q.q;
-  if (Q.intent === 'hello' || Q.intent === 'about') return welcomeHtml();
+  if (Q.intent !== 'unknown') state.chatMiss = 0;
+  if (Q.intent === 'name') { try { localStorage.setItem('bs_name', Q.name); } catch { /* */ } return `Enchanté ${esc(Q.name)} ! 🤝 Je retiens ton prénom. Je suis là pour t'aider à parier plus malin : dis-moi ce qui te ferait plaisir aujourd'hui.` + chipsHtml(['Les paris les plus sûrs aujourd\'hui', 'Crée-moi un coupon de 20 matchs en 1N2', 'Les matchs pièges']); }
+  if (Q.intent === 'guide') return chatGuide();
+  if (Q.intent === 'hello') return userName() ? `${hello()} ${esc(userName())} ! 😊 Content de te retrouver. Qu'est-ce que je peux faire pour toi aujourd'hui ?` + chipsHtml(CHAT_SUGGEST.slice(0, 4)) : welcomeHtml();
+  if (Q.intent === 'about') return welcomeHtml();
   if (Q.intent === 'whatsapp') return `Voici le lien de ma chaîne WhatsApp : tu y trouveras les pronos et les nouveautés de l'appli.<a class="btn block wa" href="${WHATSAPP_URL}" target="_blank" rel="noopener">${WA_ICON} Rejoindre la chaîne WhatsApp</a>`;
-  if (Q.intent === 'thanks') return 'Avec plaisir ! Bonne chance, et mise seulement ce que tu peux te permettre de perdre. 🍀';
+  if (Q.intent === 'thanks') return `Avec plaisir${userName() ? ' ' + esc(userName()) : ''} ! 🍀 Je reste là si tu as besoin. Et n'oublie pas : mise seulement ce que tu peux te permettre de perdre.`;
   if (Q.intent === 'glossary') {
     const g = glossaryFor(q);
-    return g ? `<b>${esc(g.title)}</b><br>${esc(g.text)}` : `Je connais ces mots : ${GLOSSARY.map(x => esc(x[1].split(' (')[0])).join(', ')}. Demande par exemple « c'est quoi le BTTS ? ».`;
+    return g ? glossHtml(g) : chatGuide();
   }
   const sp = parseSport(q) || 'foot';
   const per = periodRange(q);
@@ -1684,15 +1753,18 @@ async function chatAnswer(text) {
   const all = top.entries.filter(e => e.fixture.date > now);
   // analyse d'un match cite
   if (!['traps', 'btts', 'value', 'tipster', 'coupon'].includes(Q.intent) || Q.intent === 'unknown') {
-    const f = findFixture(text, all.map(e => e.fixture));
+    const fx = all.map(e => e.fixture);
+    const f = findFixture(text, fx) || (/prono|analyse|match|contre|\bvs\b|joue|gagne/.test(q) ? findFixture(text, fx, { fuzzy: true }) : null);
     if (f) return chatMatch(all.find(e => e.fixture === f));
   }
   if (Q.intent === 'unknown') {
-    const f = findFixture(text, all.map(e => e.fixture));
+    const f = findFixture(text, all.map(e => e.fixture)) || findFixture(text, all.map(e => e.fixture), { fuzzy: true });
     if (f) return chatMatch(all.find(e => e.fixture === f));
-    return `Je n'ai pas bien compris 🤔. Si tu parles d'un match, écris le nom des deux équipes (ex. « analyse Chelsea Crystal Palace ») : je ne connais que les matchs à venir de tes championnats. Sinon essaie : ${CHAT_SUGGEST.slice(0, 4).map(t => `<button class="chip" data-sug="${esc(t)}">${esc(t)}</button>`).join(' ')}`;
+    const g = glossaryFor(q);
+    if (g) return glossHtml(g);
+    return chatFallback(all);
   }
-  if (Q.intent === 'help') return chatHelp(false);
+  if (Q.intent === 'help') return chatHelp();
   const range = per || { from: now, to: now + 2 * DAY, label: 'dans les 48 h' };
   const entries = all.filter(e => e.fixture.date >= range.from && e.fixture.date < range.to);
   const where = `${range.label}${sp !== 'foot' ? ` (${SPORT_NAME[sp]})` : ''}`;
@@ -1705,6 +1777,7 @@ async function chatAnswer(text) {
         : `Aucun pari à 75 % ou plus ${esc(where)}. Essaie une période plus longue.`;
     }
     case 'coupon': {
+      if (Q.markets || Q.minOdds || Q.subs || (Q.n && Q.n > 12)) return chatCreator(Q, cands, where);
       const n = Q.n || (Q.target ? 20 : 4), target = Q.target;
       const pool = safest(cands, 0.7, 40);
       const list = [];
@@ -1752,6 +1825,46 @@ async function chatAnswer(text) {
     }
   }
   return chatHelp(false);
+}
+
+const chipsHtml = (list) => `<div class="chips no-say" style="flex-wrap:wrap;margin-top:8px">${list.map(t => `<button class="chip" data-sug="${esc(t)}">${esc(t)}</button>`).join('')}</div>`;
+function glossHtml(g) {
+  return `<b>${esc(g.title)}</b><br>${esc(g.text)}${g.link ? `<button class="btn sm secondary block" data-goto="${g.link[1]}" style="margin-top:8px">${esc(g.link[0])}</button>` : ''}`;
+}
+/** Quand Dublé ne trouve pas : jamais « pas compris », il propose quelque chose d'utile (et change de reponse si on insiste) */
+function chatFallback(all) {
+  const miss = state.chatMiss = (state.chatMiss || 0) + 1;
+  const name = userName() ? ' ' + esc(userName()) : '';
+  if (miss === 1) return `Je veux être sûr de bien t'aider${name} 🙂 Tu cherches plutôt :` + chipsHtml(['Les paris les plus sûrs aujourd\'hui', 'Crée-moi un coupon de 20 matchs en 1N2', 'Les matchs pièges', 'Comment utiliser l\'appli ?'])
+    + '<div class="small muted no-say">Pour un match, écris juste le nom d\'une équipe (ex. « Real » ou « Chelsea »).</div>';
+  if (miss === 2) {
+    const now = Date.now();
+    const today = all.filter(e => e.fixture.date < now + 2 * DAY);
+    const list = safest(candidates(today), 0.75).slice(0, 3);
+    return `Pas de souci${name}, on y va ensemble ! 💪 En attendant, voici les 3 paris les plus sûrs des 48 prochaines heures :` + chatPicksHtml(list, 'Les ajouter à mon coupon')
+      + '<div class="small muted no-say">Tu peux aussi toucher 🎤 et me parler directement.</div>';
+  }
+  state.chatMiss = 0;
+  return chatGuide();
+}
+/** Coupon sur mesure demande a Dublé : meme moteur que « Créer mon coupon » */
+function chatCreator(Q, cands, where) {
+  const n = Math.min(MAX_SEL, Q.n || 10), mk = Q.markets || '1n2', minOdds = Q.minOdds ?? (mk === '1n2' ? 1.6 : 1);
+  const nMatches = new Set(cands.map(c => c.key)).size;
+  const main = targetCoupon(cands, { n: Math.min(n, nMatches), target: Q.target, markets: mk, minOdds, avoidDraw: true });
+  if (!main || main.picks.length < 2) return `Je n'ai pas assez de matchs ${esc(where)} avec ces critères. Dis par exemple « cette semaine » ou baisse la cote minimum.`;
+  const typ = { '1n2': '1N2', dc: '1N2 + double chance', all: 'tous les paris' }[mk];
+  const chance = (p) => p >= 0.001 ? pct(p, p < 0.1 ? 1 : 0) : `1 sur ${Math.round(1 / p).toLocaleString('fr-FR')}`;
+  let html = `🎫 <b>Ton coupon de ${main.picks.length} sélections</b> (${esc(typ)}${minOdds > 1 ? `, cote ≥ ${fmtOdds(minOdds)}` : ''}, sans les matchs à risque de nul) ${esc(where)} : cote <b>${fmtOdds(main.odds)}</b>, chance ${chance(main.p)}.`
+    + (main.picks.length < n ? `<div class="small" style="color:var(--amber)">Seulement ${main.picks.length} matchs remplissent ces critères.</div>` : '');
+  html += chatPicksHtml(main.picks, 'Mettre ce coupon dans mon coupon');
+  if (Q.subs || main.picks.length >= 8) {
+    const sc = subCouponsKeep(main.picks, 0.6, 10);
+    html += `<div style="margin-top:8px"><b>10 sous-coupons</b> gardant 60 % des matchs : chance qu'au moins un passe ${chance(sc.pAny)}. Cotes : ${sc.subs.map(x => fmtOdds(x.odds)).join(' · ')}.</div>`;
+  }
+  state.creator = { n: main.picks.length, mk, mode: 'keep60', target: Q.target || null, hasard: 0, seed: 4242, minOdds, avoidDraw: true, main };
+  html += `<button class="btn sm secondary block" data-goto="top:createur" style="margin-top:6px">Voir le détail et les sous-coupons</button>`;
+  return html;
 }
 
 function chatMatch(e) {
@@ -2247,6 +2360,7 @@ try {
     // le geste « J'ai compris » autorise aussi la voix sur iPhone
     document.getElementById('ok').onclick = () => { try { localStorage.setItem('bs_ok', '1'); } catch { /* */ } closeSheet(); unlockSpeech(); welcomeDuble(); };
   } else if (!localStorage.getItem('bs_welcomed')) setTimeout(welcomeDuble, 300); // appli deja installee : Dublé se presente une fois
+  else setTimeout(greetReturn, 1500); // ensuite : accueil chaleureux a chaque retour
 } catch { /* */ }
 
 // au demarrage : regle en arriere-plan les paris dont un match est termine

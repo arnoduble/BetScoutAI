@@ -10,6 +10,24 @@ export function norm(text) {
 
 const has = (q, re) => re.test(q);
 
+// Guide de l'appli : [mots-cles, titre, explication, [bouton, destination]]
+// destination : 'top:<onglet>' ou une page ('matchs', 'analyse', 'coupon', 'suivi', 'reglages')
+export const GUIDE = [
+  [/sous.?coupon|creer (mon|un) coupon|generateur|createur|dose de hasard|nouveau tirage|cote minimum|cote mini/, '🛠️ Créer mon coupon', 'Dans Top IA → « 🛠️ Créer mon coupon » : choisis le type de paris (1N2, 1N2 + double chance ou tous), le nombre d\'équipes (jusqu\'à 30), la cote minimum par match (1,60 par défaut) et, si tu veux, la cote recherchée. Les matchs à fort risque de nul sont écartés. L\'IA fait le coupon principal puis 10 sous-coupons qui gardent 60 % ou 50 % des matchs : chaque match est retiré d\'au moins un sous-coupon, pour qu\'une erreur ne fasse pas tout tomber. La « dose de hasard » mélange les matchs gardés (0 % conseillé, c\'est ce qui a le mieux marché au test) et 🎲 refait un tirage. Le bouton « Utiliser » envoie le coupon dans ton Coupon.', ['Ouvrir Créer mon coupon', 'top:createur']],
+  [/\b1n2\b|1 n 2|tous les championnats/, '1N2 de tous les championnats', 'Dans Top IA → « 1N2 » : chaque match de tes championnats avec les chances 1 (domicile), N (nul) et 2 (extérieur), la cote du bookmaker et le pronostic de l\'IA surligné en jaune (double chance si aucun résultat ne dépasse 50 %). Filtres : « Favori à 60 %+ » et « 🟰 Nul probable ». Le + ajoute le pronostic au coupon.', ['Ouvrir 1N2', 'top:1n2']],
+  [/nul probable|risque de nul|fort indice de nul|🟰/, 'Risque de match nul 🟰', 'Le badge « 🟰 Nul probable » apparaît quand l\'IA donne 28 % ou plus au nul. Testé sur 5 675 matchs : ces matchs finissent en nul 29 % du temps, contre 25,5 % en moyenne. Le générateur de coupon les écarte par défaut, et l\'onglet 1N2 a un filtre pour les voir.', ['Voir les nuls probables', 'top:1n2']],
+  [/partag|betclic|copie mon pari|lien/, 'Partager et jouer sur Betclic', 'Dans l\'onglet Coupon : « 📋 Copier pour Betclic » copie la liste dans l\'ordre des matchs, « Ouvrir Betclic » lance Betclic pour recopier les sélections. Une fois le pari fait sur Betclic, partage-le là-bas, puis dans le Suivi touche « 🔗 Coller lien Betclic » : ton lien « Copie mon pari ! » sera ajouté quand tu partages.', ['Ouvrir mon coupon', 'coupon']],
+  [/suivi|historique|mes paris|bankroll|resultat de mes|verifier/, 'Le Suivi', 'L\'onglet Suivi garde tes paris : en cours, terminés, gagnés. Les résultats sont vérifiés automatiquement (score officiel), avec ton profit, ton ROI et ton solde. Tu peux partager un pari ou le rejouer.', ['Ouvrir le Suivi', 'suivi']],
+  [/onglet coupon|(voir|ouvrir|trouve|est) (mon|le) coupon|mettre au coupon|ajouter au coupon|parier un coupon|valider/, 'Le Coupon', 'L\'onglet Coupon rassemble tes sélections : en simple, combiné ou système (1 ou 2 erreurs couvertes). Tu peux corriger chaque cote avec celle de Betclic, voir la vraie chance de gagner et la mise conseillée, puis « Parier » pour l\'enregistrer dans le Suivi.', ['Ouvrir mon coupon', 'coupon']],
+  [/analyse|affiche|mes propres cotes/, 'Analyse', 'L\'onglet Analyse calcule n\'importe quelle affiche d\'un championnat, avec tes propres cotes et l\'option terrain neutre. Tu peux aussi me demander directement : « analyse Chelsea Arsenal ».', ['Ouvrir Analyse', 'analyse']],
+  [/reglage|parametre|devise|poids|favoris|championnats favoris/, 'Réglages ⚙️', 'Le bouton ⚙️ en haut : bankroll, devise (FCFA…), fraction de Kelly, mémoire du modèle, poids de l\'Elo et des cotes du marché (70 % de marché a donné les meilleurs résultats au test) et tes championnats favoris.', ['Ouvrir les réglages', 'reglages']],
+  [/hockey|basket|tennis|mixte|sport/, 'Les sports', 'En haut de l\'écran : ⚽ Football, 🏒 Hockey (NHL), 🏀 Basket (NBA) et 🎾 Tennis (ATP/WTA). Dans Top IA, « 🔀 Mixte » mélange tous les sports dans les mêmes coupons. Tu peux aussi me dire « pronos NBA demain ».', ['Ouvrir Top IA', 'top:tipster']],
+  [/iphone|ios|ecran d accueil|installer/, 'Installer sur iPhone', 'Ouvre https://arnoduble.github.io/BetScoutAI/ dans Safari, touche Partager puis « Sur l\'écran d\'accueil ». L\'appli se met à jour toute seule.', null],
+  [/voix|micro|parler|vocal|ecouter|\bson\b/, 'Me parler et m\'écouter', 'Touche 🎤 pour me poser ta question à voix haute, et 🔊 pour écouter une réponse. Le bouton « 🔊 Voix / 🔇 Muet » en haut active ou coupe la lecture automatique.', null],
+  [/top ia|coupons ia|plus surs|safe|standard|ambitieux|millionnaire/, 'Top IA', 'Top IA rassemble les sélections de l\'IA : Créer mon coupon, 1N2, Tipster, C10, BTTS, ⚠️ Pièges, Coupons IA (Safe, Standard, Ambitieux, Millionnaire), Synthèse, Montante, MyCombi, Plus sûrs et Value. Choisis la période en haut : aujourd\'hui, 48 h, 3 jours ou 7 jours.', ['Ouvrir Top IA', 'top:tipster']],
+  [/fiche|carte de match|matchs du jour|onglet matchs|classement|fiabilite/, 'Les Matchs', 'L\'onglet Matchs montre les rencontres de chaque championnat : chances 1/N/2, pronostic, alertes (0-0, piège, nul probable). Touche un match pour sa fiche complète : plus de 50 marchés, scores exacts, forme, buteurs, cartons, MyCombi. « Fiabilité IA » montre les tests du modèle.', ['Ouvrir les Matchs', 'matchs']],
+];
+
 export const GLOSSARY = [
   [/btts|deux (equipes )?marquent|2 equipes marquent/, 'BTTS (les deux équipes marquent)', 'Tu gagnes si chaque équipe marque au moins un but. « BTTS Oui » : 1-1, 2-1, 3-2… gagnent ; 1-0 ou 0-0 perdent. Dans l\'appli, quand l\'IA donne au moins 60 % au BTTS et moins de 50 % au favori, le BTTS Oui passe 61,6 % du temps contre 48,7 % pour la victoire du favori.'],
   [/brier/, 'Score de Brier', 'Il mesure la précision des probabilités : plus il est bas, mieux c\'est. 0 = parfait ; environ 0,58 pour un bon modèle en 1N2. Tu le trouves dans Matchs → Fiabilité IA.'],
@@ -56,19 +74,27 @@ export function parseQuery(text) {
   const q = norm(text);
   const out = { q, intent: 'help', n: null, target: null };
   const num = q.match(/\b(\d{1,2})\s*(matchs?|selections?|paris|equipes|events?|evenements?)\b/);
-  if (num) out.n = Math.max(1, Math.min(20, +num[1]));
-  const cote = q.match(/cote (?:de |a |totale de |d environ |~)?(\d{1,3}(?:[.,]\d{1,2})?)/);
+  if (num) out.n = Math.max(1, Math.min(30, +num[1]));
+  const mini = q.match(/cote (?:mini(?:mum|male)?|minimale|d au moins|au moins|superieure? a|plus de) (?:de |a )?(\d(?:[.,]\d{1,2})?)/);
+  if (mini) out.minOdds = parseFloat(mini[1].replace(',', '.'));
+  const cote = !mini && q.match(/cote (?:de |a |totale de |d environ |~)?(\d{1,3}(?:[.,]\d{1,2})?)/);
   if (cote) out.target = parseFloat(cote[1].replace(',', '.'));
-  if (has(q, /qui es.?tu|ton (pre)?nom|tu t appelles|presente.?toi|t es qui/)) out.intent = 'about';
+  out.markets = has(q, /double chance|\bdc\b/) ? 'dc' : has(q, /\b1n2\b|1 n 2|resultat/) ? '1n2' : null;
+  out.subs = has(q, /sous.?coupon/);
+  const nm = text.match(/(?:je m['’ ]?appelle|appelle[- ]moi|mon (?:pré|pre)?nom (?:c['’ ]?est|est)|moi c['’ ]?est)\s+([A-Za-zÀ-ÿ'-]{2,20})/i);
+  if (nm) out.name = nm[1].charAt(0).toUpperCase() + nm[1].slice(1);
+  if (out.name) out.intent = 'name';
+  else if (has(q, /qui es.?tu|ton (pre)?nom|tu t appelles|presente.?toi|t es qui/)) out.intent = 'about';
+  else if (has(q, /comment (utiliser|marche|fonctionne|ca marche).*(appli|application|pronobet)|(guide|tuto|mode d emploi|fonctionnalites|que (peux|sais).?tu faire|tu (peux|sais) faire quoi)|^aide$|^help$/)) out.intent = 'guide';
   else if (has(q, /whatsapp|chaine|groupe|communaute|rejoindre/)) out.intent = 'whatsapp';
   else if (has(q, /^(bonjour|salut|bonsoir|hello|coucou|yo|cc|slt)\b/) && q.split(' ').length <= 3) out.intent = 'hello';
   else if (has(q, /^(merci|super|top|cool|ok|d accord|parfait)\b/) && q.split(' ').length <= 4) out.intent = 'thanks';
-  else if (has(q, /c est quoi|qu est ce|que (veut dire|signifie)|explique|definition|comment (ca )?marche|ca veut dire/)) out.intent = 'glossary';
+  else if (has(q, /c est quoi|qu est ce|que (veut dire|signifie)|explique|definition|comment (ca )?marche|ca veut dire|comment (on |je )?(fai[st]|utilise|partage|cree|installe|active)|^ou (est|sont|trouver|voir)|ou (je )?(trouve|vois)|a quoi sert/) && !has(q, /fais.?moi|donne.?moi|propose/)) out.intent = 'glossary';
   else if (has(q, /piege|truque|suspect|arrange|mouvement de cote/)) out.intent = 'traps';
   else if (has(q, /btts|deux equipes marquent|2 equipes marquent|les deux marquent/)) out.intent = 'btts';
   else if (has(q, /value/)) out.intent = 'value';
   else if (has(q, /tipster|tips?\b/)) out.intent = 'tipster';
-  else if (has(q, /coupon|combine|ticket|combi\b/) || (out.n && has(q, /match|selection|pari/))) out.intent = 'coupon';
+  else if (has(q, /coupon|combine|ticket|combi\b/) || (out.n && has(q, /match|selection|pari|equipe/))) out.intent = 'coupon';
   else if (has(q, /plus de 1.?5|\+ ?1.?5|over 1.?5|au moins 2 buts|1.5 buts/)) out.intent = 'o15';
   else if (has(q, /moins de 4.?5|- ?4.?5|under 4.?5|4.5 buts/)) out.intent = 'u45';
   else if (has(q, /\bnuls?\b|match nul|egalite/)) out.intent = 'draws';
@@ -78,9 +104,10 @@ export function parseQuery(text) {
   return out;
 }
 
-/** Definition demandee (ou null) */
+/** Explication demandee : guide de l'appli d'abord, puis definitions (ou null) */
 export function glossaryFor(q) {
-  for (const [re, title, text] of GLOSSARY) if (re.test(q)) return { title, text };
+  for (const [re, title, text, link] of GUIDE) if (re.test(q)) return { title, text, link };
+  for (const [re, title, text] of GLOSSARY) if (re.test(q)) return { title, text, link: null };
   return null;
 }
 
@@ -98,7 +125,14 @@ const GENERIC = new Set(['paris', 'pari', 'match', 'matchs', 'buts', 'cote', 'pl
  * Cherche dans la question les equipes d'un match a venir.
  * fixtures : [{ home, away, ...}] ; renvoie le meilleur match ou null.
  */
-export function findFixture(text, fixtures) {
+function lev(a, b) {
+  if (Math.abs(a.length - b.length) > 1) return 9;
+  const d = Array.from({ length: a.length + 1 }, (_, i) => [i]);
+  for (let j = 1; j <= b.length; j++) d[0][j] = j;
+  for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+  return d[a.length][b.length];
+}
+export function findFixture(text, fixtures, { fuzzy = false } = {}) {
   const plain = norm(text).replace(/[.,+\-]/g, ' ').split(' ').map(w => NICK[w] || w).join(' ');
   // chaque mot passe aussi par les alias (psg -> paris saint germain, inter -> internazionale...)
   const q = ' ' + canon(plain) + ' ' + plain.split(' ').map(w => canon(w)).join(' ') + ' ';
@@ -107,7 +141,10 @@ export function findFixture(text, fixtures) {
     const c = canon(team);
     if (c.length >= 3 && (q.includes(' ' + c + ' ') || qn.includes(' ' + norm(team) + ' '))) return 3;
     const words = c.split(' ').filter(w => w.length >= 4 && !GENERIC.has(w));
-    return words.some(w => q.includes(' ' + w + ' ')) ? 2 : 0;
+    if (words.some(w => q.includes(' ' + w + ' '))) return 2;
+    // fautes de frappe (« arsnal », « chelse ») : une lettre de difference, mots de 5 lettres ou plus
+    if (fuzzy) { const qw = q.split(' ').filter(w => w.length >= 5 && !GENERIC.has(w)); if (words.some(w => w.length >= 5 && qw.some(x => lev(x, w) <= 1))) return 1; }
+    return 0;
   };
   let best = null;
   for (const f of fixtures) {
