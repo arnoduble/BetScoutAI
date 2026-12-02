@@ -1368,6 +1368,28 @@ async function speak(text) {
 // iPhone : la voix doit etre « debloquee » par un geste de l'utilisateur
 function unlockSpeech() { try { if (!nativeTTS() && globalThis.speechSynthesis && !unlockSpeech.done) { speechSynthesis.speak(new SpeechSynthesisUtterance(' ')); unlockSpeech.done = true; } } catch { /* */ } }
 
+// ---- dictee vocale : module Android maison (VoiceInput), reconnaissance du navigateur sur iPhone / web
+async function listenVoice(onState) {
+  const C = globalThis.Capacitor;
+  if (C?.isNativePlatform?.() && C.isPluginAvailable?.('VoiceInput')) {
+    onState(true);
+    try { const r = await C.nativePromise('VoiceInput', 'listen', { lang: 'fr-FR', prompt: 'Pose ta question à l\'assistant' }); return (r?.text || '').trim(); }
+    catch (e) { throw new Error(e?.message || 'Reconnaissance vocale indisponible : active l\'appli Google'); }
+    finally { onState(false); }
+  }
+  const SR = globalThis.SpeechRecognition || globalThis.webkitSpeechRecognition;
+  if (!SR) throw new Error('Dictée non disponible ici : utilise le micro 🎤 de ton clavier');
+  return new Promise((resolve, reject) => {
+    const r = new SR(); state.recog = r;
+    r.lang = 'fr-FR'; r.interimResults = false; r.maxAlternatives = 1; r.continuous = false;
+    let text = '';
+    r.onresult = (e) => { text = [...e.results].map(x => x[0].transcript).join(' '); };
+    r.onerror = (e) => { onState(false); state.recog = null; if (e.error === 'no-speech' || e.error === 'aborted') resolve(''); else reject(new Error(e.error === 'not-allowed' ? 'Autorise le micro pour IA PronoBet dans les réglages' : 'Dictée impossible : utilise le micro 🎤 de ton clavier')); };
+    r.onend = () => { onState(false); state.recog = null; resolve(text.trim()); };
+    onState(true); r.start();
+  });
+}
+
 function chatLoad() { try { return JSON.parse(localStorage.getItem('bs_chat') || '[]'); } catch { return []; } }
 function chatSave(m) { try { localStorage.setItem('bs_chat', JSON.stringify(m.slice(-30))); } catch { /* */ } }
 
@@ -1377,7 +1399,7 @@ function viewChat() {
   $view.innerHTML = `<div class="chat-head row" style="gap:8px"><span class="robot-big">${ROBOT}</span><div class="grow"><b>Assistant IA</b><div class="small muted">Gratuit · répond avec les pronostics de l'appli</div></div><button class="btn sm secondary" id="chat-voice" aria-label="Voix">${voiceOn() ? '🔊 Voix' : '🔇 Muet'}</button><button class="btn sm secondary" id="chat-clear">Effacer</button></div>
     <div id="chat-log" class="chat-log">${state.chat.map(chatBubble).join('')}</div>
     <div class="chat-bar"><div class="chips scroll" id="chat-sug">${CHAT_SUGGEST.map(t => `<button class="chip" data-sug="${esc(t)}">${esc(t)}</button>`).join('')}</div>
-      <form id="chat-form" class="row" style="gap:8px"><input id="chat-in" class="grow" placeholder="Pose ta question… ex. : analyse PSG Lyon" autocomplete="off" enterkeyhint="send"><button class="btn" id="chat-send" aria-label="Envoyer">➤</button></form></div>`;
+      <form id="chat-form" class="row" style="gap:8px"><button type="button" class="btn secondary" id="chat-mic" aria-label="Parler">🎤</button><input id="chat-in" class="grow" placeholder="Écris ou touche 🎤 pour parler" autocomplete="off" enterkeyhint="send"><button class="btn" id="chat-send" aria-label="Envoyer">➤</button></form></div>`;
   const log = document.getElementById('chat-log');
   const scrollEnd = () => { window.scrollTo(0, document.body.scrollHeight); };
   bindChat(log); scrollEnd();
@@ -1393,6 +1415,16 @@ function viewChat() {
     if (!document.getElementById('chat-log')) return; // page quittee
     log.innerHTML = state.chat.map(chatBubble).join(''); bindChat(log); scrollEnd();
     if (voiceOn()) { const last = log.querySelector('.msg.bot:last-of-type') || [...log.querySelectorAll('.msg.bot')].pop(); if (last) speak(speechFrom(last)); }
+  };
+  const mic = document.getElementById('chat-mic');
+  mic.onclick = async () => {
+    if (voiceOn()) unlockSpeech();
+    await stopSpeak();
+    if (mic.classList.contains('on')) { state.recog?.stop(); return; }
+    try {
+      const said = await listenVoice((on) => { mic.classList.toggle('on', on); mic.textContent = on ? '⏺' : '🎤'; const i = document.getElementById('chat-in'); if (i) i.placeholder = on ? 'Je t\'écoute… parle maintenant' : 'Écris ou touche 🎤 pour parler'; });
+      if (said) send(said); else toast('Je n\'ai rien entendu, réessaie');
+    } catch (e) { toast(e.message || 'Micro indisponible'); }
   };
   document.getElementById('chat-voice').onclick = (e) => {
     const on = !voiceOn(); try { localStorage.setItem('bs_voice', on ? '1' : '0'); } catch { /* */ }

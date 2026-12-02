@@ -348,3 +348,6 @@ body.on-chat .chat-fab, body.has-slip .chat-fab { display: none; }
 #chat-voice { margin-right: 6px; }
 .tabbar a.tab-chat span { filter: none; opacity: 1; }
 .tabbar a { font-size: 10.5px; }
+#chat-mic { min-width: 46px; padding: 0 12px; background: #fff; border: 1px solid var(--line); color: #111; }
+#chat-mic.on { background: var(--brand); color: #fff; animation: pulse 1s infinite; }
+@keyframes pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(229,38,58,.5); } 50% { box-shadow: 0 0 0 8px rgba(229,38,58,0); } }
