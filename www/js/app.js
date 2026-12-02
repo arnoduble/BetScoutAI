@@ -1351,19 +1351,48 @@ function frVoice() {
   webVoice = v.find(x => /fr-FR/i.test(x.lang) && /google|amelie|thomas|audrey|marie/i.test(x.name)) || v.find(x => /fr-FR/i.test(x.lang)) || v[0] || null;
   return webVoice;
 }
+// ---- avatar anime de l'assistant : attend (clignement), ecoute, reflechit, parle (bouche qui bouge)
+const BOT_AVATAR = `<div class="bot-av idle" id="bot-av" aria-hidden="true"><svg viewBox="0 0 120 120" width="100%" height="100%">
+  <defs><linearGradient id="avg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#dfe3ea"/></linearGradient></defs>
+  <g class="av-body">
+    <line x1="60" y1="10" x2="60" y2="24" stroke="#161b2e" stroke-width="4" stroke-linecap="round"/>
+    <circle class="av-light" cx="60" cy="9" r="6" fill="#e5263a"/>
+    <rect x="8" y="52" width="10" height="24" rx="5" fill="#161b2e"/><rect x="102" y="52" width="10" height="24" rx="5" fill="#161b2e"/>
+    <g class="av-ears"><path d="M4 50a24 24 0 0 0 0 28" stroke="#1fc8b0" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M116 50a24 24 0 0 1 0 28" stroke="#1fc8b0" stroke-width="3" fill="none" stroke-linecap="round"/></g>
+    <rect x="16" y="24" width="88" height="80" rx="30" fill="url(#avg)" stroke="#161b2e" stroke-width="4"/>
+    <rect x="26" y="40" width="68" height="32" rx="16" fill="#161b2e"/>
+    <g class="av-eyes"><ellipse class="av-eye" cx="45" cy="56" rx="7" ry="8" fill="#1fc8b0"/><ellipse class="av-eye" cx="75" cy="56" rx="7" ry="8" fill="#1fc8b0"/></g>
+    <g class="av-think"><circle cx="48" cy="56" r="3.5" fill="#1fc8b0"/><circle cx="60" cy="56" r="3.5" fill="#1fc8b0"/><circle cx="72" cy="56" r="3.5" fill="#1fc8b0"/></g>
+    <rect class="av-mouth" x="48" y="82" width="24" height="7" rx="3.5" fill="#e5263a"/>
+    <circle cx="30" cy="84" r="4" fill="#ffd100" opacity=".55"/><circle cx="90" cy="84" r="4" fill="#ffd100" opacity=".55"/>
+  </g></svg></div>`;
+let avatarTok = 0;
+function setAvatar(mode) {
+  const el = document.getElementById('bot-av'); if (!el) return;
+  el.className = 'bot-av ' + mode;
+  const st = document.getElementById('bot-status');
+  if (st) st.textContent = { idle: 'Gratuit · répond avec les pronostics de l\'appli', listening: 'Je t\'écoute…', thinking: 'Je réfléchis…', speaking: 'Je te réponds…' }[mode] || '';
+}
+
 async function stopSpeak() {
+  avatarTok++; setAvatar('idle');
   try { if (nativeTTS()) await globalThis.Capacitor.nativePromise('TextToSpeech', 'stop', {}); else globalThis.speechSynthesis?.cancel(); } catch { /* */ }
 }
 async function speak(text) {
   if (!text) return;
   await stopSpeak();
+  const tok = ++avatarTok;
+  const done = () => { if (tok === avatarTok) setAvatar('idle'); };
+  setAvatar('speaking');
   try {
-    if (nativeTTS()) { await globalThis.Capacitor.nativePromise('TextToSpeech', 'speak', { text, lang: 'fr-FR', rate: 1.0, pitch: 1.0, volume: 1.0, category: 'ambient', queueStrategy: 0 }); return; }
-    if (!globalThis.speechSynthesis) { toast('La voix n\'est pas disponible sur cet appareil'); return; }
+    if (nativeTTS()) { await globalThis.Capacitor.nativePromise('TextToSpeech', 'speak', { text, lang: 'fr-FR', rate: 1.0, pitch: 1.0, volume: 1.0, category: 'ambient', queueStrategy: 0 }); done(); return; }
+    if (!globalThis.speechSynthesis) { done(); toast('La voix n\'est pas disponible sur cet appareil'); return; }
     const u = new SpeechSynthesisUtterance(text); u.lang = 'fr-FR'; u.rate = 1.0;
     const v = frVoice(); if (v) u.voice = v;
+    u.onend = done; u.onerror = done;
     speechSynthesis.speak(u);
-  } catch (e) { console.warn(e); toast('Lecture vocale impossible : vérifie qu\'une voix française est installée'); }
+    setTimeout(done, 1500 + text.length * 90); // securite si le navigateur ne signale pas la fin
+  } catch (e) { done(); console.warn(e); toast('Lecture vocale impossible : vérifie qu\'une voix française est installée'); }
 }
 // iPhone : la voix doit etre « debloquee » par un geste de l'utilisateur
 function unlockSpeech() { try { if (!nativeTTS() && globalThis.speechSynthesis && !unlockSpeech.done) { speechSynthesis.speak(new SpeechSynthesisUtterance(' ')); unlockSpeech.done = true; } } catch { /* */ } }
@@ -1396,7 +1425,7 @@ function chatSave(m) { try { localStorage.setItem('bs_chat', JSON.stringify(m.sl
 function viewChat() {
   state.chat ||= chatLoad();
   if (!state.chat.length) state.chat.push({ who: 'bot', html: chatHelp(true) });
-  $view.innerHTML = `<div class="chat-head row" style="gap:8px"><span class="robot-big">${ROBOT}</span><div class="grow"><b>Assistant IA</b><div class="small muted">Gratuit · répond avec les pronostics de l'appli</div></div><button class="btn sm secondary" id="chat-voice" aria-label="Voix">${voiceOn() ? '🔊 Voix' : '🔇 Muet'}</button><button class="btn sm secondary" id="chat-clear">Effacer</button></div>
+  $view.innerHTML = `<div class="chat-head row" style="gap:10px">${BOT_AVATAR}<div class="grow" style="min-width:0"><b>Assistant IA</b><div class="small muted" id="bot-status">Gratuit · répond avec les pronostics de l'appli</div></div><button class="btn sm secondary" id="chat-voice" aria-label="Voix">${voiceOn() ? '🔊 Voix' : '🔇 Muet'}</button><button class="btn sm secondary" id="chat-clear">Effacer</button></div>
     <div id="chat-log" class="chat-log">${state.chat.map(chatBubble).join('')}</div>
     <div class="chat-bar"><div class="chips scroll" id="chat-sug">${CHAT_SUGGEST.map(t => `<button class="chip" data-sug="${esc(t)}">${esc(t)}</button>`).join('')}</div>
       <form id="chat-form" class="row" style="gap:8px"><button type="button" class="btn secondary" id="chat-mic" aria-label="Parler">🎤</button><input id="chat-in" class="grow" placeholder="Écris ou touche 🎤 pour parler" autocomplete="off" enterkeyhint="send"><button class="btn" id="chat-send" aria-label="Envoyer">➤</button></form></div>`;
@@ -1410,21 +1439,25 @@ function viewChat() {
     state.chat.push(wait);
     log.innerHTML = state.chat.map(chatBubble).join(''); scrollEnd();
     let html;
+    setAvatar('thinking');
     try { html = await chatAnswer(text); } catch (e) { console.error(e); html = `Désolé, je n'ai pas pu calculer la réponse (${esc(e.message || e)}). Vérifie ta connexion et réessaie.`; }
     wait.html = html; chatSave(state.chat.filter(m => !m.temp));
     if (!document.getElementById('chat-log')) return; // page quittee
     log.innerHTML = state.chat.map(chatBubble).join(''); bindChat(log); scrollEnd();
+    setAvatar('idle');
     if (voiceOn()) { const last = log.querySelector('.msg.bot:last-of-type') || [...log.querySelectorAll('.msg.bot')].pop(); if (last) speak(speechFrom(last)); }
   };
   const mic = document.getElementById('chat-mic');
   mic.onclick = async () => {
     if (voiceOn()) unlockSpeech();
     await stopSpeak();
+    setAvatar('listening');
     if (mic.classList.contains('on')) { state.recog?.stop(); return; }
     try {
       const said = await listenVoice((on) => { mic.classList.toggle('on', on); mic.textContent = on ? '⏺' : '🎤'; const i = document.getElementById('chat-in'); if (i) i.placeholder = on ? 'Je t\'écoute… parle maintenant' : 'Écris ou touche 🎤 pour parler'; });
+      setAvatar('idle');
       if (said) send(said); else toast('Je n\'ai rien entendu, réessaie');
-    } catch (e) { toast(e.message || 'Micro indisponible'); }
+    } catch (e) { setAvatar('idle'); toast(e.message || 'Micro indisponible'); }
   };
   document.getElementById('chat-voice').onclick = (e) => {
     const on = !voiceOn(); try { localStorage.setItem('bs_voice', on ? '1' : '0'); } catch { /* */ }
