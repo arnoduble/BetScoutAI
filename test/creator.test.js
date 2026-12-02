@@ -45,3 +45,15 @@ test('sous-coupons « garder 60 % des matchs » : 10 sous-coupons differents de 
     assert.ok(r.pAny > main.p);
   }
 });
+
+test('dose de hasard : 0 % plus sur, 100 % hasard pur, couverture toujours complete', () => {
+  const big = [];
+  for (let m = 0; m < 20; m++) { const p = 0.4 + (m % 9) * 0.06; big.push(mk('h' + m, '1', p, 0.95 / p)); }
+  const main = targetCoupon(big, { n: 20, markets: '1n2' });
+  const avg = (r) => r.subs.reduce((a, s) => a + Math.log(s.p), 0) / r.subs.length;
+  const r0 = subCouponsKeep(main.picks, 0.6, 10, { hasard: 0 }), r1 = subCouponsKeep(main.picks, 0.6, 10, { hasard: 1 });
+  assert.ok(avg(r0) > avg(r1)); // sans hasard, les sous-coupons sont plus surs en moyenne
+  for (const r of [r0, r1, subCouponsKeep(main.picks, 0.6, 10, { hasard: 0.5, seed: 77 })]) { assert.equal(r.subs.length, 10); assert.equal(r.covered, 20); }
+  const a = subCouponsKeep(main.picks, 0.6, 10, { hasard: 0.5, seed: 1 }), b = subCouponsKeep(main.picks, 0.6, 10, { hasard: 0.5, seed: 2 });
+  assert.notDeepEqual(a.subs.map(s => s.keep.join()), b.subs.map(s => s.keep.join())); // nouveau tirage = autres sous-coupons
+});

@@ -963,7 +963,7 @@ const CR_MARKETS = [['1n2', '1N2'], ['dc', '1N2 + double chance'], ['all', 'Tous
 function renderCreator(cands) {
   const box = document.getElementById('creator'); if (!box) return;
   const cr = state.creator ||= {};
-  cr.n ||= 10; cr.mk ||= '1n2'; cr.mode ||= 'keep60'; if (cr.target === undefined) cr.target = null;
+  cr.n ||= 10; cr.mk ||= '1n2'; cr.mode ||= 'keep60'; if (cr.target === undefined) cr.target = null; if (cr.hasard == null) cr.hasard = 0.4; cr.seed ||= 4242;
   const nMatches = new Set(cands.map(c => c.key)).size;
   const chips = (list, cur, attr) => `<div class="chips" style="flex-wrap:wrap">${list.map(([k, l]) => `<button class="chip ${cur === k ? 'on' : ''}" ${attr}="${k}">${l}</button>`).join('')}</div>`;
   box.innerHTML = `<div class="card"><b>🛠️ Créer mon coupon</b>
@@ -972,11 +972,18 @@ function renderCreator(cands) {
     <div class="grid2"><div class="field"><label>Nombre d'équipes</label><select id="cr-n">${Array.from({ length: 39 }, (_, i) => i + 2).map(v => `<option ${v === cr.n ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
     <div class="field"><label>Cote recherchée</label><input id="cr-t" inputmode="decimal" placeholder="facultatif" value="${cr.target ? String(cr.target).replace('.', ',') : ''}"></div></div>
     <div class="field"><label>Sous-coupons</label>${chips(CR_MODES, cr.mode, 'data-crmode')}</div>
+    <div class="field" id="cr-hz-f" ${cr.mode.startsWith('keep') ? '' : 'hidden'}><label>Dose de hasard : <b id="cr-hz-v">${Math.round(cr.hasard * 100)} %</b></label>
+      <input type="range" id="cr-hz" min="0" max="100" step="10" value="${Math.round(cr.hasard * 100)}" style="width:100%">
+      <div class="row between small muted"><span>0 % : les plus sûrs</span><span>100 % : hasard pur</span></div>
+      <div class="small muted">Un peu de hasard protège contre les favoris qui déçoivent : les sous-coupons ne gardent pas tous les mêmes favoris.</div></div>
     <button class="btn block" id="cr-go">Générer mes coupons</button>
     <div class="small muted" style="margin-top:6px">${nMatches} matchs disponibles sur la période choisie en haut. ${cr.n > nMatches ? '<b style="color:var(--red)">Pas assez de matchs : élargis la période (7 jours) ou ajoute des championnats.</b>' : ''}</div></div>
     <div id="cr-out"></div>`;
   box.querySelectorAll('[data-crmk]').forEach(b => b.onclick = () => { cr.mk = b.dataset.crmk; cr.main = null; renderCreator(cands); });
-  box.querySelectorAll('[data-crmode]').forEach(b => b.onclick = () => { cr.mode = b.dataset.crmode; box.querySelectorAll('[data-crmode]').forEach(x => x.classList.toggle('on', x === b)); if (cr.main) showCreator(); });
+  box.querySelectorAll('[data-crmode]').forEach(b => b.onclick = () => { cr.mode = b.dataset.crmode; box.querySelectorAll('[data-crmode]').forEach(x => x.classList.toggle('on', x === b)); document.getElementById('cr-hz-f').hidden = !cr.mode.startsWith('keep'); if (cr.main) showCreator(); });
+  const hz = document.getElementById('cr-hz');
+  hz.oninput = () => { document.getElementById('cr-hz-v').textContent = hz.value + ' %'; };
+  hz.onchange = () => { cr.hasard = +hz.value / 100; if (cr.main) showCreator(); };
   document.getElementById('cr-go').onclick = () => {
     cr.n = +document.getElementById('cr-n').value;
     const raw = document.getElementById('cr-t').value.trim();
@@ -993,7 +1000,7 @@ function showCreator() {
   const m = cr.main;
   if (!m || m.picks.length < 3) { out.innerHTML = '<div class="empty">Pas assez de matchs sur cette période : élargis la période (7 jours) ou ajoute des championnats.</div>'; return; }
   const keepMode = cr.mode.startsWith('keep');
-  const sc = keepMode ? subCouponsKeep(m.picks, cr.mode === 'keep60' ? 0.6 : 0.5, 10) : subCoupons(m.picks, cr.mode === 'p60' ? 0.6 : 0.5, 10);
+  const sc = keepMode ? subCouponsKeep(m.picks, cr.mode === 'keep60' ? 0.6 : 0.5, 10, { hasard: cr.hasard, seed: cr.seed }) : subCoupons(m.picks, cr.mode === 'p60' ? 0.6 : 0.5, 10);
   state.crSubs = sc.subs.map(s => s.keep.map(i => m.picks[i]));
   const nameOf = (c) => `${short(c.fixture.home)} - ${short(c.fixture.away)}`;
   const line = (c) => `<div class="small ellipsis">• ${esc(nameOf(c))} : <b>${esc(c.market.label)}</b> @ ${c.estimated ? '~' : ''}${fmtOdds(c.odds)} <span class="muted">(${pct(prudentP(c))})</span></div>`;
@@ -1006,7 +1013,8 @@ function showCreator() {
       ${m.reached ? '' : `<div class="small" style="color:var(--amber)">Cote ${fmtOdds(cr.target)} difficile à atteindre : voici le plus proche.</div>`}
       <details${m.picks.length <= 8 ? ' open' : ''}><summary class="small" style="margin:6px 0;font-weight:700">Voir les ${m.picks.length} sélections</summary>${m.picks.map(selRow).join('')}</details>
       <button class="btn block mt" data-cruse="main">Utiliser le coupon principal</button></div>
-    <h3>${title}</h3>
+    <div class="row between" style="align-items:center"><h3 style="margin:14px 0 8px">${title}</h3>${keepMode ? '<button class="btn sm secondary" id="cr-reroll">🎲 Nouveau tirage</button>' : ''}</div>
+    ${keepMode ? `<div class="small muted" style="margin-bottom:6px">Dose de hasard : ${Math.round(cr.hasard * 100)} % · tirage n° ${cr.seed % 1000}</div>` : ''}
     ${sc.subs.length ? `<div class="card small">Chance qu'<b>au moins un</b> sous-coupon passe : <b>${chance(sc.pAny)}</b>, contre ${chance(m.p)} pour le coupon principal.${keepMode ? ` Chaque match est retiré d'au moins un sous-coupon : un seul match perdu ne fait pas tout tomber.` : ''} Si tu joues les 10, un seul sous-coupon gagnant ne rembourse pas toujours les 10 mises.</div>` : ''}
     ${sc.subs.length ? sc.subs.map((s, i) => `<div class="card">
       <div class="row between"><div><b>Sous-coupon ${i + 1}</b><div class="small muted">${s.keep.length} matchs · ${s.removed.length} retirés</div></div><div style="text-align:right"><span class="odd">${fmtOdds(s.odds)}</span><div class="small" style="color:var(--accent)">chance ${chance(s.p)}</div></div></div>
@@ -1020,6 +1028,7 @@ function showCreator() {
     const idx = state.leagues[code]?.data.fixtures.findIndex(f => matchKey(code, f) === k);
     if (idx >= 0) location.hash = `#/match/${code}/${idx}`;
   });
+  document.getElementById('cr-reroll')?.addEventListener('click', () => { cr.seed = 1 + Math.floor(Math.random() * 2e9); showCreator(); toast('Nouveau tirage 🎲'); });
   out.querySelectorAll('[data-cruse]').forEach(b => b.onclick = () => {
     const list = b.dataset.cruse === 'main' ? m.picks : state.crSubs[+b.dataset.cruse];
     store.saveCoupon(list.map(toSelection)); updateBadge(); toast('Coupon prêt'); location.hash = '#/coupon';

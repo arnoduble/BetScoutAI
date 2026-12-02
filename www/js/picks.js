@@ -343,12 +343,14 @@ function anyWins(picks, subs, T = 20000) {
  * Tirage au hasard qui favorise les matchs les plus surs, puis choix de 10 sous-coupons differents
  * de facon a ce que chaque match soit retire d'au moins un sous-coupon (une erreur ne fait pas tout tomber).
  */
-export function subCouponsKeep(picks, keep = 0.6, k = 10) {
+export function subCouponsKeep(picks, keep = 0.6, k = 10, { hasard = 0.4, seed: seed0 = 4242 } = {}) {
+  // hasard = 0 : on favorise au maximum les matchs les plus surs ; 1 : hasard pur (tous les matchs ont la meme chance d'etre gardes)
+  const h = Math.max(0, Math.min(1, hasard));
   const n = picks.length, m = Math.max(2, Math.min(n - 1, Math.round(n * keep)));
   if (n < 3) return { subs: [], pAny: 0, size: m };
   const lp = picks.map(c => Math.log(prudentP(c)));
-  let seed = 4242; const rnd = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
-  const w = picks.map(c => Math.pow(prudentP(c), 3));
+  let seed = Math.abs(Math.floor(seed0)) % 2147483647 || 1; const rnd = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
+  const w = picks.map(c => Math.pow(prudentP(c), 4 * (1 - h)));
   const seen = new Set(), pool = [];
   for (let t = 0; t < 4000 && pool.length < 1500; t++) {
     // tirage pondere sans remise (cle de Efraimidis-Spirakis)
@@ -358,7 +360,7 @@ export function subCouponsKeep(picks, keep = 0.6, k = 10) {
     seen.add(id);
     pool.push({ keep: keys, lp: keys.reduce((s, i) => s + lp[i], 0) });
   }
-  pool.sort((a, b) => b.lp - a.lp);
+  if (h < 1) pool.sort((a, b) => b.lp - a.lp);
   const chosen = [], removedOnce = new Set();
   const differ = (a, b) => { const A = new Set(a.keep); return b.keep.filter(i => !A.has(i)).length; };
   const minDiff = Math.max(1, Math.round((n - m) / 3));
@@ -369,7 +371,8 @@ export function subCouponsKeep(picks, keep = 0.6, k = 10) {
       if (chosen.includes(s) || chosen.some(c => differ(c, s) < minDiff)) continue;
       const K = new Set(s.keep);
       const gain = picks.reduce((g, _, i) => g + (!K.has(i) && !removedOnce.has(i) ? 1 : 0), 0);
-      const score = (s.lp - lpMin) / span + 0.12 * gain;
+      // dose savante : part de surete (proba du sous-coupon) + part de hasard + couverture des matchs
+      const score = (1 - h) * (s.lp - lpMin) / span + h * rnd() + 0.12 * gain;
       if (!best || score > best.score) best = { s, score };
     }
     if (!best) break;
