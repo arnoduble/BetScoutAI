@@ -75,6 +75,12 @@ export function parseQuery(text) {
   const out = { q, intent: 'help', n: null, target: null };
   const num = q.match(/\b(\d{1,2})\s*(matchs?|selections?|paris|equipes|events?|evenements?)\b/);
   if (num) out.n = Math.max(1, Math.min(30, +num[1]));
+  // « combine de 25 », « coupon de 12 », « ticket a 8 », « 30 selections »
+  const num2 = !num && q.match(/(?:combines?|coupons?|tickets?|selections?|combinaisons?) (?:de |a |avec )?(\d{1,2})\b(?! ?[.,]\d)/);
+  if (num2) out.n = Math.max(1, Math.min(30, +num2[1]));
+  out.nAsked = num ? +num[1] : num2 ? +num2[1] : null; // nombre demande (avant la limite de 30)
+  const simple = has(q, /\b(pari |paris |un |en )?simples?\b/) && !has(q, /simplement/);
+  if (simple && !out.n) out.n = 1;
   const mini = q.match(/cote (?:mini(?:mum|male)?|minimale|d au moins|au moins|superieure? a|plus de) (?:de |a )?(\d(?:[.,]\d{1,2})?)/);
   if (mini) out.minOdds = parseFloat(mini[1].replace(',', '.'));
   const cote = !mini && q.match(/cote (?:de |a |totale de |d environ |~)?(\d{1,3}(?:[.,]\d{1,2})?)/);
@@ -94,7 +100,7 @@ export function parseQuery(text) {
   else if (has(q, /btts|deux equipes marquent|2 equipes marquent|les deux marquent/)) out.intent = 'btts';
   else if (has(q, /value/)) out.intent = 'value';
   else if (has(q, /tipster|tips?\b/)) out.intent = 'tipster';
-  else if (has(q, /coupon|combine|ticket|combi\b/) || (out.n && has(q, /match|selection|pari|equipe/))) out.intent = 'coupon';
+  else if (has(q, /coupon|combine|ticket|combi\b|\bsimples?\b/) || (out.n && has(q, /match|selection|pari|equipe/))) out.intent = 'coupon';
   else if (has(q, /plus de 1.?5|\+ ?1.?5|over 1.?5|au moins 2 buts|1.5 buts/)) out.intent = 'o15';
   else if (has(q, /moins de 4.?5|- ?4.?5|under 4.?5|4.5 buts/)) out.intent = 'u45';
   else if (has(q, /\bnuls?\b|match nul|egalite/)) out.intent = 'draws';

@@ -61,3 +61,13 @@ test('assistant : guide de l appli, prenom, coupon parametre, fautes de frappe',
   assert.equal(findFixture('arsnal', fx), null);
   assert.equal(findFixture('arsnal', fx, { fuzzy: true }).home, 'Arsenal');
 });
+
+test('assistant : tailles de coupon de 1 (simple) a 30', () => {
+  assert.equal(parseQuery('combiné de 25').n, 25);
+  assert.equal(parseQuery('un combiné de 30').intent, 'coupon');
+  assert.equal(parseQuery('un combiné de 30').n, 30);
+  const s = parseQuery('je veux un pari simple'); assert.equal(s.intent, 'coupon'); assert.equal(s.n, 1);
+  assert.equal(parseQuery('Donne-moi une sélection de 30 sélections').n, 30);
+  const big = parseQuery('coupon de 40 matchs'); assert.equal(big.n, 30); assert.equal(big.nAsked, 40);
+  assert.equal(parseQuery('coupon cote 2,5').n, null);
+});
