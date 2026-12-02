@@ -9,6 +9,7 @@ import { predictHockey, calibrateTies, buildHockeyEngine, hockeyStandings, hocke
 import { fitBasket, predictBasket, buildBasketEngine, basketStandings, basketMarketName, backtestBasket } from './basket.js';
 import { fitTennis, predictTennis, buildTennisEngine, tennisRanking, tennisMarketName, backtestTennis } from './tennis.js';
 import { systemStats, systemReturn, montanteCoupon, montantePlan } from './systems.js';
+import { parseQuery, parseSport, periodRange, glossaryFor, findFixture, GLOSSARY } from './chat.js';
 import { cardModel, expectedCards, cornerModel, expectedCorners, buildEngine, jointProb, legProbs, autoCombi, COMBI_PROFILES, COMBI_MARGIN, settleCombi, legLabel } from './mycombi.js';
 
 const DAY = 86400000;
@@ -44,7 +45,7 @@ function renderSportBar(show, onTop = false) {
     if (b.dataset.sport === cur) return;
     const k = b.dataset.sport;
     store.saveSettings(k === 'mixte' ? { ...store.settings, topSport: 'mixte' } : { ...store.settings, sport: k, topSport: k });
-    state.league = null; state.top = null; state.analyse = { league: null, home: '', away: '', odds: {} }; state.sub = 'matchs';
+    state.league = null; state.top = null; state.topReset = Date.now(); state.analyse = { league: null, home: '', away: '', odds: {} }; state.sub = 'matchs';
     route();
   });
 }
@@ -162,11 +163,11 @@ function predictFixture(L, f) {
 function refitAll() {
   const s = store.settings;
   Object.values(state.leagues).forEach(L => { if (isTwoWay(L)) return; const fit = sportOf(L) === 'foot' && !L.data.league.cup ? fitModelShots : fitModel; L.model = fit(L.data.results, { halfLife: s.halfLife, refDate: Date.now(), ...L.fitExtra }); if (isHockey(L)) calibrateTies(L.model, L.data.results); });
-  state.top = null;
+  state.top = null; state.topReset = Date.now();
 }
 
 // ---------- routeur ----------
-const routes = { matchs: viewMatchs, match: viewMatch, top: viewTop, analyse: viewAnalyse, coupon: viewCoupon, suivi: viewSuivi };
+const routes = { matchs: viewMatchs, match: viewMatch, top: viewTop, analyse: viewAnalyse, coupon: viewCoupon, suivi: viewSuivi, chat: viewChat };
 async function route() {
   const parts = (location.hash.replace(/^#\/?/, '') || 'matchs').split('/').map(decodeURIComponent);
   const name = routes[parts[0]] ? parts[0] : 'matchs';
@@ -176,6 +177,7 @@ async function route() {
   window.scrollTo(0, 0);
   hideCombiBar();
   document.body.classList.remove('has-slip');
+  document.body.classList.toggle('on-chat', name === 'chat');
   try { await routes[name](...parts.slice(1)); }
   catch (e) { console.error(e); $view.innerHTML = errorBox(e); }
   updateBadge();
@@ -225,7 +227,7 @@ async function viewMatchs() {
   else { sub.innerHTML = info + loader('Backtest du modèle sur les matchs passes...'); await tick(); sub.innerHTML = info + renderPerformance(L); drawCurve(); }
   document.getElementById('refresh').onclick = async () => {
     sub.innerHTML = loader('Actualisation...');
-    try { await getLeague(code, true); state.top = null; viewMatchs(); toast('Données à jour'); } catch (e) { sub.innerHTML = errorBox(e); }
+    try { await getLeague(code, true); state.top = null; state.topReset = Date.now(); viewMatchs(); toast('Données à jour'); } catch (e) { sub.innerHTML = errorBox(e); }
   };
 }
 
@@ -758,9 +760,11 @@ function bindDetail(root = $view) {
 
 // ---------- TOP IA ----------
 /** Analyse les matchs a venir de tous les championnats suivis (resultat garde 30 min). */
-async function ensureTop(onProgress) {
-  const ts = topSport();
+async function ensureTop(onProgress, ts = topSport()) {
   if (state.top && state.top.sport === ts && Date.now() - state.top.t < 30 * 60000) return state.top;
+  // autre sport deja calcule (par l'assistant par exemple)
+  const other = state.topBySport?.[ts];
+  if (other && other.t >= (state.topReset || 0) && Date.now() - other.t < 30 * 60000) { if (ts === topSport()) state.top = other; return other; }
   const SPORT_CODES = { hockey: ['NHL'], basket: ['NBA'], tennis: ['ATP', 'WTA'] };
   const footCodes = store.settings.favorites.filter(c => !leagueByCode(c)?.sport);
   let codes = new Set(ts === 'mixte' ? [...footCodes, 'NHL', 'NBA', 'ATP', 'WTA'] : SPORT_CODES[ts] || footCodes);
@@ -779,8 +783,10 @@ async function ensureTop(onProgress) {
     }
   };
   await Promise.all([worker(), worker(), worker(), worker()]);
-  state.top = { t: Date.now(), entries, failed, sport: ts };
-  return state.top;
+  const res = { t: Date.now(), entries, failed, sport: ts };
+  (state.topBySport ||= {})[ts] = res;
+  if (ts === topSport()) state.top = res;
+  return res;
 }
 
 async function viewTop() {
@@ -1314,6 +1320,175 @@ function selRow(c, showEv = false) {
     <div style="text-align:right;flex:none"><span class="odd">${c.estimated ? '~' : ''}${fmtOdds(c.odds)}</span><div class="small ${c.market.p >= 0.75 ? '' : 'muted'}" style="${c.market.p >= 0.75 ? 'color:var(--accent)' : ''}">${pct(c.market.p)}${showEv ? ` · <span style="color:${c.ev >= 0 ? 'var(--accent)' : 'var(--red)'}">EV ${c.ev >= 0 ? '+' : ''}${pct(c.ev)}</span>` : ''}</div></div></div>`;
 }
 
+// ---------- ASSISTANT IA (gratuit, sans Internet ni cle) ----------
+const CHAT_SUGGEST = ['Les paris les plus sûrs aujourd\'hui', 'Fais-moi un coupon de 4 matchs', 'Coupon cote 3 demain', 'Matchs pièges', 'BTTS ce week-end', 'Le tipster du jour', 'C\'est quoi une montante ?'];
+const SPORT_NAME = { foot: 'football', hockey: 'hockey', basket: 'basket', tennis: 'tennis', mixte: 'tous les sports' };
+function chatLoad() { try { return JSON.parse(localStorage.getItem('bs_chat') || '[]'); } catch { return []; } }
+function chatSave(m) { try { localStorage.setItem('bs_chat', JSON.stringify(m.slice(-30))); } catch { /* */ } }
+
+function viewChat() {
+  state.chat ||= chatLoad();
+  if (!state.chat.length) state.chat.push({ who: 'bot', html: chatHelp(true) });
+  $view.innerHTML = `<div class="chat-head row" style="gap:8px"><span class="robot-big">${ROBOT}</span><div class="grow"><b>Assistant IA</b><div class="small muted">Gratuit · répond avec les pronostics de l'appli</div></div><button class="btn sm secondary" id="chat-clear">Effacer</button></div>
+    <div id="chat-log" class="chat-log">${state.chat.map(chatBubble).join('')}</div>
+    <div class="chat-bar"><div class="chips scroll" id="chat-sug">${CHAT_SUGGEST.map(t => `<button class="chip" data-sug="${esc(t)}">${esc(t)}</button>`).join('')}</div>
+      <form id="chat-form" class="row" style="gap:8px"><input id="chat-in" class="grow" placeholder="Pose ta question… ex. : analyse PSG Lyon" autocomplete="off" enterkeyhint="send"><button class="btn" id="chat-send" aria-label="Envoyer">➤</button></form></div>`;
+  const log = document.getElementById('chat-log');
+  const scrollEnd = () => { window.scrollTo(0, document.body.scrollHeight); };
+  bindChat(log); scrollEnd();
+  const send = async (text) => {
+    text = text.trim(); if (!text) return;
+    state.chat.push({ who: 'me', text });
+    const wait = { who: 'bot', html: '<span class="typing"><i></i><i></i><i></i></span>' };
+    state.chat.push(wait);
+    log.innerHTML = state.chat.map(chatBubble).join(''); scrollEnd();
+    let html;
+    try { html = await chatAnswer(text); } catch (e) { console.error(e); html = `Désolé, je n'ai pas pu calculer la réponse (${esc(e.message || e)}). Vérifie ta connexion et réessaie.`; }
+    wait.html = html; chatSave(state.chat.filter(m => !m.temp));
+    if (!document.getElementById('chat-log')) return; // page quittee
+    log.innerHTML = state.chat.map(chatBubble).join(''); bindChat(log); scrollEnd();
+  };
+  document.getElementById('chat-form').onsubmit = (e) => { e.preventDefault(); const i = document.getElementById('chat-in'); const t = i.value; i.value = ''; send(t); };
+  document.querySelectorAll('[data-sug]').forEach(b => b.onclick = () => send(b.dataset.sug));
+  document.getElementById('chat-clear').onclick = () => { state.chat = []; chatSave([]); viewChat(); };
+}
+const chatBubble = (m) => m.who === 'me' ? `<div class="msg me">${esc(m.text)}</div>` : `<div class="msg bot">${m.html}</div>`;
+
+function bindChat(log) {
+  log.querySelectorAll('[data-open]').forEach(a => a.onclick = () => {
+    const [code, k] = a.dataset.open.split('§');
+    const idx = state.leagues[code]?.data.fixtures.findIndex(f => matchKey(code, f) === k);
+    if (idx >= 0) location.hash = `#/match/${code}/${idx}`; else toast('Match introuvable : actualise les données');
+  });
+  log.querySelectorAll('[data-chatadd]').forEach(b => b.onclick = () => {
+    const list = state.chatPicks?.[b.dataset.chatadd];
+    if (!list) { toast('Repose la question pour retrouver ces paris'); return; }
+    list.forEach(c => store.addToCoupon(toSelection(c))); updateBadge();
+    b.textContent = '✓ Ajouté au coupon'; b.disabled = true; toast(`${list.length} pari${list.length > 1 ? 's' : ''} ajouté${list.length > 1 ? 's' : ''} au coupon`);
+  });
+  log.querySelectorAll('[data-sug]').forEach(b => b.onclick = () => { const i = document.getElementById('chat-in'); i.value = b.dataset.sug; document.getElementById('chat-form').requestSubmit(); });
+}
+
+function chatHelp(first) {
+  return `${first ? '<b>Salut ! Je suis l\'assistant IA de PronoBet.</b> ' : ''}Je réponds avec les calculs de l'appli. Tu peux me demander :
+    <ul class="small"><li>les <b>paris les plus sûrs</b> (aujourd'hui, demain, ce week-end…)</li><li>un <b>coupon</b> : « coupon de 5 matchs », « coupon cote 3 »</li>
+    <li>l'<b>analyse d'un match</b> : « analyse Chelsea Crystal Palace », « pronostic du PSG »</li><li>les <b>matchs pièges</b>, le <b>BTTS</b>, le <b>tipster</b>, les <b>+1,5 buts</b>, les <b>-4,5 buts</b>, les <b>nuls</b>, les <b>value bets</b></li>
+    <li>un autre sport : ajoute « hockey », « basket », « tennis » ou « mixte »</li><li>une <b>explication</b> : « c'est quoi le BTTS ? », « c'est quoi une montante ? »</li></ul>`;
+}
+
+/** Ajoute une liste de paris a la reponse, avec un bouton pour tout mettre au coupon */
+function chatPicksHtml(list, label = 'Tout ajouter au coupon') {
+  if (!list.length) return '';
+  const id = 'p' + Date.now() + Math.floor(Math.random() * 1000);
+  (state.chatPicks ||= {})[id] = list;
+  return `<div class="card chat-card">${list.map(c => selRow(c)).join('')}</div><button class="btn sm block" data-chatadd="${id}">＋ ${label}</button>`;
+}
+
+async function chatAnswer(text) {
+  const Q = parseQuery(text), q = Q.q;
+  if (Q.intent === 'hello') return chatHelp(true);
+  if (Q.intent === 'thanks') return 'Avec plaisir ! Bonne chance, et mise seulement ce que tu peux te permettre de perdre. 🍀';
+  if (Q.intent === 'glossary') {
+    const g = glossaryFor(q);
+    return g ? `<b>${esc(g.title)}</b><br>${esc(g.text)}` : `Je connais ces mots : ${GLOSSARY.map(x => esc(x[1].split(' (')[0])).join(', ')}. Demande par exemple « c'est quoi le BTTS ? ».`;
+  }
+  const sp = parseSport(q) || 'foot';
+  const per = periodRange(q);
+  const top = await ensureTop(null, sp);
+  const now = Date.now() + 5 * 60000;
+  const all = top.entries.filter(e => e.fixture.date > now);
+  // analyse d'un match cite
+  if (!['traps', 'btts', 'value', 'tipster', 'coupon'].includes(Q.intent) || Q.intent === 'unknown') {
+    const f = findFixture(text, all.map(e => e.fixture));
+    if (f) return chatMatch(all.find(e => e.fixture === f));
+  }
+  if (Q.intent === 'unknown') {
+    const f = findFixture(text, all.map(e => e.fixture));
+    if (f) return chatMatch(all.find(e => e.fixture === f));
+    return `Je n'ai pas bien compris 🤔. Si tu parles d'un match, écris le nom des deux équipes (ex. « analyse Chelsea Crystal Palace ») : je ne connais que les matchs à venir de tes championnats. Sinon essaie : ${CHAT_SUGGEST.slice(0, 4).map(t => `<button class="chip" data-sug="${esc(t)}">${esc(t)}</button>`).join(' ')}`;
+  }
+  if (Q.intent === 'help') return chatHelp(false);
+  const range = per || { from: now, to: now + 2 * DAY, label: 'dans les 48 h' };
+  const entries = all.filter(e => e.fixture.date >= range.from && e.fixture.date < range.to);
+  const where = `${range.label}${sp !== 'foot' ? ` (${SPORT_NAME[sp]})` : ''}`;
+  if (!entries.length) return `Je ne trouve aucun match ${esc(where)} dans tes championnats. Essaie une autre période (« demain », « cette semaine ») ou ajoute des championnats dans les réglages ⚙️.`;
+  const cands = candidates(entries);
+  switch (Q.intent) {
+    case 'safe': {
+      const list = safest(cands, 0.75).slice(0, Q.n || 5);
+      return list.length ? `Voici les ${list.length} paris les plus sûrs ${esc(where)} selon l'IA (une sélection par match) :${chatPicksHtml(list)}<div class="small muted">Plus la proba est haute, plus la cote est basse : combine-les avec modération.</div>`
+        : `Aucun pari à 75 % ou plus ${esc(where)}. Essaie une période plus longue.`;
+    }
+    case 'coupon': {
+      const n = Q.n || (Q.target ? 20 : 4), target = Q.target;
+      const pool = safest(cands, 0.7, 40);
+      const list = [];
+      let odds = 1, p = 1;
+      for (const c of pool) {
+        if (list.length >= n || (target && odds >= target)) break;
+        list.push(c); odds *= c.odds; p *= c.market.p;
+      }
+      if (list.length < 2) return `Pas assez de paris fiables ${esc(where)} pour faire un coupon. Essaie « cette semaine ».`;
+      const miss = target && odds < target * 0.95 ? `<div class="small" style="color:var(--amber)">Je n'ai pas assez de paris fiables pour atteindre la cote ${fmtOdds(target)} : voici le mieux possible.</div>` : '';
+      return `🎫 <b>Coupon de ${list.length} sélections</b> ${esc(where)} · cote <b>${fmtOdds(odds)}</b> · vraie chance de gagner <b>${pct(p, 1)}</b>${miss}${chatPicksHtml(list, 'Mettre ce coupon dans mon coupon')}
+        <div class="small muted">${p < 0.25 ? 'Chance faible : pense au pari système (onglet Coupon) pour couvrir 1 ou 2 erreurs.' : 'Vérifie les cotes sur Betclic avant de valider.'}</div>`;
+    }
+    case 'traps': {
+      const list = entries.filter(e => e.trap).sort((a, b) => b.trap.drift - a.trap.drift);
+      if (!list.length) return `Aucun match piège ${esc(where)} pour l'instant : aucune cote de favori n'a monté de 5 % ou plus. Les cotes bougent surtout la veille et le jour du match, repose la question plus tard.<br><span class="small muted">Rappel : l'appli ne peut pas prouver qu'un match est truqué ; une hausse de 15 % ou plus est seulement un signal anormal.</span>`;
+      return `⚠️ <b>${list.length} match${list.length > 1 ? 's' : ''} piège${list.length > 1 ? 's' : ''}</b> ${esc(where)} :` + list.map(e => `<div class="card chat-card" data-open="${esc(e.league + '§' + e.key)}"><b>${esc(e.fixture.home)} - ${esc(e.fixture.away)}</b> <span class="small muted">${esc(dayLabel(e.fixture.date))} ${tFmt.format(new Date(e.fixture.date))}</span><div class="small">${esc(e.trap.reasons[0])}</div></div>`).join('') + '<div class="small muted">Les paris sur la victoire de ces favoris sont déjà retirés des coupons IA.</div>';
+    }
+    case 'btts': {
+      if (sp !== 'foot' && sp !== 'mixte') return 'Le BTTS concerne seulement le football.';
+      const list = [];
+      for (const e of entries) { const b = bttsRule(e.pred); if (b?.ok) { const c = cands.find(x => x.key === e.key && x.market.id === 'BTTS_Y'); if (c) list.push(c); } }
+      list.sort((a, b) => b.market.p - a.market.p);
+      return list.length ? `Matchs où « les 2 équipes marquent : Oui » est plus sûr que la victoire du favori ${esc(where)} (règle testée : 61,6 % de réussite) :${chatPicksHtml(list.slice(0, 8))}<div class="small muted">Cotes estimées (~) : un BTTS Oui sous 1,60 rapporte peu.</div>`
+        : `Aucun match ne remplit la règle BTTS ${esc(where)} (BTTS ≥ 60 % et favori < 50 %).`;
+    }
+    case 'tipster': {
+      const list = tipsterPicks(cands, Q.n || 5);
+      return list.length ? `🤖 Les tips du Tipster IA ${esc(where)} (testé : 82 % de réussite) :${chatPicksHtml(list)}` : `Le Tipster ne trouve aucun pari assez sûr ${esc(where)}.`;
+    }
+    case 'value': {
+      const list = valueBets(cands, store.settings.valueEdge).slice(0, Q.n || 5);
+      return list.length ? `Value bets ${esc(where)} (proba IA supérieure à celle de la cote). ⚠️ Dans nos tests, ils n'ont pas été rentables : prudence.${chatPicksHtml(list)}` : `Aucun value bet ${esc(where)} (il faut les vraies cotes des bookmakers).`;
+    }
+    case 'o15': case 'u45': {
+      const id = Q.intent === 'o15' ? 'O1.5' : 'U4.5';
+      let list = cands.filter(c => c.market.id === id && (id !== 'O1.5' || (c.pred?.matrix?.[0]?.[0] ?? 0) < 0.04));
+      list = list.sort((a, b) => b.market.p - a.market.p).slice(0, Q.n || 6);
+      return list.length ? `${id === 'O1.5' ? '« Plus de 1,5 buts » (testé : ~85 % de réussite, matchs à risque de 0-0 écartés)' : '« Moins de 4,5 buts » (testé : ~89 % de réussite)'} ${esc(where)} :${chatPicksHtml(list)}` : `Rien trouvé ${esc(where)} (ce pari concerne le football).`;
+    }
+    case 'draws': {
+      const list = entries.filter(e => e.pred.final?.d).sort((a, b) => b.pred.final.d - a.pred.final.d).slice(0, 5);
+      if (!list.length) return `Pas de match nul possible ${esc(where)} dans ce sport.`;
+      return `Les matchs où l'IA voit le plus de chances de nul ${esc(where)}. Attention : même les plus probables ne dépassent guère 30-35 %, le nul reste très difficile à prévoir.` + list.map(e => `<div class="card chat-card" data-open="${esc(e.league + '§' + e.key)}"><b>${esc(e.fixture.home)} - ${esc(e.fixture.away)}</b> <span class="small muted">${esc(dayLabel(e.fixture.date))}</span><div class="small">Nul : <b>${pct(e.pred.final.d)}</b>${e.fixture.odds?.d ? ` · cote ${fmtOdds(e.fixture.odds.d)}` : ''}</div></div>`).join('');
+    }
+  }
+  return chatHelp(false);
+}
+
+function chatMatch(e) {
+  const f = e.fixture, p = e.pred, L = state.leagues[e.league], lg = leagueByCode(e.league);
+  const tip = mainTip(p), conf = p.final ? confidence(p) : null;
+  const cands = candidates([e]);
+  const best = safest(cands, 0.7, 3);
+  let html = `<b>${lg.flag} ${esc(f.home)} - ${esc(f.away)}</b><div class="small muted">${esc(lg.name)} · ${esc(dayLabel(f.date))} ${tFmt.format(new Date(f.date))}</div>`;
+  if (p.final && p.final.d != null) html += `<div style="margin-top:6px">1 : <b>${pct(p.final.h)}</b> · N : <b>${pct(p.final.d)}</b> · 2 : <b>${pct(p.final.a)}</b></div>`;
+  html += `<div>Pronostic IA : <b>${esc(tip.text)}</b> (${pct(tip.p)})${conf != null ? ` · confiance ${conf}/100` : ''}</div>`;
+  if (p.matrix && (p.sport || 'foot') === 'foot') {
+    const sc = topScores(p, 1)[0];
+    let o15 = 0, btts = 0; p.matrix.forEach((r, i) => r.forEach((x, j) => { if (i + j > 1) o15 += x; if (i > 0 && j > 0) btts += x; }));
+    html += `<div class="small">Buts attendus ${p.lh.toFixed(1)} - ${p.la.toFixed(1)} · score le plus probable ${sc.score} · +1,5 buts ${pct(o15)} · les 2 marquent ${pct(btts)} · risque de 0-0 ${pct(p.matrix[0][0])}</div>`;
+    const b = bttsRule(p); if (b?.ok) html += `<div class="small" style="color:var(--accent)">💡 BTTS Oui (${pct(b.pB)}) plus sûr que la victoire de ${esc(short(b.fav))} (${pct(b.pFav)}).</div>`;
+  }
+  if (e.trap) html += `<div class="small" style="color:var(--red)">⚠️ ${esc(e.trap.reasons[0])}</div>`;
+  html += best.length ? `<div style="margin-top:6px">Paris les plus sûrs sur ce match :</div>${chatPicksHtml(best, 'Ajouter ces paris au coupon')}` : '';
+  html += `<button class="btn sm secondary block" data-open="${esc(e.league + '§' + e.key)}" style="margin-top:6px">Voir la fiche complète</button>`;
+  return html;
+}
+
 // ---------- ANALYSE ----------
 async function viewAnalyse() {
   const a = state.analyse;
@@ -1583,7 +1758,7 @@ async function settleBets() {
   await settleSels(pending.flatMap(b => b.selections));
   pending.forEach(b => { b.status = betStatus(b); });
   store.saveBets(bets);
-  state.top = null;
+  state.top = null; state.topReset = Date.now();
 }
 
 const ICONS = {
@@ -1739,11 +1914,11 @@ function openSettings() {
     if (!n.favorites.length) n.favorites = ['F1'];
     const refit = n.halfLife !== s.halfLife;
     store.saveSettings(n);
-    if (refit) refitAll(); else state.top = null;
+    if (refit) refitAll(); else state.top = null; state.topReset = Date.now();
     closeSheet(); toast('Réglages enregistres'); route();
   };
   document.getElementById('s-diag').onclick = openDiagnostic;
-  document.getElementById('s-cache').onclick = () => { clearCache(); state.leagues = {}; state.top = null; toast('Cache vidé'); };
+  document.getElementById('s-cache').onclick = () => { clearCache(); state.leagues = {}; state.top = null; state.topReset = Date.now(); toast('Cache vidé'); };
   document.getElementById('s-reset').onclick = () => { store.saveSettings({ ...DEFAULT_SETTINGS }); refitAll(); closeSheet(); route(); };
 }
 async function openDiagnostic() {
@@ -1761,7 +1936,7 @@ async function openDiagnostic() {
     <p class="small muted">Fais une capture de cet écran si un test échoue : elle permet de trouver la cause.</p>
     <button class="btn block" id="d-retry">Vider le cache et recharger</button>`;
   body.querySelectorAll('[data-close]').forEach(b => b.onclick = closeSheet);
-  document.getElementById('d-retry').onclick = () => { clearCache(); state.leagues = {}; state.top = null; closeSheet(); route(); };
+  document.getElementById('d-retry').onclick = () => { clearCache(); state.leagues = {}; state.top = null; state.topReset = Date.now(); closeSheet(); route(); };
 }
 window.__diag = openDiagnostic;
 
