@@ -163,27 +163,46 @@ export const COMBI_PROFILES = [
  * et pas de selection redondante (qui ne change presque rien a la proba).
  */
 export function autoCombi(engine, minP = 0.4, maxLegs = 6) {
+  const cacheKey = minP + '|' + maxLegs;
+  if (engine._auto?.has(cacheKey)) return engine._auto.get(cacheKey);
   const single = legProbs(engine);
   const legs = [];
   const fams = new Set();
   let p = 1;
+  // calcul incremental : on garde seulement les cases encore compatibles avec les selections
+  // deja choisies, chaque candidat ne teste plus que son propre critere (meme resultat, bien plus rapide)
+  let aliveG = engine.cells || [], aliveC = engine.cm || [], aliveK = engine.km || [];
+  let pg = 1, pc = 1, pk = 1, chosenRed = false;
+  const sum = (arr, f) => { let t = 0; for (const x of arr) if (f(x)) t += x.p; return t; };
   for (let step = 0; step < maxLegs; step++) {
     let best = null;
     for (const d of engine.defs) {
       if (d.manual || fams.has(d.fam) || single[d.id] < 0.5) continue; // cartons : choix manuel uniquement
-      const np = jointProb(engine, [...legs, d.id]);
+      const kinds = (d.f ? 1 : 0) + (d.fc ? 1 : 0) + (d.fk ? 1 : 0) + (d.red ? 1 : 0);
+      let np;
+      if (!legs.length) np = single[d.id];
+      else if (kinds !== 1 || d.red || chosenRed) np = jointProb(engine, [...legs, d.id]);
+      else if (d.f) np = sum(aliveG, d.f) * pc * pk;
+      else if (d.fc) np = pg * sum(aliveC, x => d.fc(x.h, x.a)) * pk;
+      else np = pg * pc * sum(aliveK, x => d.fk(x.h, x.a));
       if (np < minP || np > p * 0.94) continue; // doit apporter de la cote (au moins +6 %)
       // on privilegie la selection la plus probable SACHANT les precedentes
       // (forte correlation = cote qui monte sans trop de risque en plus)
       const score = np / p;
-      if (!best || score > best.score) best = { id: d.id, fam: d.fam, np, score };
+      if (!best || score > best.score) best = { id: d.id, fam: d.fam, np, score, d };
     }
     if (!best) break;
     legs.push(best.id); fams.add(best.fam); p = best.np;
+    const d = best.d;
+    if (d.red) chosenRed = true;
+    if (d.f) { aliveG = aliveG.filter(d.f); pg = sum(aliveG, () => true); }
+    if (d.fc) { aliveC = aliveC.filter(x => d.fc(x.h, x.a)); pc = sum(aliveC, () => true); }
+    if (d.fk) { aliveK = aliveK.filter(x => d.fk(x.h, x.a)); pk = sum(aliveK, () => true); }
   }
-  if (legs.length < 2) return null;
   const naive = legs.reduce((x, id) => x * single[id], 1);
-  return { legs, p, naive, fair: 1 / p, est: Math.max(1.05, COMBI_MARGIN / p) };
+  const res = legs.length < 2 ? null : { legs, p, naive, fair: 1 / p, est: Math.max(1.05, COMBI_MARGIN / p) };
+  (engine._auto ||= new Map()).set(cacheKey, res);
+  return res;
 }
 
 /** Reglement d'une selection MyCombi sur un resultat (null = donnees manquantes). */

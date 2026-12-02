@@ -379,7 +379,7 @@ const EXTRA_MAP = {
   Austria: 'AUT', Switzerland: 'SWZ', Denmark: 'DNK', Poland: 'POL', Romania: 'ROU', Norway: 'NOR',
   Sweden: 'SWE', Brazil: 'BRA', Argentina: 'ARG', Mexico: 'MEX', USA: 'USA', Japan: 'JPN',
 };
-function extraCode(country) { return EXTRA_MAP[country] ?? null; }
+export function extraCode(country) { return EXTRA_MAP[country] ?? null; }
 
 // ---------- coupes d'Europe (ESPN) ----------
 const ESPN = 'https://site.api.espn.com/apis/site/v2/sports/soccer';
@@ -529,6 +529,22 @@ export async function loadPossession(force = false) {
     } catch { /* source suivante */ }
   }
   return c?.data || null;
+}
+
+// ---------- cotes d'ouverture (premiere cote vue, relevee toutes les 3 h par le site) ----------
+let openMemo = null;
+export async function loadOddsOpen(force = false) {
+  if (openMemo && !force && Date.now() - openMemo.t < 3600000) return openMemo.data;
+  const c = cacheGet('oddsopen');
+  if (c?.data && !force && Date.now() - c.t < 3 * 3600000) { openMemo = { t: Date.now(), data: c.data }; return c.data; }
+  const urls = isNative() ? ['https://arnoduble.github.io/BetScoutAI/data/odds-open.json'] : ['data/odds-open.json', 'https://arnoduble.github.io/BetScoutAI/data/odds-open.json'];
+  for (const u of urls) {
+    try {
+      const j = JSON.parse(await fetchText(u, 15000));
+      if (j?.m) { try { localStorage.setItem(CACHE_PREFIX + 'oddsopen', JSON.stringify({ t: Date.now(), data: j.m })); } catch { /* */ } openMemo = { t: Date.now(), data: j.m }; return j.m; }
+    } catch { /* source suivante */ }
+  }
+  return c?.data || {};
 }
 
 // ---------- compositions officielles et meilleurs buteurs (ESPN) ----------

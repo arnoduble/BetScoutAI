@@ -1,4 +1,4 @@
-import { LEAGUES, leagueByCode, loadLeague, loadFixtures, clearCache, diagnose, netLog, espnResults, loadPossession, espnLineup } from './data.js';
+import { LEAGUES, leagueByCode, loadLeague, loadFixtures, clearCache, diagnose, netLog, espnResults, loadPossession, espnLineup, loadOddsOpen } from './data.js';
 import { fitModel, fitModelShots, predict, possAdjust, lineupAdjust } from './model.js';
 import { computeMarkets, topScores, confidence, mainTip, kelly, settle, fairOdds, marketDefs } from './markets.js';
 import { standings, seasonStart, teamForm, teamTrends, headToHead, backtest } from './stats.js';
@@ -122,6 +122,7 @@ async function getLeague(code, force = false) {
   L.cards = sp === 'foot' && !data.league.cup ? cardModel(data.results) : null;
   // possession moyenne recente des equipes (football)
   if (sp === 'foot' && !data.league.cup) { try { L.poss = (await loadPossession())?.leagues?.[code] || null; } catch { L.poss = null; } }
+  if (sp === 'foot') { try { L.oddsOpen = await loadOddsOpen(); } catch { L.oddsOpen = {}; } recordOpenOdds(code, data.fixtures); }
   if (data.league.sport === 'hockey') calibrateTies(L.model, data.results);
   state.leagues[code] = L;
   return L;
@@ -263,6 +264,7 @@ function renderFixtures(L) {
       <div class="ev-odds ${two ? 'two' : ''}">${btn(ids[0], short(f.home), 0)}${two ? '' : btn(ids[1], 'Nul', 1)}${btn(ids[2], short(f.away), 2)}</div>${hk ? '<div class="small muted center" style="margin-top:4px">Temps réglementaire (60 min)</div>' : ''}
       ${(() => { const lu = state.lineups[key]; if (!lu?.published) return ''; const out = [...lu.home.rows.filter(r => r.status === 'out' && r.goals >= 3).map(r => `${r.name} (${esc(short(f.home))})`), ...lu.away.rows.filter(r => r.status === 'out' && r.goals >= 3).map(r => `${r.name} (${esc(short(f.away))})`)];
         return out.length ? `<div class="small center" style="margin-top:6px;color:var(--red)">⚠️ Buteur absent du onze : ${esc(out.join(', '))}</div>` : '<div class="small center muted" style="margin-top:6px">✅ Compositions publiées : meilleurs buteurs titulaires</div>'; })()}
+      ${(() => { const t = sp === 'foot' ? trapInfo(L, f, p) : null; return t ? `<div class="small center" style="margin-top:6px;color:${t.level > 1 ? 'var(--red)' : 'var(--amber)'};font-weight:700">⚠️ Match piège : ${esc(t.reasons[0].split(' : ')[0].split('.')[0])}</div>` : ''; })()}
       ${(() => { const b = sp === 'foot' ? bttsRule(p) : null; return b?.ok ? `<div class="small center" style="margin-top:6px;color:var(--accent)">💡 BTTS Oui ${pct(b.pB)} plus sûr que la victoire de ${esc(short(b.fav))} (${pct(b.pFav)})</div>` : ''; })()}
       ${sp === 'foot' && p.matrix?.[0]?.[0] >= 0.1 ? `<div class="small center" style="margin-top:6px;color:var(--red)">⚠️ Match fermé : risque de 0-0 ${pct(p.matrix[0][0])}</div>` : ''}
       <a class="ev-tip" href="#/match/${L.code}/${idx}"><span class="pill ${c >= 65 ? 'green' : c >= 45 ? 'amber' : 'red'}">${c}</span><span class="grow ellipsis">IA : <b>${esc(tip.text)}</b></span><b>${pct(tip.p)}</b></a>
@@ -540,6 +542,7 @@ function renderDetail(L, f) {
       <div class="small muted">Score le plus probable${p.sport === 'hockey' ? ' (60 min)' : ''} : <b style="color:var(--text)">${ts[0].score}</b> (${pct(ts[0].p, 1)})</div>
       ${p.sport !== 'hockey' ? `<div class="small muted">Risque de 0-0 : <b style="color:${M[0][0] >= 0.1 ? 'var(--red)' : M[0][0] < 0.04 ? 'var(--accent)' : 'var(--text)'}">${pct(M[0][0], 1)}</b>${M[0][0] >= 0.1 ? ' · match très fermé' : M[0][0] < 0.04 ? ' · match ouvert' : ''}</div>` : ''}
       ${L.poss && (L.poss[f.home] != null || L.poss[f.away] != null) ? `<div class="small muted">Possession moyenne : <b style="color:var(--text)">${Math.round(50 + (L.poss[f.home] ?? 0))} %</b> - <b style="color:var(--text)">${Math.round(50 + (L.poss[f.away] ?? 0))} %</b></div>` : ''}
+      ${(() => { const t = trapInfo(L, f, p); return t ? `<div class="warn" style="margin-top:6px"><b>⚠️ Match piège${t.level > 1 ? ' (risque fort)' : ''}</b>${t.reasons.map(r => `<div class="small" style="margin-top:4px">${esc(r)}</div>`).join('')}<div class="small" style="margin-top:4px">Les paris sur la victoire de ${esc(t.fav)} sont retirés des coupons IA.</div></div>` : ''; })()}
       ${(() => { const b = bttsRule(p); return b?.ok ? `<div class="small" style="color:var(--accent);margin-top:4px">💡 Conseil IA : match ouvert et favori incertain. <b>Les 2 équipes marquent : Oui</b> (${pct(b.pB)}) est plus sûr que la victoire de ${esc(short(b.fav))} (${pct(b.pFav)}).</div>` : ''; })()}
       ${cardInfo ? `<div class="small muted">Cartons attendus : <b style="color:var(--text)">${(cardInfo.kh + cardInfo.ka).toFixed(1)}</b> (${cardInfo.kh.toFixed(1)} - ${cardInfo.ka.toFixed(1)}) · rouge ${pct(cardInfo.pRed)}</div>` : ''}</div></div>
     ${!p.known ? '<div class="warn mt">Une des équipes a peu de matchs dans la base : prediction moins fiable.</div>' : ''}
@@ -770,7 +773,7 @@ async function ensureTop(onProgress) {
       const code = codes.shift();
       try {
         const L = await getLeague(code);
-        L.data.fixtures.forEach(f => entries.push({ league: code, fixture: f, pred: predictFixture(L, f), key: matchKey(code, f) }));
+        L.data.fixtures.forEach(f => { const pred = predictFixture(L, f); entries.push({ league: code, fixture: f, pred, key: matchKey(code, f), trap: trapInfo(L, f, pred) }); });
       } catch { failed.push(code); }
       onProgress?.(++done);
     }
@@ -789,6 +792,7 @@ async function viewTop() {
   $view.querySelectorAll('[data-range]').forEach(b => b.onclick = () => { state.topRange = +b.dataset.range; viewTop(); });
   $view.querySelectorAll('[data-tt]').forEach(b => b.onclick = () => { state.topTab = b.dataset.tt; viewTop(); });
   const box = document.getElementById('topc');
+  const token = state.topToken = (state.topToken || 0) + 1;
 
   await ensureTop((done) => { const el = document.getElementById('topc'); if (el && el.querySelector('.loader')) el.innerHTML = loader(`Analyse des championnats... ${done}`); });
   if (!document.getElementById('topc')) return;
@@ -800,6 +804,14 @@ async function viewTop() {
     box.innerHTML = `<div class="empty"><div class="big">😴</div><p>Aucun match trouvé sur cette période dans tes championnats.</p><p class="small">Élargis la période ou ajoute des championnats dans les réglages ⚙️.</p></div>`;
     return;
   }
+  // MyCombi : calcul par petits paquets pour ne jamais figer l'ecran (sinon Android ferme l'appli)
+  if (state.topTab === 'coupons' || state.topTab === 'mycombi') {
+    const profs = state.topTab === 'coupons' ? [COMBI_PROFILES[0]] : [COMBI_PROFILES.find(x => x.id === state.mcProfile) || COMBI_PROFILES[1]];
+    const ok = await warmCombis(entries, profs, (d, n) => { if (state.topToken === token && box.querySelector('.loader')) box.innerHTML = loader(`Calcul des MyCombi... ${Math.round(100 * d / n)} %`); }, () => state.topToken !== token);
+    if (!ok) return;
+  }
+  if (state.topToken !== token) return;
+  await new Promise(r => setTimeout(r));
   const cands = candidates(entries);
   const s = store.settings;
   let html = `<p class="small muted">${entries.length} matchs analysés dans ${new Set(entries.map(e => e.league)).size} championnats.</p>`;
@@ -894,6 +906,22 @@ async function viewTop() {
   });
 }
 
+/** Precalcule les MyCombi (gardes en memoire par le moteur), en rendant la main a l'ecran regulierement. */
+async function warmCombis(entries, profs, onProgress, cancelled) {
+  let last = performance.now();
+  for (let i = 0; i < entries.length; i++) {
+    const e = entries[i], L = state.leagues[e.league];
+    if (L) { const eng = combiEngine(L, e.fixture, e.pred); profs.forEach(pr => autoCombi(eng, pr.minP, pr.maxLegs)); }
+    if (performance.now() - last > 40) {
+      onProgress?.(i + 1, entries.length);
+      await new Promise(r => setTimeout(r));
+      if (cancelled?.()) return false;
+      last = performance.now();
+    }
+  }
+  return true;
+}
+
 /** Meilleur MyCombi de chaque match pour un profil, tries par qualite. */
 function topCombis(entries, pr) {
   const out = [];
@@ -904,6 +932,50 @@ function topCombis(entries, pr) {
     if (cb && cb.fair >= 1.4) out.push({ e, cb, q: cb.p * Math.log(cb.fair) * (1 + 0.05 * cb.legs.length) });
   }
   return out.sort((a, b) => b.q - a.q);
+}
+
+// ---------- MATCHS PIEGES ----------
+// Premiere cote vue par l'appli (en plus du releve du site toutes les 3 h)
+function recordOpenOdds(code, fixtures) {
+  let m; try { m = JSON.parse(localStorage.getItem('bs_oddsopen') || '{}'); } catch { m = {}; }
+  const now = Date.now(); let changed = false;
+  for (const [k, v] of Object.entries(m)) if (!(v.d0 > now - 2 * DAY)) { delete m[k]; changed = true; }
+  for (const f of fixtures || []) {
+    if (!(f.odds?.h > 1 && f.odds?.a > 1)) continue;
+    const k = matchKey(code, f);
+    if (!m[k]) { m[k] = { h: f.odds.h, d: f.odds.d, a: f.odds.a, t: now, d0: f.date }; changed = true; }
+  }
+  if (changed) try { localStorage.setItem('bs_oddsopen', JSON.stringify(m)); } catch { /* stockage plein */ }
+}
+function openOdds(L, f) {
+  const k = matchKey(L.code, f);
+  let loc; try { loc = JSON.parse(localStorage.getItem('bs_oddsopen') || '{}')[k]; } catch { /* */ }
+  const site = L.oddsOpen?.[k];
+  return site && loc ? (site.t <= loc.t ? site : loc) : site || loc || null;
+}
+/**
+ * Signaux d'alerte, testes sur 2 006 favoris (cote <= 1,80, 16 championnats) :
+ *  - cote du favori en hausse d'au moins 5 % : il gagne 57,8 % contre 66,7 % sinon ;
+ *    au moins 8 % : 50,7 %. Le marche sait souvent quelque chose (blessure, rotation, info...).
+ *  - IA plus optimiste que les bookmakers d'au moins 3 points : 50 a 60 % contre 59 a 75 %.
+ */
+function trapInfo(L, f, p) {
+  if (!L || (p.sport && p.sport !== 'foot') || !p.final) return null;
+  const o = f.odds || {}; if (!(o.h > 1 && o.a > 1)) return null;
+  const favH = o.h <= o.a, oFav = favH ? o.h : o.a;
+  if (oFav > 2.2) return null; // pas de vrai favori
+  const fav = favH ? f.home : f.away, reasons = [];
+  let level = 0;
+  const op = openOdds(L, f), oOpen = op ? (favH ? op.h : op.a) : null;
+  const drift = oOpen ? oFav / oOpen - 1 : 0;
+  if (drift >= 0.15) { level = 2; reasons.push(`Mouvement de cote anormal : ${fav} est passé de ${fmtOdds(oOpen)} à ${fmtOdds(oFav)} (+${Math.round(drift * 100)} %). Évite ce match.`); }
+  else if (drift >= 0.08) { level = 2; reasons.push(`La cote de ${fav} monte fort : ${fmtOdds(oOpen)} → ${fmtOdds(oFav)} (+${Math.round(drift * 100)} %). Dans le test, ces favoris ne gagnaient que 51 % du temps.`); }
+  else if (drift >= 0.05) { level = 1; reasons.push(`La cote de ${fav} monte : ${fmtOdds(oOpen)} → ${fmtOdds(oFav)} (+${Math.round(drift * 100)} %). Le marché doute (blessure, rotation, info…).`); }
+  if (p.model && p.market && (favH ? p.model.h - p.market.h : p.model.a - p.market.a) >= 0.03) {
+    level = Math.max(level, 1);
+    reasons.push(`L'IA est plus optimiste que les bookmakers sur ${fav} : ils voient peut-être quelque chose que les statistiques ignorent.`);
+  }
+  return level ? { level, fav, favH, drift, oOpen, reasons } : null;
 }
 
 // ---------- REGLE BTTS ----------

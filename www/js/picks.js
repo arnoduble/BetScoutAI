@@ -21,11 +21,17 @@ export function bookOdds(mk) {
  * entries = [{ league, fixture, pred, key }]
  * Renvoie les candidats (1 ligne par marche) enrichis de la cote et de l'EV.
  */
+const FAV_H = new Set(['1', '1X', '12', 'DNB1', '1_O15', '1X_U35', '1X_O15', 'AH1-1', 'AH1+1', 'WTN_H', 'CS_H', 'HT1']);
+const FAV_A = new Set(['2', 'X2', '12', 'DNB2', '2_O15', 'X2_U35', 'X2_O15', 'AH2-1', 'AH2+1', 'WTN_A', 'CS_A', 'HT2']);
+const favMarket = (id, favH) => (favH ? FAV_H : FAV_A).has(id);
+
 export function candidates(entries) {
   const out = [];
   for (const e of entries) {
     const mks = computeMarkets(e.pred, e.fixture.odds || {});
     for (const mk of mks) {
+      // match piege : pas de pari sur la victoire du favori (les paris sur les buts restent)
+      if (e.trap && favMarket(mk.id, e.trap.favH)) continue;
       const { odds, estimated } = bookOdds(mk);
       out.push({ ...e, market: mk, odds, estimated, ev: expectedValue(mk.p, odds) });
     }
