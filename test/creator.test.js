@@ -57,3 +57,18 @@ test('dose de hasard : 0 % plus sur, 100 % hasard pur, couverture toujours compl
   const a = subCouponsKeep(main.picks, 0.6, 10, { hasard: 0.5, seed: 1 }), b = subCouponsKeep(main.picks, 0.6, 10, { hasard: 0.5, seed: 2 });
   assert.notDeepEqual(a.subs.map(s => s.keep.join()), b.subs.map(s => s.keep.join())); // nouveau tirage = autres sous-coupons
 });
+
+test('cote minimum et matchs a fort risque de nul', () => {
+  const list = [];
+  for (let m = 0; m < 12; m++) {
+    const ph = 0.35 + m * 0.04, pd = m % 3 === 0 ? 0.31 : 0.24;
+    const pred = { final: { h: ph, d: pd, a: 1 - ph - pd } };
+    for (const [id, p] of [['1', ph], ['X', pd], ['2', 1 - ph - pd]]) list.push({ ...mk('d' + m, id, p, 0.95 / p), pred });
+  }
+  const c = targetCoupon(list, { n: 12, markets: '1n2', minOdds: 1.6 });
+  assert.ok(c.picks.every(x => x.odds >= 1.6));
+  assert.ok(c.picks.every(x => x.market.id === '1')); // jamais l'outsider a la place d'un favori trop peu cote
+  const d = targetCoupon(list, { n: 12, markets: '1n2', minOdds: 1.6, avoidDraw: true });
+  assert.ok(d.picks.every(x => x.pred.final.d < 0.28));
+  assert.ok(d.picks.length < c.picks.length);
+});

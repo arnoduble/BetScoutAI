@@ -223,15 +223,27 @@ export const CREATOR_MARKETS = {
   '1n2': new Set(['1', 'X', '2', 'HK_1', 'HK_X', 'HK_2', 'BK_ML1', 'BK_ML2', 'TN_W1', 'TN_W2']),
   dc: new Set(['1', 'X', '2', '1X', 'X2', '12', 'HK_1', 'HK_X', 'HK_2', 'HK_1X', 'HK_X2', 'HK_12', 'BK_ML1', 'BK_ML2', 'TN_W1', 'TN_W2']),
 };
-export function targetCoupon(cands, { n = 5, target = null, minP = 0.45, markets = 'all' } = {}) {
+/** Probabilite de nul de l'IA quand elle est elevee (>= 28 %), sinon null.
+ *  Teste sur 5 675 matchs : IA >= 28 % -> nul reel ~29 % (moyenne 25,5 %, IA < 22 % -> 16 %). */
+export const DRAW_ALERT = 0.28;
+export const drawRisk = (pred) => (pred?.final?.d != null && pred.final.d >= DRAW_ALERT ? pred.final.d : null);
+
+export function targetCoupon(cands, { n = 5, target = null, minP = 0.45, markets = 'all', minOdds = 1, avoidDraw = false } = {}) {
   const allowed = CREATOR_MARKETS[markets];
   if (allowed) minP = Math.min(minP, 0.2); // en 1N2 pur, le resultat le plus probable peut etre sous 45 %
   const byMatch = new Map();
   for (const c of cands) {
     if (allowed ? !allowed.has(c.market.id) : !isCouponMarket(c.market.id)) continue;
     if (c.odds < 1.03 || c.odds > 8 || prudentP(c) < minP) continue;
+    if (avoidDraw && drawRisk(c.pred)) continue; // match a fort risque de nul ecarte
     if (!byMatch.has(c.key)) byMatch.set(c.key, []);
     byMatch.get(c.key).push(c);
+  }
+  // cote minimum : en 1N2 sans cote recherchee, on garde le resultat le plus probable seulement s'il est assez cote
+  // (on ne remplace pas un favori trop peu cote par l'outsider) ; sinon on filtre les options
+  for (const [k, opts] of byMatch) {
+    const keep = allowed && !target ? [opts.reduce((b, o) => (!b || prudentP(o) > prudentP(b) ? o : b), null)].filter(o => o.odds >= minOdds) : opts.filter(o => o.odds >= minOdds);
+    if (keep.length) byMatch.set(k, keep); else byMatch.delete(k);
   }
   if (!byMatch.size) return null;
   if (!target) { // pas de cote recherchee : le pari le plus probable de chaque match, les matchs les plus surs

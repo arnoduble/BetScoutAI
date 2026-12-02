@@ -2,7 +2,7 @@ import { LEAGUES, leagueByCode, loadLeague, loadFixtures, clearCache, diagnose, 
 import { fitModel, fitModelShots, predict, possAdjust, lineupAdjust } from './model.js';
 import { computeMarkets, topScores, confidence, mainTip, kelly, settle, fairOdds, marketDefs } from './markets.js';
 import { standings, seasonStart, teamForm, teamTrends, headToHead, backtest } from './stats.js';
-import { candidates, safest, valueBets, PROFILES, buildCoupon, bookOdds, tipsterPicks, buildC10, C10_MIXES, targetCoupon, subCoupons, subCouponsKeep, prudentP } from './picks.js';
+import { candidates, safest, valueBets, PROFILES, buildCoupon, bookOdds, tipsterPicks, buildC10, C10_MIXES, targetCoupon, subCoupons, subCouponsKeep, prudentP, drawRisk } from './picks.js';
 import { store, matchKey, DEFAULT_SETTINGS } from './store.js';
 import { euroPriors, DOMESTIC_FOR_CUPS, sameClub } from './euro.js';
 import { predictHockey, calibrateTies, buildHockeyEngine, hockeyStandings, hockeyMarketName } from './hockey.js';
@@ -269,6 +269,7 @@ function renderFixtures(L) {
         return out.length ? `<div class="small center" style="margin-top:6px;color:var(--red)">⚠️ Buteur absent du onze : ${esc(out.join(', '))}</div>` : '<div class="small center muted" style="margin-top:6px">✅ Compositions publiées : meilleurs buteurs titulaires</div>'; })()}
       ${(() => { const t = sp === 'foot' ? trapInfo(L, f, p) : null; return t ? `<div class="small center" style="margin-top:6px;color:${t.level > 1 ? 'var(--red)' : 'var(--amber)'};font-weight:700">⚠️ Match piège : ${esc(t.reasons[0].split(' : ')[0].split('.')[0])}</div>` : ''; })()}
       ${(() => { const b = sp === 'foot' ? bttsRule(p) : null; return b?.ok ? `<div class="small center" style="margin-top:6px;color:var(--accent)">💡 BTTS Oui ${pct(b.pB)} plus sûr que la victoire de ${esc(short(b.fav))} (${pct(b.pFav)})</div>` : ''; })()}
+      ${sp === 'foot' && p.final?.d >= 0.28 ? `<div class="small center" style="margin-top:6px"><span class="draw-flag">🟰 Fort risque de match nul : ${pct(p.final.d)}</span></div>` : ''}
       ${sp === 'foot' && p.matrix?.[0]?.[0] >= 0.1 ? `<div class="small center" style="margin-top:6px;color:var(--red)">⚠️ Match fermé : risque de 0-0 ${pct(p.matrix[0][0])}</div>` : ''}
       <a class="ev-tip" href="#/match/${L.code}/${idx}"><span class="pill ${c >= 65 ? 'green' : c >= 45 ? 'amber' : 'red'}">${c}</span><span class="grow ellipsis">IA : <b>${esc(tip.text)}</b></span><b>${pct(tip.p)}</b></a>
     </div>`;
@@ -963,7 +964,7 @@ const CR_MARKETS = [['1n2', '1N2'], ['dc', '1N2 + double chance'], ['all', 'Tous
 function renderCreator(cands) {
   const box = document.getElementById('creator'); if (!box) return;
   const cr = state.creator ||= {};
-  cr.n ||= 10; cr.mk ||= '1n2'; cr.mode ||= 'keep60'; if (cr.target === undefined) cr.target = null; if (cr.hasard == null) cr.hasard = 0; // teste : 0 % donne le plus de sous-coupons gagnants cr.seed ||= 4242;
+  cr.n ||= 10; cr.mk ||= '1n2'; cr.mode ||= 'keep60'; if (cr.target === undefined) cr.target = null; if (cr.hasard == null) cr.hasard = 0; /* teste : 0 % donne le plus de sous-coupons gagnants */ cr.seed ||= 4242; if (cr.minOdds == null) cr.minOdds = 1.6; if (cr.avoidDraw == null) cr.avoidDraw = true;
   const nMatches = new Set(cands.map(c => c.key)).size;
   const chips = (list, cur, attr) => `<div class="chips" style="flex-wrap:wrap">${list.map(([k, l]) => `<button class="chip ${cur === k ? 'on' : ''}" ${attr}="${k}">${l}</button>`).join('')}</div>`;
   box.innerHTML = `<div class="card"><b>🛠️ Créer mon coupon</b>
@@ -971,6 +972,9 @@ function renderCreator(cands) {
     <div class="field"><label>Type de paris</label>${chips(CR_MARKETS, cr.mk, 'data-crmk')}</div>
     <div class="grid2"><div class="field"><label>Nombre d'équipes</label><select id="cr-n">${Array.from({ length: 39 }, (_, i) => i + 2).map(v => `<option ${v === cr.n ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
     <div class="field"><label>Cote recherchée</label><input id="cr-t" inputmode="decimal" placeholder="facultatif" value="${cr.target ? String(cr.target).replace('.', ',') : ''}"></div></div>
+    <div class="grid2"><div class="field"><label>Cote minimum par match</label><select id="cr-min">${[[1, 'Aucune'], [1.3, '1,30'], [1.5, '1,50'], [1.6, '1,60'], [1.8, '1,80'], [2, '2,00'], [2.5, '2,50'], [3, '3,00']].map(([v, l]) => `<option value="${v}" ${v === cr.minOdds ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+    <div class="field"><label>Matchs à risque de nul</label><label class="row small" style="gap:6px;font-weight:600;margin-top:10px"><input type="checkbox" id="cr-draw" ${cr.avoidDraw ? 'checked' : ''}> Les écarter (nul ≥ 28 %)</label></div></div>
+    <div class="small muted" style="margin:-4px 0 8px">En 1N2, un favori coté sous le minimum est retiré (l'IA ne le remplace pas par l'outsider). Testé : favori à 1,60 ou plus gagnant 47,6 % du temps sans les matchs à risque de nul, contre 43,3 % sur ces matchs.</div>
     <div class="field"><label>Sous-coupons</label>${chips(CR_MODES, cr.mode, 'data-crmode')}</div>
     <div class="field" id="cr-hz-f" ${cr.mode.startsWith('keep') ? '' : 'hidden'}><label>Dose de hasard : <b id="cr-hz-v">${Math.round(cr.hasard * 100)} %</b></label>
       <input type="range" id="cr-hz" min="0" max="100" step="10" value="${Math.round(cr.hasard * 100)}" style="width:100%">
@@ -990,7 +994,9 @@ function renderCreator(cands) {
     const t = raw ? parseFloat(raw.replace(',', '.')) : null;
     if (raw && !(t >= 1.2 && t <= 1e9)) { toast('Cote recherchée invalide'); return; }
     cr.target = t;
-    cr.main = targetCoupon(cands, { n: Math.min(cr.n, nMatches), target: t, markets: cr.mk });
+    cr.minOdds = +document.getElementById('cr-min').value; cr.avoidDraw = document.getElementById('cr-draw').checked;
+    cr.main = targetCoupon(cands, { n: Math.min(cr.n, nMatches), target: t, markets: cr.mk, minOdds: cr.minOdds, avoidDraw: cr.avoidDraw });
+    if (cr.main && cr.main.picks.length < cr.n) toast(`Seulement ${cr.main.picks.length} matchs remplissent tes critères`);
     showCreator();
   };
   if (cr.main) showCreator();
@@ -1003,12 +1009,12 @@ function showCreator() {
   const sc = keepMode ? subCouponsKeep(m.picks, cr.mode === 'keep60' ? 0.6 : 0.5, 10, { hasard: cr.hasard, seed: cr.seed }) : subCoupons(m.picks, cr.mode === 'p60' ? 0.6 : 0.5, 10);
   state.crSubs = sc.subs.map(s => s.keep.map(i => m.picks[i]));
   const nameOf = (c) => `${short(c.fixture.home)} - ${short(c.fixture.away)}`;
-  const line = (c) => `<div class="small ellipsis">• ${esc(nameOf(c))} : <b>${esc(c.market.label)}</b> @ ${c.estimated ? '~' : ''}${fmtOdds(c.odds)} <span class="muted">(${pct(prudentP(c))})</span></div>`;
+  const line = (c) => `<div class="small ellipsis">• ${esc(nameOf(c))} : <b>${esc(c.market.label)}</b> @ ${c.estimated ? '~' : ''}${fmtOdds(c.odds)} <span class="muted">(${pct(prudentP(c))})</span>${drawRisk(c.pred) ? ' <span class="draw-flag">🟰 nul ' + pct(drawRisk(c.pred)) + '</span>' : ''}</div>`;
   const chance = (p) => p >= 0.001 ? pct(p, p < 0.1 ? 1 : 0) : `1 sur ${Math.round(1 / p).toLocaleString('fr-FR')}`;
   const title = keepMode ? `10 sous-coupons de ${sc.size} matchs sur ${m.picks.length} (${cr.mode === 'keep60' ? '60' : '50'} % gardés)` : `10 sous-coupons à ${cr.mode === 'p60' ? 60 : 50} % de réussite ou plus`;
   const typ = CR_MARKETS.find(x => x[0] === cr.mk)[1];
   out.innerHTML = `<div class="card coupon-card" style="border-left-color:var(--brand)">
-      <div class="row between"><div><b>🎫 Coupon principal</b><div class="small muted">${m.picks.length} équipes · ${esc(typ)}${cr.target ? ` · cote recherchée ${fmtOdds(cr.target)}` : ''}</div></div>
+      <div class="row between"><div><b>🎫 Coupon principal</b><div class="small muted">${m.picks.length} équipes · ${esc(typ)}${cr.minOdds > 1 ? ` · cote ≥ ${fmtOdds(cr.minOdds)}` : ''}${cr.avoidDraw ? ' · sans risque de nul' : ''}${cr.target ? ` · cote recherchée ${fmtOdds(cr.target)}` : ''}</div></div>
       <div style="text-align:right"><span class="odd">${fmtOdds(m.odds)}</span><div class="small muted">chance ${chance(m.p)}</div></div></div>
       ${m.reached ? '' : `<div class="small" style="color:var(--amber)">Cote ${fmtOdds(cr.target)} difficile à atteindre : voici le plus proche.</div>`}
       <details${m.picks.length <= 8 ? ' open' : ''}><summary class="small" style="margin:6px 0;font-weight:700">Voir les ${m.picks.length} sélections</summary>${m.picks.map(selRow).join('')}</details>
@@ -1045,6 +1051,7 @@ function render1N2(entries, cands) {
   for (const e of list) {
     const { h, d, a } = e.pred.final, mx = Math.max(h, d, a);
     if (f1 === 'sure' && mx < 0.6) continue;
+    if (f1 === 'draw' && d < 0.28) continue;
     const hk = e.pred.sport === 'hockey' ? 'HK_' : '';
     let tip = mx === h ? '1' : mx === a ? '2' : 'X', tp = mx;
     if (mx < 0.5) { const dc = [['1X', h + d], ['X2', a + d], ['12', h + a]].sort((x, y) => y[1] - x[1])[0]; tip = dc[0]; tp = dc[1]; }
@@ -1055,11 +1062,11 @@ function render1N2(entries, cands) {
   state.rows1n2 = rows;
   const o = (e, k) => e.fixture.odds?.[k] > 1 ? fmtOdds(e.fixture.odds[k]) : '';
   const cell = (lbl, p, odd, on) => `<div class="p3 ${on ? 'on' : ''}"><small>${lbl}</small><b>${pct(p)}</b>${odd ? `<i>${odd}</i>` : ''}</div>`;
-  box.innerHTML = `<div class="chips">${[['all', 'Tous les matchs'], ['sure', 'Favori à 60 %+']].map(([k, l]) => `<button class="chip ${f1 === k ? 'on' : ''}" data-f1="${k}">${l}</button>`).join('')}</div>
-    <p class="small muted">Probabilités 1 (domicile), N (nul), 2 (extérieur) de l'IA, cote du bookmaker en dessous. Pronostic IA : le résultat le plus probable, ou la double chance quand aucun ne dépasse 50 %.</p>
+  box.innerHTML = `<div class="chips">${[['all', 'Tous les matchs'], ['sure', 'Favori à 60 %+'], ['draw', '🟰 Nul probable']].map(([k, l]) => `<button class="chip ${f1 === k ? 'on' : ''}" data-f1="${k}">${l}</button>`).join('')}</div>
+    <p class="small muted">🟰 = fort risque de nul (IA ≥ 28 % ; testé : nul réel ~29 % contre 25,5 % en moyenne). Probabilités 1 (domicile), N (nul), 2 (extérieur) de l'IA, cote du bookmaker en dessous. Pronostic IA : le résultat le plus probable, ou la double chance quand aucun ne dépasse 50 %.</p>
     ${byLeague.size ? [...byLeague].map(([code, items]) => { const lg = leagueByCode(code); return `<h3>${lg.flag} ${esc(lg.name)}</h3><div class="card">${items.map(x => `<div class="r1n2">
       <div class="grow" style="min-width:0" data-open="${esc(code + '§' + x.e.key)}"><div class="small muted">${esc(dayLabel(x.e.fixture.date))} ${tFmt.format(new Date(x.e.fixture.date))}</div><div class="ellipsis"><b>${esc(short(x.e.fixture.home))}</b> - <b>${esc(short(x.e.fixture.away))}</b></div>
-      <div class="small">Prono IA : <b style="color:var(--brand)">${x.tip}</b> (${pct(x.tp)})</div></div>
+      <div class="small">Prono IA : <b style="color:var(--brand)">${x.tip}</b> (${pct(x.tp)})</div>${x.d >= 0.28 ? `<span class="draw-flag">🟰 Nul probable ${pct(x.d)}</span>` : ''}</div>
       <div class="row" style="gap:4px;flex:none">${cell('1', x.h, o(x.e, 'h'), x.tip.includes('1'))}${cell('N', x.d, o(x.e, 'd'), x.tip.includes('X'))}${cell('2', x.a, o(x.e, 'a'), x.tip.includes('2'))}</div>
       ${x.c ? `<button class="add" data-a1n2="${x.idx}">+</button>` : ''}</div>`).join('')}</div>`; }).join('')
       : '<div class="empty">Aucun match sur cette période. Élargis la période en haut (7 jours).</div>'}`;
@@ -1438,7 +1445,7 @@ function selRow(c, showEv = false) {
   const lg = leagueByCode(c.league);
   return `<div class="sel" data-open="${esc(c.league + '§' + c.key)}"><div class="grow" style="min-width:0">
     <div class="small muted ellipsis">${lg.flag} ${esc(short(c.fixture.home))} - ${esc(short(c.fixture.away))} · ${esc(dayLabel(c.fixture.date))} ${tFmt.format(new Date(c.fixture.date))}</div>
-    <div class="ellipsis"><b>${esc(c.market.label)}</b></div></div>
+    <div class="ellipsis"><b>${esc(c.market.label)}</b></div>${drawRisk(c.pred) ? `<span class="draw-flag">🟰 Nul probable ${pct(drawRisk(c.pred))}</span>` : ''}</div>
     <div style="text-align:right;flex:none"><span class="odd">${c.estimated ? '~' : ''}${fmtOdds(c.odds)}</span><div class="small ${c.market.p >= 0.75 ? '' : 'muted'}" style="${c.market.p >= 0.75 ? 'color:var(--accent)' : ''}">${pct(c.market.p)}${showEv ? ` · <span style="color:${c.ev >= 0 ? 'var(--accent)' : 'var(--red)'}">EV ${c.ev >= 0 ? '+' : ''}${pct(c.ev)}</span>` : ''}</div></div></div>`;
 }
 

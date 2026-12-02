@@ -391,3 +391,4 @@ body.on-chat .chat-fab, body.has-slip .chat-fab { display: none; }
 .r1n2 .p3 i { display: block; font-size: 10px; font-style: normal; color: var(--muted); }
 .r1n2 .p3.on { background: var(--yellow); }
 .r1n2 .p3.on small, .r1n2 .p3.on i { color: #111; }
+.draw-flag { display: inline-block; margin-top: 3px; padding: 1px 7px; border-radius: 999px; background: #eef0ff; color: #3730a3; font-size: 11.5px; font-weight: 700; }
