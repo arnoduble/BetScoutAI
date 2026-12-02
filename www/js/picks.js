@@ -343,7 +343,7 @@ function anyWins(picks, subs, T = 20000) {
  * Tirage au hasard qui favorise les matchs les plus surs, puis choix de 10 sous-coupons differents
  * de facon a ce que chaque match soit retire d'au moins un sous-coupon (une erreur ne fait pas tout tomber).
  */
-export function subCouponsKeep(picks, keep = 0.6, k = 10, { hasard = 0.4, seed: seed0 = 4242 } = {}) {
+export function subCouponsKeep(picks, keep = 0.6, k = 10, { hasard = 0, seed: seed0 = 4242 } = {}) {
   // hasard = 0 : on favorise au maximum les matchs les plus surs ; 1 : hasard pur (tous les matchs ont la meme chance d'etre gardes)
   const h = Math.max(0, Math.min(1, hasard));
   const n = picks.length, m = Math.max(2, Math.min(n - 1, Math.round(n * keep)));
