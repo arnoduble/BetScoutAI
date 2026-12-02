@@ -7,9 +7,10 @@ android {
         applicationId "com.betscoutai.app"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        // numero de build GitHub Actions -> chaque APK peut s'installer par-dessus le precedent
-        versionCode((System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInteger())
-        versionName "1.0." + (System.getenv("GITHUB_RUN_NUMBER") ?: "0")
+        // numero de version = minutes ecoulees depuis nov. 2023 : toujours croissant, que l'APK
+        // vienne de GitHub Actions ou d'une compilation locale -> chaque APK s'installe par-dessus le precedent
+        versionCode((int) ((System.currentTimeMillis().intdiv(1000L) - 1700000000L).intdiv(60L)))
+        versionName "1.0." + (System.getenv("GITHUB_RUN_NUMBER") ?: "local")
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
