@@ -1478,6 +1478,7 @@ function speechFrom(el) {
   let t = (c.textContent || '')
     .replace(/[\u{1F1E6}-\u{1F1FF}\u{E0020}-\u{E007F}]/gu, '').replace(/\p{Extended_Pictographic}\uFE0F?/gu, '')
     .replace(/(^|\n)\s*1 : /g, '$1victoire domicile : ').replace(/· N : /g, ', nul : ').replace(/· 2 : /g, ', victoire extérieur : ')
+    .replace(/\b(\d{1,2}):(\d{2})\b/g, (m, h, mn) => `${+h} heure${+h > 1 ? 's' : ''}${mn === '00' ? '' : ' ' + mn}`)
     .replace(/→/g, ' passe à ').replace(/~/g, 'environ ').replace(/·/g, ', ')
     .replace(/(\d+(?:[.,]\d+)?) ?%/g, '$1 pour cent').replace(/\+ ?de /g, 'plus de ').replace(/- de /g, 'moins de ').replace(/\+(\d)/g, 'plus $1')
     .replace(/(\d)\.(\d)/g, '$1,$2').replace(/(\d) ?- ?(\d)/g, '$1 à $2').replace(/ - /g, ' contre ').replace(/\/100/g, ' sur 100')
@@ -1501,6 +1502,38 @@ function frVoice() {
   return webVoice;
 }
 try { globalThis.speechSynthesis?.addEventListener?.('voiceschanged', () => { webVoice = null; }); } catch { /* */ }
+// voix « naturelles » : voix neuronales / reseau (Google), ameliorees ou premium (iPhone)
+const NATURAL = /network|enhanced|premium|ameliore|amélioré|neural|natural|wavenet|online|siri|journey|studio/i;
+let voiceCache = null;
+async function frVoices() {
+  if (voiceCache) return voiceCache;
+  let list = [];
+  try {
+    if (nativeTTS()) {
+      const r = await globalThis.Capacitor.nativePromise('TextToSpeech', 'getSupportedVoices', {});
+      list = (r?.voices || []).map((x, i) => ({ idx: i, name: x.name || x.voiceURI || `voix ${i + 1}`, uri: x.voiceURI || '', lang: x.lang || '' }));
+    } else if (globalThis.speechSynthesis) {
+      let v = speechSynthesis.getVoices();
+      if (!v.length) { await new Promise(r => { const t = setTimeout(r, 1200); speechSynthesis.addEventListener?.('voiceschanged', () => { clearTimeout(t); r(); }, { once: true }); }); v = speechSynthesis.getVoices(); }
+      list = v.map(x => ({ name: x.name, uri: x.voiceURI, lang: x.lang, web: x }));
+    }
+  } catch { /* aucune liste */ }
+  voiceCache = list.filter(x => /^fr/i.test(x.lang)).map(x => {
+    const id = `${x.name} ${x.uri}`;
+    return { ...x, male: MALE_NAMES.test(id) && !FEMALE_NAMES.test(x.name), natural: NATURAL.test(id) };
+  });
+  return voiceCache;
+}
+const voiceLabel = (v) => `${v.name.replace(/^fr-fr-x-/i, '').slice(0, 28)}${v.male ? ' · homme' : ''}${v.natural ? ' · naturelle' : ''} (${v.lang})`;
+async function pickVoice() {
+  const list = await frVoices();
+  let want = ''; try { want = localStorage.getItem('bs_voice_name') || ''; } catch { /* */ }
+  if (want) { const v = list.find(x => x.name === want); if (v) return { v, chosen: true }; }
+  const score = (v) => (v.male ? 4 : 0) + (v.natural ? 2 : 0) + (/fr[-_]FR/i.test(v.lang) ? 1 : 0);
+  const best = [...list].sort((a, b) => score(b) - score(a))[0] || null;
+  return { v: best, chosen: false };
+}
+const voiceRate = () => { try { return +(localStorage.getItem('bs_voice_rate') || 0.95); } catch { return 0.95; } };
 let nativeVoice; // index de la voix d'homme Android (null = aucune)
 async function nativeMaleVoice() {
   if (nativeVoice !== undefined) return nativeVoice;
@@ -1542,16 +1575,18 @@ async function speak(text) {
   const done = () => { if (tok === avatarTok) setAvatar('idle'); };
   setAvatar('speaking');
   try {
+    const { v, chosen } = await pickVoice();
+    // voix d'homme trouvee ou choisie : ton naturel ; sinon voix legerement plus grave (sans exces : ca sonne faux)
+    const pitch = v && (v.male || chosen) ? 1.0 : 0.9;
     if (nativeTTS()) {
-      const vi = await nativeMaleVoice();
-      const opts = { text, lang: 'fr-FR', rate: 1.0, pitch: vi == null ? 0.78 : 1.0, volume: 1.0, category: 'ambient', queueStrategy: 0 };
-      if (vi != null) opts.voice = vi;
+      const opts = { text, lang: v?.lang?.replace('_', '-') || 'fr-FR', rate: voiceRate(), pitch, volume: 1.0, category: 'ambient', queueStrategy: 0 };
+      if (v?.idx != null) opts.voice = v.idx;
       await globalThis.Capacitor.nativePromise('TextToSpeech', 'speak', opts); done(); return;
     }
     if (!globalThis.speechSynthesis) { done(); toast('La voix n\'est pas disponible sur cet appareil'); return; }
-    const u = new SpeechSynthesisUtterance(text); u.lang = 'fr-FR'; u.rate = 1.0;
-    const v = frVoice(); if (v) u.voice = v;
-    u.pitch = webVoiceMale ? 1.0 : 0.75; // voix d'homme : plus grave si aucune voix masculine
+    const u = new SpeechSynthesisUtterance(text); u.lang = v?.lang || 'fr-FR'; u.rate = voiceRate();
+    if (v?.web) u.voice = v.web;
+    u.pitch = pitch;
     u.onend = done; u.onerror = done;
     speechSynthesis.speak(u);
     setTimeout(done, 1500 + text.length * 90); // securite si le navigateur ne signale pas la fin
@@ -1644,6 +1679,18 @@ function viewChat() {
 const chatBubble = (m) => m.who === 'me' ? `<div class="msg me">${esc(m.text)}</div>` : `<div class="msg bot">${m.html.includes('class="typing"') ? '' : '<button class="say" aria-label="Écouter">🔊</button>'}${m.html}</div>`;
 
 function bindChat(log) {
+  log.querySelectorAll('.name-form').forEach(f => f.onsubmit = (e) => {
+    e.preventDefault();
+    const v = f.n.value.trim().replace(/[<>]/g, '').slice(0, 20);
+    if (!v) return;
+    const name = v.charAt(0).toUpperCase() + v.slice(1);
+    try { localStorage.setItem('bs_name', name); } catch { /* */ }
+    f.parentElement.innerHTML = `<b>Enchanté ${esc(name)} ! 🤝</b>`;
+    state.chat.push({ who: 'bot', html: `Ravi de te connaître ${esc(name)} ! Je suis là pour toi, à chaque visite. Par quoi on commence ?` + chipsHtml(CHAT_SUGGEST.slice(0, 4)) });
+    chatSave(state.chat);
+    if (location.hash === '#/chat') viewChat();
+    if (voiceOn()) speak(`Ravi de te connaître ${name} ! Je suis là pour toi, à chaque visite. Par quoi on commence ?`);
+  });
   log.querySelectorAll('.say').forEach(b => b.onclick = (e) => { e.stopPropagation(); unlockSpeech(); speak(speechFrom(b.parentElement)); });
   log.querySelectorAll('[data-open]').forEach(a => a.onclick = () => {
     const [code, k] = a.dataset.open.split('§');
@@ -1672,7 +1719,7 @@ function welcomeHtml() {
     <b>Salut${userName() ? ' ' + esc(userName()) : ''} ! Moi, c'est ${ASSISTANT_NAME}, ton assistant IA PronoBet.</b> ⚽<br>
     J'analyse les matchs de football, de hockey, de basket et de tennis pour te trouver les paris les plus sûrs, te préparer des coupons et repérer les matchs pièges.<br>
     Je suis là pour toi à chaque instant : un coupon sur mesure, l'analyse d'un match, les matchs pièges, ou simplement t'expliquer comment marche l'appli.<br>
-    <b>Comment puis-je t'aider ?</b>${userName() ? '' : '<br>Et dis-moi ton prénom (« je m\'appelle … ») pour que je t\'appelle par ton nom 😉'}
+    <b>Comment puis-je t'aider ?</b>${userName() ? '' : `<div class="no-say" style="margin-top:8px">Pour mieux te connaître, quel est ton prénom ? 😉<form class="row name-form" style="gap:6px;margin-top:6px"><input class="grow" name="n" placeholder="Ton prénom" maxlength="20" autocomplete="given-name"><button class="btn sm">OK</button></form></div>`}
     <a class="btn block wa" href="${WHATSAPP_URL}" target="_blank" rel="noopener">${WA_ICON} Rejoins ma chaîne WhatsApp</a>
     <div class="chips no-say" style="flex-wrap:wrap;margin-top:8px">${['Les paris les plus sûrs aujourd\'hui', 'Crée-moi un coupon de 20 matchs en 1N2', 'Comment utiliser l\'appli ?'].map(t => `<button class="chip" data-sug="${esc(t)}">${esc(t)}</button>`).join('')}</div>`;
 }
@@ -2288,6 +2335,12 @@ function openSettings() {
     ${slider('eloWeight', 'Poids du classement Elo', 0, 0.6, 0.05, s.eloWeight, fmts.eloWeight)}
     ${slider('marketWeight', 'Poids des cotes du marché', 0, 0.7, 0.05, s.marketWeight, fmts.marketWeight)}
     ${slider('valueEdge', 'Seuil value bet (avantage minimum)', 0.02, 0.2, 0.01, s.valueEdge, fmts.valueEdge)}
+    <h3>Dublé, ton assistant</h3>
+    <div class="field"><label>Ton prénom (Dublé t'appelle par ton nom)</label><input id="s-name" maxlength="20" value="${esc(userName())}" placeholder="Ton prénom"></div>
+    <div class="field"><label>Voix de Dublé</label><select id="s-voice"><option value="">Chargement des voix…</option></select>
+      <div class="small muted" style="margin-top:4px">« naturelle » = voix de haute qualité (souvent avec Internet). Essaie-les avec ▶ et garde celle que tu préfères.</div></div>
+    ${slider('s-rate', 'Vitesse de la voix', 0.7, 1.3, 0.05, voiceRate(), v => `${Math.round(+v * 100)} %`)}
+    <div class="grid2"><button class="btn secondary" id="s-vtest">▶ Tester la voix</button>${nativeTTS() ? '<button class="btn secondary" id="s-vinst">Installer des voix</button>' : ''}</div>
     <h3>Mes championnats</h3>
     <div class="chips" style="flex-wrap:wrap">${LEAGUES.filter(l => l.sport !== 'hockey').map(l => `<button class="chip ${s.favorites.includes(l.code) ? 'on' : ''}" data-fav="${l.code}">${l.flag} ${esc(l.name)}</button>`).join('')}</div>
     <button class="btn block mt" id="s-save">Enregistrer</button>
@@ -2298,7 +2351,20 @@ function openSettings() {
     <p class="small muted">IA PronoBet combine un modèle de Poisson corrigé (Dixon-Coles) entraîné sur 2 saisons avec pondération temporelle, un classement Elo et les cotes du marché. Données : football-data.co.uk, ESPN (coupes d'Europe) et openfootball. Les pronostics sont des probabilités, jamais des certitudes. Interdit aux mineurs. Joue de manière responsable.</p>`;
   document.getElementById('sheet').hidden = false;
   const favs = new Set(s.favorites);
+  fmts['s-rate'] = v => `${Math.round(+v * 100)} %`;
   body.querySelectorAll('[data-fmt]').forEach(i => i.oninput = () => { document.getElementById(i.id + '-v').textContent = fmts[i.id](i.value); });
+  // voix de Dublé : liste des voix francaises du telephone
+  const vsel = document.getElementById('s-voice');
+  frVoices().then(async list => {
+    let cur = ''; try { cur = localStorage.getItem('bs_voice_name') || ''; } catch { /* */ }
+    const auto = (await pickVoice()).v;
+    list.sort((a, b) => (b.male - a.male) || (b.natural - a.natural) || a.name.localeCompare(b.name));
+    vsel.innerHTML = `<option value="">Automatique${auto ? ' : ' + esc(voiceLabel(auto)) : ''}</option>` + list.map(v => `<option value="${esc(v.name)}" ${v.name === cur ? 'selected' : ''}>${esc(voiceLabel(v))}</option>`).join('')
+      + (list.length ? '' : '<option value="" disabled>Aucune voix française trouvée</option>');
+  });
+  const applyVoice = () => { try { localStorage.setItem('bs_voice_name', vsel.value); localStorage.setItem('bs_voice_rate', document.getElementById('s-rate').value); } catch { /* */ } };
+  document.getElementById('s-vtest').onclick = () => { applyVoice(); unlockSpeech(); const n = document.getElementById('s-name').value.trim(); speak(`Salut${n ? ' ' + n : ''} ! Moi, c'est Dublé. Ce soir, Chelsea reçoit Crystal Palace à 19 h 30 : je donne 64 pour cent de chances à Chelsea.`); };
+  document.getElementById('s-vinst')?.addEventListener('click', () => globalThis.Capacitor.nativePromise('TextToSpeech', 'openInstall', {}).catch(() => toast('Ouvre Paramètres → Synthèse vocale pour installer une voix')));
   body.querySelectorAll('[data-fav]').forEach(b => b.onclick = () => {
     const c = b.dataset.fav; favs.has(c) ? favs.delete(c) : favs.add(c); b.classList.toggle('on', favs.has(c));
   });
@@ -2310,6 +2376,9 @@ function openSettings() {
     ['kellyFraction', 'halfLife', 'eloWeight', 'marketWeight', 'valueEdge'].forEach(k => { n[k] = +document.getElementById(k).value; });
     n.favorites = LEAGUES.map(l => l.code).filter(c => favs.has(c));
     if (!n.favorites.length) n.favorites = ['F1'];
+    applyVoice();
+    const nm = document.getElementById('s-name').value.trim().replace(/[<>]/g, '').slice(0, 20);
+    try { if (nm) localStorage.setItem('bs_name', nm.charAt(0).toUpperCase() + nm.slice(1)); else localStorage.removeItem('bs_name'); } catch { /* */ }
     const refit = n.halfLife !== s.halfLife;
     store.saveSettings(n);
     if (refit) refitAll(); else state.top = null; state.topReset = Date.now();
