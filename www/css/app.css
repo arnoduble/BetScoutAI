@@ -352,31 +352,32 @@ body.on-chat .chat-fab, body.has-slip .chat-fab { display: none; }
 #chat-mic.on { background: var(--brand); color: #fff; animation: pulse 1s infinite; }
 @keyframes pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(229,38,58,.5); } 50% { box-shadow: 0 0 0 8px rgba(229,38,58,0); } }
 
-/* avatar anime de l'assistant */
-.chat-head { position: sticky; top: calc(61px + var(--safe-top)); z-index: 5; background: var(--bg); padding: 6px 0; margin: -12px -16px 10px; padding: 8px 16px; border-bottom: 1px solid var(--line); }
-.bot-av { width: 64px; height: 64px; flex: none; }
-.bot-av .av-body { transform-origin: 60px 100px; animation: av-float 3s ease-in-out infinite; }
-.bot-av .av-eye { transform-box: fill-box; transform-origin: center; animation: av-blink 4s infinite; }
-.bot-av .av-think { display: none; }
-.bot-av .av-mouth { transform-box: fill-box; transform-origin: center; }
-.bot-av .av-ears { opacity: 0; }
-.bot-av.listening .av-ears { opacity: 1; animation: av-ear 1s ease-in-out infinite; }
-.bot-av.listening .av-light { animation: av-light .6s infinite alternate; }
-.bot-av.listening .av-eye { animation: none; transform: scale(1.15); }
-.bot-av.thinking .av-eyes { display: none; }
-.bot-av.thinking .av-think { display: inline; }
-.bot-av.thinking .av-think circle { animation: av-dot 1s infinite; }
-.bot-av.thinking .av-think circle:nth-child(2) { animation-delay: .15s; } .bot-av.thinking .av-think circle:nth-child(3) { animation-delay: .3s; }
-.bot-av.thinking .av-body { animation: av-tilt 1.2s ease-in-out infinite; }
-.bot-av.speaking .av-mouth { animation: av-talk .22s ease-in-out infinite alternate; }
-.bot-av.speaking .av-light { animation: av-light .3s infinite alternate; }
-.bot-av.speaking .av-body { animation: av-nod .9s ease-in-out infinite; }
-@keyframes av-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
-@keyframes av-blink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(.1); } }
-@keyframes av-talk { from { transform: scaleY(.35) scaleX(.9); } to { transform: scaleY(2.3) scaleX(.75); } }
-@keyframes av-light { from { fill: #e5263a; } to { fill: #ffd100; } }
-@keyframes av-ear { 0%, 100% { opacity: .3; } 50% { opacity: 1; } }
-@keyframes av-dot { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
-@keyframes av-tilt { 0%, 100% { transform: rotate(-4deg); } 50% { transform: rotate(4deg); } }
-@keyframes av-nod { 0%, 100% { transform: rotate(0); } 30% { transform: rotate(-2deg); } 70% { transform: rotate(2deg); } }
-@media (prefers-reduced-motion: reduce) { .bot-av * { animation: none !important; } }
+/* avatar anime de l'assistant (Dublé) */
+.chat-head { position: sticky; top: calc(61px + var(--safe-top)); z-index: 5; background: var(--bg); margin: -12px -16px 10px; padding: 8px 16px; border-bottom: 1px solid var(--line); }
+.bot-av { position: relative; width: 64px; height: 64px; flex: none; }
+.bot-av .av-face { position: absolute; inset: 0; border-radius: 50%; overflow: hidden; border: 3px solid var(--brand); background: #eee; animation: av-breath 3.5s ease-in-out infinite; }
+.bot-av img { width: 100%; height: 100%; display: block; }
+.bot-av .lid { position: absolute; top: 51%; width: 15%; height: 12%; background: #f3c196; border-bottom: 1.5px solid #3a2416; transform-origin: top; transform: scaleY(0); animation: av-blink 4.2s infinite; }
+.bot-av .lid.l { left: 28.5%; } .bot-av .lid.r { left: 55.5%; }
+.bot-av .mouth { position: absolute; left: 50%; top: 74%; width: 11%; height: 6%; margin-left: -5.5%; background: #6b1f1f; border-radius: 45% 45% 60% 60%; transform: scaleY(0); }
+.bot-av .av-ring { position: absolute; inset: -5px; border-radius: 50%; border: 3px solid transparent; pointer-events: none; }
+.bot-av .av-dots { position: absolute; right: -4px; bottom: -2px; display: none; background: #fff; border-radius: 10px; padding: 2px 5px; box-shadow: var(--shadow); }
+.bot-av .av-dots i { display: inline-block; width: 5px; height: 5px; margin: 0 1px; border-radius: 50%; background: var(--amber); animation: av-dot 1s infinite; }
+.bot-av .av-dots i:nth-child(2) { animation-delay: .15s; } .bot-av .av-dots i:nth-child(3) { animation-delay: .3s; }
+.bot-av.listening .av-ring { border-color: #25d366; animation: av-pulse 1s ease-in-out infinite; }
+.bot-av.thinking .av-ring { border-color: var(--amber) transparent var(--amber) transparent; animation: av-spin 1s linear infinite; }
+.bot-av.thinking .av-dots { display: block; }
+.bot-av.speaking .mouth { animation: av-talk .2s ease-in-out infinite alternate; }
+.bot-av.speaking .av-ring { border-color: var(--brand); animation: av-pulse .5s ease-in-out infinite; }
+.bot-av.speaking .av-face { animation: av-nod 1s ease-in-out infinite; }
+@keyframes av-breath { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.03); } }
+@keyframes av-blink { 0%, 93%, 100% { transform: scaleY(0); } 95.5% { transform: scaleY(1); } }
+@keyframes av-talk { from { transform: scaleY(.15); } to { transform: scaleY(1); } }
+@keyframes av-pulse { 0%, 100% { transform: scale(1); opacity: .6; } 50% { transform: scale(1.08); opacity: 1; } }
+@keyframes av-spin { to { transform: rotate(360deg); } }
+@keyframes av-dot { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+@keyframes av-nod { 0%, 100% { transform: rotate(0) scale(1.01); } 30% { transform: rotate(-2deg) scale(1.02); } 70% { transform: rotate(2deg) scale(1.02); } }
+@media (prefers-reduced-motion: reduce) { .bot-av *, .bot-av { animation: none !important; } }
+.duble-big { display: block; width: 100%; max-width: 260px; margin: 0 auto 8px; border-radius: 14px; }
+.btn.wa { background: #25d366; color: #fff; margin-top: 10px; text-decoration: none; display: flex; align-items: center; justify-content: center; gap: 8px; }
+.tabbar a .tab-av { width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--brand); display: block; object-fit: cover; }

@@ -59,7 +59,9 @@ export function parseQuery(text) {
   if (num) out.n = Math.max(1, Math.min(20, +num[1]));
   const cote = q.match(/cote (?:de |a |totale de |d environ |~)?(\d{1,3}(?:[.,]\d{1,2})?)/);
   if (cote) out.target = parseFloat(cote[1].replace(',', '.'));
-  if (has(q, /^(bonjour|salut|bonsoir|hello|coucou|yo|cc|slt)\b/) && q.split(' ').length <= 3) out.intent = 'hello';
+  if (has(q, /qui es.?tu|ton (pre)?nom|tu t appelles|presente.?toi|t es qui/)) out.intent = 'about';
+  else if (has(q, /whatsapp|chaine|groupe|communaute|rejoindre/)) out.intent = 'whatsapp';
+  else if (has(q, /^(bonjour|salut|bonsoir|hello|coucou|yo|cc|slt)\b/) && q.split(' ').length <= 3) out.intent = 'hello';
   else if (has(q, /^(merci|super|top|cool|ok|d accord|parfait)\b/) && q.split(' ').length <= 4) out.intent = 'thanks';
   else if (has(q, /c est quoi|qu est ce|que (veut dire|signifie)|explique|definition|comment (ca )?marche|ca veut dire/)) out.intent = 'glossary';
   else if (has(q, /piege|truque|suspect|arrange|mouvement de cote/)) out.intent = 'traps';

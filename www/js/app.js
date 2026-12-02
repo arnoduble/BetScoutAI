@@ -1329,7 +1329,7 @@ const voiceOn = () => { try { return localStorage.getItem('bs_voice') !== '0'; }
 const nativeTTS = () => !!globalThis.Capacitor?.isNativePlatform?.() && !!globalThis.Capacitor?.isPluginAvailable?.('TextToSpeech');
 function speechFrom(el) {
   const c = el.cloneNode(true);
-  c.querySelectorAll('button, .typing').forEach(b => b.remove());
+  c.querySelectorAll('button, .typing, img, a.wa, .no-say').forEach(b => b.remove());
   c.querySelectorAll('div, li, p, br, h3').forEach(e => { e.before('\n'); e.after('\n'); });
   c.querySelectorAll('.odd').forEach(e => { e.before(' cote '); e.after(' CHANCE '); });
   let t = (c.textContent || '')
@@ -1340,38 +1340,52 @@ function speechFrom(el) {
     .replace(/(\d)\.(\d)/g, '$1,$2').replace(/(\d) ?- ?(\d)/g, '$1 à $2').replace(/ - /g, ' contre ').replace(/\/100/g, ' sur 100')
     .replace(/1re MT/g, 'première mi-temps').replace(/\bBTTS\b/g, 'B.T.T.S.').replace(/\bIA\b/g, 'I.A.').replace(/[«»()]/g, ' ')
     .replace(/\s*CHANCE\s*(?=\d)/g, ', chance ').replace(/\s*CHANCE\s*/g, '\n')
-    .replace(/[ \t]*\n+[ \t]*/g, '. ').replace(/([.!?…])(\s*\.)+/g, '$1').replace(/:\s*\./g, ' :').replace(/\s+/g, ' ').replace(/\s+([.,])/g, '$1').trim();
+    .replace(/[ \t]*\n+[ \t]*/g, '. ').replace(/([.!?…])(\s*\.)+/g, '$1').replace(/:\s*\./g, ' :').replace(/\s+/g, ' ').replace(/\s+([.,])/g, '$1').replace(/^[.,\s]+/, '').trim();
   if (t.length > 900) t = t.slice(0, t.lastIndexOf('.', 900) + 1 || 900) + ' Et d\'autres paris, à lire à l\'écran.';
   return t;
 }
-let webVoice = null;
+// voix d'homme : on cherche une voix francaise masculine, sinon on grave la voix par defaut
+const MALE_NAMES = /thomas|daniel|nicolas|paul|henri|claude|mathieu|antoine|jacques|fabrice|guillaume|jerome|jérôme|yannick|remy|rémy|sebastien|olivier|male|homme|x-fr[bd]|fr-fr-x-frb|fr-fr-x-frd|standard-b|standard-d|wavenet-b|wavenet-d/i;
+const FEMALE_NAMES = /female|femme|amelie|amélie|audrey|marie|aurelie|aurélie|julie|celine|céline|hortense|denise|virginie|chantal|google fran/i;
+let webVoice = null, webVoiceMale = false;
 function frVoice() {
   if (webVoice || !globalThis.speechSynthesis) return webVoice;
   const v = speechSynthesis.getVoices().filter(x => /^fr/i.test(x.lang));
-  webVoice = v.find(x => /fr-FR/i.test(x.lang) && /google|amelie|thomas|audrey|marie/i.test(x.name)) || v.find(x => /fr-FR/i.test(x.lang)) || v[0] || null;
+  const male = v.filter(x => MALE_NAMES.test(x.name + ' ' + x.voiceURI) && !FEMALE_NAMES.test(x.name));
+  webVoice = male.find(x => /fr-FR/i.test(x.lang)) || male[0] || null;
+  webVoiceMale = !!webVoice;
+  webVoice ||= v.find(x => /fr-FR/i.test(x.lang)) || v[0] || null;
   return webVoice;
 }
+try { globalThis.speechSynthesis?.addEventListener?.('voiceschanged', () => { webVoice = null; }); } catch { /* */ }
+let nativeVoice; // index de la voix d'homme Android (null = aucune)
+async function nativeMaleVoice() {
+  if (nativeVoice !== undefined) return nativeVoice;
+  nativeVoice = null;
+  try {
+    const r = await globalThis.Capacitor.nativePromise('TextToSpeech', 'getSupportedVoices', {});
+    const list = r?.voices || [];
+    let best = -1;
+    list.forEach((x, i) => {
+      if (!/^fr/i.test(x.lang || '')) return;
+      const id = `${x.name || ''} ${x.voiceURI || ''}`;
+      if (MALE_NAMES.test(id) && !FEMALE_NAMES.test(id) && (best < 0 || (/fr-FR|fr_FR/i.test(x.lang) && !/network/i.test(id)))) best = i;
+    });
+    if (best >= 0) nativeVoice = best;
+  } catch { /* liste indisponible */ }
+  return nativeVoice;
+}
 // ---- avatar anime de l'assistant : attend (clignement), ecoute, reflechit, parle (bouche qui bouge)
-const BOT_AVATAR = `<div class="bot-av idle" id="bot-av" aria-hidden="true"><svg viewBox="0 0 120 120" width="100%" height="100%">
-  <defs><linearGradient id="avg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#dfe3ea"/></linearGradient></defs>
-  <g class="av-body">
-    <line x1="60" y1="10" x2="60" y2="24" stroke="#161b2e" stroke-width="4" stroke-linecap="round"/>
-    <circle class="av-light" cx="60" cy="9" r="6" fill="#e5263a"/>
-    <rect x="8" y="52" width="10" height="24" rx="5" fill="#161b2e"/><rect x="102" y="52" width="10" height="24" rx="5" fill="#161b2e"/>
-    <g class="av-ears"><path d="M4 50a24 24 0 0 0 0 28" stroke="#1fc8b0" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M116 50a24 24 0 0 1 0 28" stroke="#1fc8b0" stroke-width="3" fill="none" stroke-linecap="round"/></g>
-    <rect x="16" y="24" width="88" height="80" rx="30" fill="url(#avg)" stroke="#161b2e" stroke-width="4"/>
-    <rect x="26" y="40" width="68" height="32" rx="16" fill="#161b2e"/>
-    <g class="av-eyes"><ellipse class="av-eye" cx="45" cy="56" rx="7" ry="8" fill="#1fc8b0"/><ellipse class="av-eye" cx="75" cy="56" rx="7" ry="8" fill="#1fc8b0"/></g>
-    <g class="av-think"><circle cx="48" cy="56" r="3.5" fill="#1fc8b0"/><circle cx="60" cy="56" r="3.5" fill="#1fc8b0"/><circle cx="72" cy="56" r="3.5" fill="#1fc8b0"/></g>
-    <rect class="av-mouth" x="48" y="82" width="24" height="7" rx="3.5" fill="#e5263a"/>
-    <circle cx="30" cy="84" r="4" fill="#ffd100" opacity=".55"/><circle cx="90" cy="84" r="4" fill="#ffd100" opacity=".55"/>
-  </g></svg></div>`;
+// Dublé : image fournie par le proprietaire de l'appli ; paupieres et bouche animees par-dessus
+const ASSISTANT_NAME = 'Dublé';
+const WHATSAPP_URL = 'https://whatsapp.com/channel/0029VbEGS3r3bbV5nw9knb33';
+const BOT_AVATAR = `<div class="bot-av idle" id="bot-av" aria-hidden="true"><div class="av-face"><img src="img/duble-avatar.jpg" alt=""><i class="lid l"></i><i class="lid r"></i><i class="mouth"></i></div><span class="av-ring"></span><span class="av-dots"><i></i><i></i><i></i></span></div>`;
 let avatarTok = 0;
 function setAvatar(mode) {
   const el = document.getElementById('bot-av'); if (!el) return;
   el.className = 'bot-av ' + mode;
   const st = document.getElementById('bot-status');
-  if (st) st.textContent = { idle: 'Gratuit · répond avec les pronostics de l\'appli', listening: 'Je t\'écoute…', thinking: 'Je réfléchis…', speaking: 'Je te réponds…' }[mode] || '';
+  if (st) st.textContent = { idle: 'Ton assistant IA PronoBet', listening: 'Je t\'écoute…', thinking: 'Je réfléchis…', speaking: 'Je te réponds…' }[mode] || '';
 }
 
 async function stopSpeak() {
@@ -1385,10 +1399,16 @@ async function speak(text) {
   const done = () => { if (tok === avatarTok) setAvatar('idle'); };
   setAvatar('speaking');
   try {
-    if (nativeTTS()) { await globalThis.Capacitor.nativePromise('TextToSpeech', 'speak', { text, lang: 'fr-FR', rate: 1.0, pitch: 1.0, volume: 1.0, category: 'ambient', queueStrategy: 0 }); done(); return; }
+    if (nativeTTS()) {
+      const vi = await nativeMaleVoice();
+      const opts = { text, lang: 'fr-FR', rate: 1.0, pitch: vi == null ? 0.78 : 1.0, volume: 1.0, category: 'ambient', queueStrategy: 0 };
+      if (vi != null) opts.voice = vi;
+      await globalThis.Capacitor.nativePromise('TextToSpeech', 'speak', opts); done(); return;
+    }
     if (!globalThis.speechSynthesis) { done(); toast('La voix n\'est pas disponible sur cet appareil'); return; }
     const u = new SpeechSynthesisUtterance(text); u.lang = 'fr-FR'; u.rate = 1.0;
     const v = frVoice(); if (v) u.voice = v;
+    u.pitch = webVoiceMale ? 1.0 : 0.75; // voix d'homme : plus grave si aucune voix masculine
     u.onend = done; u.onerror = done;
     speechSynthesis.speak(u);
     setTimeout(done, 1500 + text.length * 90); // securite si le navigateur ne signale pas la fin
@@ -1424,14 +1444,15 @@ function chatSave(m) { try { localStorage.setItem('bs_chat', JSON.stringify(m.sl
 
 function viewChat() {
   state.chat ||= chatLoad();
-  if (!state.chat.length) state.chat.push({ who: 'bot', html: chatHelp(true) });
-  $view.innerHTML = `<div class="chat-head row" style="gap:10px">${BOT_AVATAR}<div class="grow" style="min-width:0"><b>Assistant IA</b><div class="small muted" id="bot-status">Gratuit · répond avec les pronostics de l'appli</div></div><button class="btn sm secondary" id="chat-voice" aria-label="Voix">${voiceOn() ? '🔊 Voix' : '🔇 Muet'}</button><button class="btn sm secondary" id="chat-clear">Effacer</button></div>
+  if (!state.chat.length) state.chat.push({ who: 'bot', html: welcomeHtml() });
+  $view.innerHTML = `<div class="chat-head row" style="gap:10px">${BOT_AVATAR}<div class="grow" style="min-width:0"><b>${ASSISTANT_NAME}</b><div class="small muted" id="bot-status">Ton assistant IA PronoBet</div></div><button class="btn sm secondary" id="chat-voice" aria-label="Voix">${voiceOn() ? '🔊 Voix' : '🔇 Muet'}</button><button class="btn sm secondary" id="chat-clear">Effacer</button></div>
     <div id="chat-log" class="chat-log">${state.chat.map(chatBubble).join('')}</div>
     <div class="chat-bar"><div class="chips scroll" id="chat-sug">${CHAT_SUGGEST.map(t => `<button class="chip" data-sug="${esc(t)}">${esc(t)}</button>`).join('')}</div>
       <form id="chat-form" class="row" style="gap:8px"><button type="button" class="btn secondary" id="chat-mic" aria-label="Parler">🎤</button><input id="chat-in" class="grow" placeholder="Écris ou touche 🎤 pour parler" autocomplete="off" enterkeyhint="send"><button class="btn" id="chat-send" aria-label="Envoyer">➤</button></form></div>`;
   const log = document.getElementById('chat-log');
   const scrollEnd = () => { window.scrollTo(0, document.body.scrollHeight); };
   bindChat(log); scrollEnd();
+  if (state.speakWelcome) { state.speakWelcome = false; if (voiceOn()) { const last = [...log.querySelectorAll('.msg.bot')].pop(); if (last) setTimeout(() => speak(speechFrom(last)), 500); } }
   const send = async (text) => {
     text = text.trim(); if (!text) return;
     state.chat.push({ who: 'me', text });
@@ -1486,6 +1507,24 @@ function bindChat(log) {
   log.querySelectorAll('[data-sug]').forEach(b => b.onclick = () => { const i = document.getElementById('chat-in'); i.value = b.dataset.sug; document.getElementById('chat-form').requestSubmit(); });
 }
 
+function welcomeHtml() {
+  return `<img class="duble-big" src="img/duble.jpg" alt="${ASSISTANT_NAME}">
+    <b>Salut ! Moi, c'est ${ASSISTANT_NAME}, ton assistant IA PronoBet.</b> ⚽<br>
+    J'analyse les matchs de football, de hockey, de basket et de tennis pour te trouver les paris les plus sûrs, te préparer des coupons et repérer les matchs pièges.<br>
+    <b>Comment puis-je t'aider ?</b>
+    <a class="btn block wa" href="${WHATSAPP_URL}" target="_blank" rel="noopener">${WA_ICON} Rejoins ma chaîne WhatsApp</a>
+    <div class="small muted no-say" style="margin-top:6px">Écris ta question, ou touche 🎤 pour parler.</div>`;
+}
+const WA_ICON = '<svg viewBox="0 0 24 24" width="20" height="20" style="vertical-align:-4px"><path fill="#fff" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.2-.4.7-1.4.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.2.6.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.2-1.2-.1-.1-.3-.2-.5-.3z"/></svg>';
+/** Premiere ouverture : Dublé se presente (puis plus jamais automatiquement) */
+function welcomeDuble() {
+  try { if (localStorage.getItem('bs_welcomed')) return; localStorage.setItem('bs_welcomed', '1'); } catch { return; }
+  state.chat = [...(state.chat || chatLoad()), { who: 'bot', html: welcomeHtml(), welcome: true }];
+  chatSave(state.chat);
+  state.speakWelcome = true;
+  if (location.hash === '#/chat') viewChat(); else location.hash = '#/chat';
+}
+
 function chatHelp(first) {
   return `${first ? '<b>Salut ! Je suis l\'assistant IA de PronoBet.</b> ' : ''}Je réponds avec les calculs de l'appli. Tu peux me demander :
     <ul class="small"><li>les <b>paris les plus sûrs</b> (aujourd'hui, demain, ce week-end…)</li><li>un <b>coupon</b> : « coupon de 5 matchs », « coupon cote 3 »</li>
@@ -1503,7 +1542,8 @@ function chatPicksHtml(list, label = 'Tout ajouter au coupon') {
 
 async function chatAnswer(text) {
   const Q = parseQuery(text), q = Q.q;
-  if (Q.intent === 'hello') return chatHelp(true);
+  if (Q.intent === 'hello' || Q.intent === 'about') return welcomeHtml();
+  if (Q.intent === 'whatsapp') return `Voici le lien de ma chaîne WhatsApp : tu y trouveras les pronos et les nouveautés de l'appli.<a class="btn block wa" href="${WHATSAPP_URL}" target="_blank" rel="noopener">${WA_ICON} Rejoindre la chaîne WhatsApp</a>`;
   if (Q.intent === 'thanks') return 'Avec plaisir ! Bonne chance, et mise seulement ce que tu peux te permettre de perdre. 🍀';
   if (Q.intent === 'glossary') {
     const g = glossaryFor(q);
@@ -2076,8 +2116,9 @@ try {
       <div class="warn">Aucun pronostic n'est garanti. Réservé aux majeurs. Ne mise que ce que tu peux te permettre de perdre.</div>
       <button class="btn block" id="ok">J'ai compris</button>`;
     document.getElementById('sheet').hidden = false;
-    document.getElementById('ok').onclick = () => { try { localStorage.setItem('bs_ok', '1'); } catch { /* */ } closeSheet(); };
-  }
+    // le geste « J'ai compris » autorise aussi la voix sur iPhone
+    document.getElementById('ok').onclick = () => { try { localStorage.setItem('bs_ok', '1'); } catch { /* */ } closeSheet(); unlockSpeech(); welcomeDuble(); };
+  } else if (!localStorage.getItem('bs_welcomed')) setTimeout(welcomeDuble, 300); // appli deja installee : Dublé se presente une fois
 } catch { /* */ }
 
 // au demarrage : regle en arriere-plan les paris dont un match est termine

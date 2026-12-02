@@ -12,6 +12,8 @@ test('assistant : comprend les demandes courantes', () => {
   assert.equal(parseQuery('BTTS ce week-end').intent, 'btts');
   assert.equal(parseQuery('c\'est quoi une montante').intent, 'glossary');
   assert.equal(parseQuery('Bonjour').intent, 'hello');
+  assert.equal(parseQuery('Comment tu t\'appelles ?').intent, 'about');
+  assert.equal(parseQuery('le lien de la chaîne WhatsApp').intent, 'whatsapp');
   assert.equal(parseQuery('+1.5 buts demain').intent, 'o15');
   assert.equal(parseQuery('moins de 4,5 buts').intent, 'u45');
   assert.equal(parseQuery('quels matchs nuls ?').intent, 'draws');
