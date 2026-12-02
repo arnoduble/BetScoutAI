@@ -83,8 +83,13 @@ export function parseQuery(text) {
   if (simple && !out.n) out.n = 1;
   const mini = q.match(/cote (?:mini(?:mum|male)?|minimale|d au moins|au moins|superieure? a|plus de) (?:de |a )?(\d(?:[.,]\d{1,2})?)/);
   if (mini) out.minOdds = parseFloat(mini[1].replace(',', '.'));
-  const cote = !mini && q.match(/cote (?:de |a |totale de |d environ |~)?(\d{1,3}(?:[.,]\d{1,2})?)/);
-  if (cote) out.target = parseFloat(cote[1].replace(',', '.'));
+  // cote visee : « cote de 30 000 », « cote 30000 », « 30.000 », « 30k », « 10 mille », « 2,5 »
+  const cote = !mini && q.match(/cotes? (?:totale |globale |total )?(?:de |a |d environ |environ |autour de |vers |~ ?)?(\d{1,3}(?:[ .]\d{3})+|\d+)(?:,(\d{1,2})|\.(\d{1,2})(?!\d))?(?: ?(k|mille|millions?|000)\b)?/);
+  if (cote) {
+    let v = parseFloat(cote[1].replace(/[ .]/g, '') + ((cote[2] || cote[3]) ? '.' + (cote[2] || cote[3]) : ''));
+    if (cote[4]) v *= /^million/.test(cote[4]) ? 1e6 : 1000;
+    if (v >= 1.1) out.target = v;
+  }
   out.markets = has(q, /double chance|\bdc\b/) ? 'dc' : has(q, /\b1n2\b|1 n 2|resultat/) ? '1n2' : null;
   out.subs = has(q, /sous.?coupon/);
   const nm = text.match(/(?:je m['’ ]?appelle|appelle[- ]moi|mon (?:pré|pre)?nom (?:c['’ ]?est|est)|moi c['’ ]?est)\s+([A-Za-zÀ-ÿ'-]{2,20})/i);
@@ -100,7 +105,7 @@ export function parseQuery(text) {
   else if (has(q, /btts|deux equipes marquent|2 equipes marquent|les deux marquent/)) out.intent = 'btts';
   else if (has(q, /value/)) out.intent = 'value';
   else if (has(q, /tipster|tips?\b/)) out.intent = 'tipster';
-  else if (has(q, /coupon|combine|ticket|combi\b|\bsimples?\b/) || (out.n && has(q, /match|selection|pari|equipe/))) out.intent = 'coupon';
+  else if (has(q, /coupon|combine|ticket|combi\b|\bsimples?\b/) || (out.n && has(q, /match|selection|pari|equipe/)) || out.target) out.intent = 'coupon';
   else if (has(q, /plus de 1.?5|\+ ?1.?5|over 1.?5|au moins 2 buts|1.5 buts/)) out.intent = 'o15';
   else if (has(q, /moins de 4.?5|- ?4.?5|under 4.?5|4.5 buts/)) out.intent = 'u45';
   else if (has(q, /\bnuls?\b|match nul|egalite/)) out.intent = 'draws';

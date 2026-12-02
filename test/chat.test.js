@@ -71,3 +71,11 @@ test('assistant : tailles de coupon de 1 (simple) a 30', () => {
   const big = parseQuery('coupon de 40 matchs'); assert.equal(big.n, 30); assert.equal(big.nAsked, 40);
   assert.equal(parseQuery('coupon cote 2,5').n, null);
 });
+
+test('assistant : cote visee en grands nombres', () => {
+  for (const [t, v] of [['dublé je veux une sélection avec la cote de 30 000', 30000], ['coupon cote 30000', 30000], ['cote totale de 30.000', 30000], ['cote 30k', 30000], ['cote de 10 mille', 10000], ['cote 1 million', 1000000], ['cote de 2 millions', 2000000], ['coupon cote 2,5', 2.5], ['cote 3.5', 3.5], ['combiné cote 1500 en 12 matchs', 1500]]) {
+    const q = parseQuery(t); assert.equal(q.target, v, t); assert.equal(q.intent, 'coupon', t);
+  }
+  assert.equal(parseQuery('combiné cote 1500 en 12 matchs').n, 12);
+  assert.equal(parseQuery('c est quoi une cote').intent, 'glossary');
+});

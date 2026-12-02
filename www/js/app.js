@@ -1904,9 +1904,12 @@ function chatFallback(all) {
  * la periode (48 h -> 3 jours -> 7 jours -> tout) et on annonce le nombre maximal disponible.
  */
 function chatCoupon(Q, all, per, sp, now) {
-  const asked = Q.nAsked || Q.n || (Q.target ? 20 : 4);
-  const n = Math.min(MAX_SEL, Q.n || (Q.target ? 20 : 4));
-  const creatorMode = !!(Q.markets || Q.minOdds || Q.subs);
+  // cote visee sans nombre de matchs : ~1,65 par selection (paris solides), entre 2 et 30 selections
+  const autoN = Q.target ? Math.max(Q.target >= 3 ? 2 : 1, Math.min(MAX_SEL, Math.round(Math.log(Q.target) / Math.log(1.65)))) : 4;
+  const asked = Q.nAsked || Q.n || autoN;
+  const n = Math.min(MAX_SEL, Q.n || autoN);
+  const creatorMode = !!(Q.markets || Q.minOdds || Q.subs || Q.target);
+  if (Q.target && !Q.markets) Q = { ...Q, markets: 'all' };
   const sportTxt = sp !== 'foot' ? ` (${SPORT_NAME[sp]})` : '';
   const ranges = per ? [per] : [
     { from: now, to: now + 2 * DAY, label: 'dans les 48 h' }, { from: now, to: now + 3 * DAY, label: 'sur 3 jours' },
@@ -1919,7 +1922,9 @@ function chatCoupon(Q, all, per, sp, now) {
     let count, pool = null, relaxed = false;
     if (creatorMode) {
       const mk = Q.markets || '1n2', minOdds = Q.minOdds ?? (mk === '1n2' ? 1.6 : 1);
-      count = targetCoupon(cands, { n, target: Q.target, markets: mk, minOdds, avoidDraw: true })?.picks.length || 0;
+      const t = targetCoupon(cands, { n, target: Q.target, markets: mk, minOdds, avoidDraw: true });
+      count = t?.picks.length || 0;
+      if (Q.target && t && !t.reached && r !== ranges[ranges.length - 1]) count = Math.min(count, n - 1); // cote pas atteinte : on cherche sur plus de jours
     } else {
       pool = safest(cands, 0.7, 60);
       if (pool.length < n) { pool = safest(cands, 0.55, 60); relaxed = true; } // on accepte des paris un peu moins surs pour atteindre le nombre
@@ -1958,9 +1963,16 @@ function chatCreator(Q, cands, where, intro = '') {
   const nMatches = new Set(cands.map(c => c.key)).size;
   const main = targetCoupon(cands, { n: Math.min(n, nMatches), target: Q.target, markets: mk, minOdds, avoidDraw: true });
   if (!main || main.picks.length < 2) return `${intro}Je n'ai pas assez de matchs ${esc(where)} avec ces critères (au maximum ${main?.picks.length || 0}). Baisse la cote minimum, par exemple « cote minimum 1,3 », ou demande « 1N2 + double chance ».`;
-  const typ = { '1n2': '1N2', dc: '1N2 + double chance', all: 'tous les paris' }[mk];
+  const typ = { '1n2': '1N2', dc: '1N2 + double chance', all: 'tous types de paris' }[mk];
+  const fmtBig = (v) => v >= 1000 ? Math.round(v).toLocaleString('fr-FR') : fmtOdds(v);
   const chance = (p) => p >= 0.001 ? pct(p, p < 0.1 ? 1 : 0) : `1 sur ${Math.round(1 / p).toLocaleString('fr-FR')}`;
-  let html = intro + `🎫 <b>Ton coupon de ${main.picks.length} sélections</b> (${esc(typ)}${minOdds > 1 ? `, cote ≥ ${fmtOdds(minOdds)}` : ''}, sans les matchs à risque de nul) ${esc(where)} : cote <b>${fmtOdds(main.odds)}</b>, chance ${chance(main.p)}.`
+  if (Q.target) {
+    const gap = main.odds / Q.target - 1;
+    intro += main.reached
+      ? `🎯 Cote visée : environ <b>${fmtBig(Q.target)}</b>. J'ai analysé les matchs et trouvé <b>${fmtBig(main.odds)}</b> (${gap >= 0 ? '+' : ''}${Math.round(gap * 100)} %), en prenant à chaque fois le pari le plus probable pour cette cote.<br>`
+      : `🎯 Cote visée : environ <b>${fmtBig(Q.target)}</b>. Avec les matchs disponibles, le mieux que je peux faire en ${main.picks.length} sélections est <b>${fmtBig(main.odds)}</b>. Pour viser plus haut, demande plus de sélections (jusqu'à ${MAX_SEL}), par exemple « cote ${fmtBig(Q.target)} en ${Math.min(MAX_SEL, main.picks.length + 5)} matchs ».<br>`;
+  }
+  let html = intro + `🎫 <b>Ton coupon de ${main.picks.length} sélections</b> (${esc(typ)}${minOdds > 1 ? `, cote ≥ ${fmtOdds(minOdds)}` : ''}, sans les matchs à risque de nul) ${esc(where)} : cote <b>${fmtBig(main.odds)}</b>, chance ${chance(main.p)}.`
     + (main.picks.length < n ? `<div class="small" style="color:var(--amber)">Tu en voulais ${n} : <b>${main.picks.length} au maximum</b> remplissent ces critères ${esc(where)}. Pour en avoir plus, baisse la cote minimum ou demande « 1N2 + double chance ».</div>` : '');
   html += chatPicksHtml(main.picks, 'Mettre ce coupon dans mon coupon');
   if (Q.subs || main.picks.length >= 8) {
