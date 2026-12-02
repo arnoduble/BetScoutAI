@@ -219,14 +219,27 @@ export const prudentP = (c) => (!c.estimated && c.odds > 1 ? Math.min(c.market.p
  * On part d'une cote ~target^(1/n) par match en prenant les paris les plus probables,
  * puis on ajuste selection par selection en perdant le moins de probabilite possible.
  */
-export function targetCoupon(cands, { n = 5, target = 5, minP = 0.45 } = {}) {
+export const CREATOR_MARKETS = {
+  '1n2': new Set(['1', 'X', '2', 'HK_1', 'HK_X', 'HK_2', 'BK_ML1', 'BK_ML2', 'TN_W1', 'TN_W2']),
+  dc: new Set(['1', 'X', '2', '1X', 'X2', '12', 'HK_1', 'HK_X', 'HK_2', 'HK_1X', 'HK_X2', 'HK_12', 'BK_ML1', 'BK_ML2', 'TN_W1', 'TN_W2']),
+};
+export function targetCoupon(cands, { n = 5, target = null, minP = 0.45, markets = 'all' } = {}) {
+  const allowed = CREATOR_MARKETS[markets];
+  if (allowed) minP = Math.min(minP, 0.2); // en 1N2 pur, le resultat le plus probable peut etre sous 45 %
   const byMatch = new Map();
   for (const c of cands) {
-    if (!isCouponMarket(c.market.id) || c.odds < 1.08 || c.odds > 8 || prudentP(c) < minP) continue;
+    if (allowed ? !allowed.has(c.market.id) : !isCouponMarket(c.market.id)) continue;
+    if (c.odds < 1.03 || c.odds > 8 || prudentP(c) < minP) continue;
     if (!byMatch.has(c.key)) byMatch.set(c.key, []);
     byMatch.get(c.key).push(c);
   }
   if (!byMatch.size) return null;
+  if (!target) { // pas de cote recherchee : le pari le plus probable de chaque match, les matchs les plus surs
+    const best = [...byMatch.values()].map(opts => opts.reduce((b, o) => (!b || prudentP(o) > prudentP(b) ? o : b), null));
+    best.sort((a, b) => prudentP(b) - prudentP(a));
+    const picks = best.slice(0, n);
+    return { picks, odds: picks.reduce((a, c) => a * c.odds, 1), p: picks.reduce((a, c) => a * prudentP(c), 1), target: null, reached: true };
+  }
   const r = Math.log(Math.max(1.05, target)) / n; // log de la cote visee par selection
   const first = [];
   for (const opts of byMatch.values()) {
@@ -311,4 +324,62 @@ export function subCoupons(picks, thr = 0.5, k = 10) {
     ret += r / subs.length;
   }
   return { subs, pAny: subs.length ? any / T : 0, avgReturn: subs.length ? ret / T : 0 };
+}
+
+/** Chance qu'au moins un sous-coupon passe (simulation, matchs independants). */
+function anyWins(picks, subs, T = 20000) {
+  if (!subs.length) return 0;
+  let any = 0, seed = 98765;
+  const rnd = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
+  for (let t = 0; t < T; t++) {
+    const ok = picks.map(c => rnd() < prudentP(c));
+    if (subs.some(s => s.keep.every(i => ok[i]))) any++;
+  }
+  return any / T;
+}
+
+/**
+ * Sous-coupons « je garde X % des matchs » : 10 sous-coupons de m = X % des matchs du coupon principal.
+ * Tirage au hasard qui favorise les matchs les plus surs, puis choix de 10 sous-coupons differents
+ * de facon a ce que chaque match soit retire d'au moins un sous-coupon (une erreur ne fait pas tout tomber).
+ */
+export function subCouponsKeep(picks, keep = 0.6, k = 10) {
+  const n = picks.length, m = Math.max(2, Math.min(n - 1, Math.round(n * keep)));
+  if (n < 3) return { subs: [], pAny: 0, size: m };
+  const lp = picks.map(c => Math.log(prudentP(c)));
+  let seed = 4242; const rnd = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
+  const w = picks.map(c => Math.pow(prudentP(c), 3));
+  const seen = new Set(), pool = [];
+  for (let t = 0; t < 4000 && pool.length < 1500; t++) {
+    // tirage pondere sans remise (cle de Efraimidis-Spirakis)
+    const keys = picks.map((_, i) => ({ i, k: Math.pow(rnd(), 1 / w[i]) })).sort((a, b) => b.k - a.k).slice(0, m).map(x => x.i).sort((a, b) => a - b);
+    const id = keys.join(',');
+    if (seen.has(id)) continue;
+    seen.add(id);
+    pool.push({ keep: keys, lp: keys.reduce((s, i) => s + lp[i], 0) });
+  }
+  pool.sort((a, b) => b.lp - a.lp);
+  const chosen = [], removedOnce = new Set();
+  const differ = (a, b) => { const A = new Set(a.keep); return b.keep.filter(i => !A.has(i)).length; };
+  const minDiff = Math.max(1, Math.round((n - m) / 3));
+  const lpMax = pool[0]?.lp ?? 0, lpMin = pool[pool.length - 1]?.lp ?? 0, span = Math.max(1e-6, lpMax - lpMin);
+  while (chosen.length < k) {
+    let best = null;
+    for (const s of pool) {
+      if (chosen.includes(s) || chosen.some(c => differ(c, s) < minDiff)) continue;
+      const K = new Set(s.keep);
+      const gain = picks.reduce((g, _, i) => g + (!K.has(i) && !removedOnce.has(i) ? 1 : 0), 0);
+      const score = (s.lp - lpMin) / span + 0.12 * gain;
+      if (!best || score > best.score) best = { s, score };
+    }
+    if (!best) break;
+    chosen.push(best.s);
+    const K = new Set(best.s.keep);
+    picks.forEach((_, i) => { if (!K.has(i)) removedOnce.add(i); });
+  }
+  const subs = chosen.map(s => ({
+    keep: s.keep, removed: picks.map((_, i) => i).filter(i => !s.keep.includes(i)),
+    odds: s.keep.reduce((a, i) => a * picks[i].odds, 1), p: Math.exp(s.lp),
+  })).sort((a, b) => b.p - a.p);
+  return { subs, pAny: anyWins(picks, subs), size: m, covered: removedOnce.size };
 }

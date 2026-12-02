@@ -29,3 +29,19 @@ test('sous-coupons : chance >= seuil, au plus 10, cotes decroissantes', () => {
     assert.ok(r.pAny >= Math.max(...r.subs.map(s => s.p)) - 0.02);
   }
 });
+
+import { subCouponsKeep } from '../www/js/picks.js';
+test('sous-coupons « garder 60 % des matchs » : 10 sous-coupons differents de 60 % des matchs', () => {
+  const big = [];
+  for (let m = 0; m < 30; m++) { const p = 0.45 + (m % 7) * 0.05; big.push(mk('b' + m, '1', p, 0.95 / p)); }
+  const main = targetCoupon(big, { n: 30, markets: '1n2' });
+  assert.equal(main.picks.length, 30);
+  for (const keep of [0.6, 0.5]) {
+    const r = subCouponsKeep(main.picks, keep, 10);
+    assert.equal(r.subs.length, 10);
+    r.subs.forEach(s => { assert.equal(s.keep.length, Math.round(30 * keep)); assert.equal(s.removed.length, 30 - Math.round(30 * keep)); });
+    assert.equal(new Set(r.subs.map(s => s.keep.join(','))).size, 10);
+    assert.equal(r.covered, 30); // chaque match est retire d'au moins un sous-coupon
+    assert.ok(r.pAny > main.p);
+  }
+});

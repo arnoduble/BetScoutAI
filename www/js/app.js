@@ -2,7 +2,7 @@ import { LEAGUES, leagueByCode, loadLeague, loadFixtures, clearCache, diagnose, 
 import { fitModel, fitModelShots, predict, possAdjust, lineupAdjust } from './model.js';
 import { computeMarkets, topScores, confidence, mainTip, kelly, settle, fairOdds, marketDefs } from './markets.js';
 import { standings, seasonStart, teamForm, teamTrends, headToHead, backtest } from './stats.js';
-import { candidates, safest, valueBets, PROFILES, buildCoupon, bookOdds, tipsterPicks, buildC10, C10_MIXES, targetCoupon, subCoupons, prudentP } from './picks.js';
+import { candidates, safest, valueBets, PROFILES, buildCoupon, bookOdds, tipsterPicks, buildC10, C10_MIXES, targetCoupon, subCoupons, subCouponsKeep, prudentP } from './picks.js';
 import { store, matchKey, DEFAULT_SETTINGS } from './store.js';
 import { euroPriors, DOMESTIC_FOR_CUPS, sameClub } from './euro.js';
 import { predictHockey, calibrateTies, buildHockeyEngine, hockeyStandings, hockeyMarketName } from './hockey.js';
@@ -958,51 +958,62 @@ function topCombis(entries, pr) {
 }
 
 // ---------- CREER MON COUPON ----------
+const CR_MODES = [['keep60', 'Garder 60 % des matchs'], ['keep50', 'Garder 50 % des matchs'], ['p50', 'Chance ≥ 50 %'], ['p60', 'Chance ≥ 60 %']];
+const CR_MARKETS = [['1n2', '1N2'], ['dc', '1N2 + double chance'], ['all', 'Tous les paris']];
 function renderCreator(cands) {
   const box = document.getElementById('creator'); if (!box) return;
-  const cr = state.creator ||= { n: 6, target: 10, thr: 0.5 };
+  const cr = state.creator ||= {};
+  cr.n ||= 10; cr.mk ||= '1n2'; cr.mode ||= 'keep60'; if (cr.target === undefined) cr.target = null;
   const nMatches = new Set(cands.map(c => c.key)).size;
+  const chips = (list, cur, attr) => `<div class="chips" style="flex-wrap:wrap">${list.map(([k, l]) => `<button class="chip ${cur === k ? 'on' : ''}" ${attr}="${k}">${l}</button>`).join('')}</div>`;
   box.innerHTML = `<div class="card"><b>🛠️ Créer mon coupon</b>
-    <p class="small muted" style="margin:4px 0 10px">Choisis le nombre d'équipes et la cote recherchée : l'IA compose le coupon principal avec les paris les plus probables, puis jusqu'à 10 sous-coupons qui retirent des matchs pour atteindre le taux de réussite choisi.</p>
-    <div class="grid2"><div class="field"><label>Nombre d'équipes</label><select id="cr-n">${Array.from({ length: 19 }, (_, i) => i + 2).map(v => `<option ${v === cr.n ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
-    <div class="field"><label>Cote recherchée</label><input id="cr-t" inputmode="decimal" value="${String(cr.target).replace('.', ',')}"></div></div>
-    <div class="field"><label>Taux de réussite des sous-coupons</label><div class="chips">${[0.5, 0.6].map(v => `<button class="chip ${cr.thr === v ? 'on' : ''}" data-thr="${v}">${v * 100} %</button>`).join('')}</div></div>
+    <p class="small muted" style="margin:4px 0 10px">L'IA compose ton coupon principal, puis 10 sous-coupons tirés de la même sélection : ils retirent des matchs pour augmenter tes chances, comme un système.</p>
+    <div class="field"><label>Type de paris</label>${chips(CR_MARKETS, cr.mk, 'data-crmk')}</div>
+    <div class="grid2"><div class="field"><label>Nombre d'équipes</label><select id="cr-n">${Array.from({ length: 39 }, (_, i) => i + 2).map(v => `<option ${v === cr.n ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
+    <div class="field"><label>Cote recherchée</label><input id="cr-t" inputmode="decimal" placeholder="facultatif" value="${cr.target ? String(cr.target).replace('.', ',') : ''}"></div></div>
+    <div class="field"><label>Sous-coupons</label>${chips(CR_MODES, cr.mode, 'data-crmode')}</div>
     <button class="btn block" id="cr-go">Générer mes coupons</button>
-    <div class="small muted" style="margin-top:6px">${nMatches} matchs disponibles sur la période choisie en haut. ${cr.n > nMatches ? '<b style="color:var(--red)">Pas assez de matchs : élargis la période.</b>' : ''}</div></div>
+    <div class="small muted" style="margin-top:6px">${nMatches} matchs disponibles sur la période choisie en haut. ${cr.n > nMatches ? '<b style="color:var(--red)">Pas assez de matchs : élargis la période (7 jours) ou ajoute des championnats.</b>' : ''}</div></div>
     <div id="cr-out"></div>`;
-  box.querySelectorAll('[data-thr]').forEach(b => b.onclick = () => { cr.thr = +b.dataset.thr; box.querySelectorAll('[data-thr]').forEach(x => x.classList.toggle('on', x === b)); if (cr.main) showCreator(cands); });
+  box.querySelectorAll('[data-crmk]').forEach(b => b.onclick = () => { cr.mk = b.dataset.crmk; cr.main = null; renderCreator(cands); });
+  box.querySelectorAll('[data-crmode]').forEach(b => b.onclick = () => { cr.mode = b.dataset.crmode; box.querySelectorAll('[data-crmode]').forEach(x => x.classList.toggle('on', x === b)); if (cr.main) showCreator(); });
   document.getElementById('cr-go').onclick = () => {
     cr.n = +document.getElementById('cr-n').value;
-    const t = parseFloat(document.getElementById('cr-t').value.replace(',', '.'));
-    if (!(t >= 1.2 && t <= 100000)) { toast('Cote recherchée invalide (entre 1,2 et 100 000)'); return; }
+    const raw = document.getElementById('cr-t').value.trim();
+    const t = raw ? parseFloat(raw.replace(',', '.')) : null;
+    if (raw && !(t >= 1.2 && t <= 1e9)) { toast('Cote recherchée invalide'); return; }
     cr.target = t;
-    cr.main = targetCoupon(cands, { n: Math.min(cr.n, nMatches), target: t });
-    showCreator(cands);
+    cr.main = targetCoupon(cands, { n: Math.min(cr.n, nMatches), target: t, markets: cr.mk });
+    showCreator();
   };
-  if (cr.main) showCreator(cands);
+  if (cr.main) showCreator();
 }
 function showCreator() {
   const cr = state.creator, out = document.getElementById('cr-out'); if (!out) return;
   const m = cr.main;
-  if (!m || m.picks.length < 2) { out.innerHTML = '<div class="empty">Pas assez de paris fiables sur cette période : élargis la période (7 jours) ou ajoute des championnats.</div>'; return; }
-  const sc = subCoupons(m.picks, cr.thr, 10);
+  if (!m || m.picks.length < 3) { out.innerHTML = '<div class="empty">Pas assez de matchs sur cette période : élargis la période (7 jours) ou ajoute des championnats.</div>'; return; }
+  const keepMode = cr.mode.startsWith('keep');
+  const sc = keepMode ? subCouponsKeep(m.picks, cr.mode === 'keep60' ? 0.6 : 0.5, 10) : subCoupons(m.picks, cr.mode === 'p60' ? 0.6 : 0.5, 10);
   state.crSubs = sc.subs.map(s => s.keep.map(i => m.picks[i]));
   const nameOf = (c) => `${short(c.fixture.home)} - ${short(c.fixture.away)}`;
   const line = (c) => `<div class="small ellipsis">• ${esc(nameOf(c))} : <b>${esc(c.market.label)}</b> @ ${c.estimated ? '~' : ''}${fmtOdds(c.odds)} <span class="muted">(${pct(prudentP(c))})</span></div>`;
+  const chance = (p) => p >= 0.001 ? pct(p, p < 0.1 ? 1 : 0) : `1 sur ${Math.round(1 / p).toLocaleString('fr-FR')}`;
+  const title = keepMode ? `10 sous-coupons de ${sc.size} matchs sur ${m.picks.length} (${cr.mode === 'keep60' ? '60' : '50'} % gardés)` : `10 sous-coupons à ${cr.mode === 'p60' ? 60 : 50} % de réussite ou plus`;
+  const typ = CR_MARKETS.find(x => x[0] === cr.mk)[1];
   out.innerHTML = `<div class="card coupon-card" style="border-left-color:var(--brand)">
-      <div class="row between"><div><b>🎫 Coupon principal</b><div class="small muted">${m.picks.length} équipes · cote recherchée ${fmtOdds(cr.target)}</div></div>
-      <div style="text-align:right"><span class="odd">${fmtOdds(m.odds)}</span><div class="small muted">chance ${pct(m.p, 1)}</div></div></div>
-      ${m.reached ? '' : `<div class="small" style="color:var(--amber)">Cote ${fmtOdds(cr.target)} difficile à atteindre avec ${m.picks.length} équipes fiables : voici le plus proche.</div>`}
-      ${m.picks.map(selRow).join('')}
+      <div class="row between"><div><b>🎫 Coupon principal</b><div class="small muted">${m.picks.length} équipes · ${esc(typ)}${cr.target ? ` · cote recherchée ${fmtOdds(cr.target)}` : ''}</div></div>
+      <div style="text-align:right"><span class="odd">${fmtOdds(m.odds)}</span><div class="small muted">chance ${chance(m.p)}</div></div></div>
+      ${m.reached ? '' : `<div class="small" style="color:var(--amber)">Cote ${fmtOdds(cr.target)} difficile à atteindre : voici le plus proche.</div>`}
+      <details${m.picks.length <= 8 ? ' open' : ''}><summary class="small" style="margin:6px 0;font-weight:700">Voir les ${m.picks.length} sélections</summary>${m.picks.map(selRow).join('')}</details>
       <button class="btn block mt" data-cruse="main">Utiliser le coupon principal</button></div>
-    <h3>10 sous-coupons à ${cr.thr * 100} % de réussite ou plus</h3>
-    ${sc.subs.length ? `<div class="card small">Chance qu'<b>au moins un</b> sous-coupon passe : <b>${pct(sc.pAny)}</b>. Attention : si tu joues les 10 avec la même mise, un seul sous-coupon gagnant ne rembourse pas toujours les 10 mises.</div>` : ''}
+    <h3>${title}</h3>
+    ${sc.subs.length ? `<div class="card small">Chance qu'<b>au moins un</b> sous-coupon passe : <b>${chance(sc.pAny)}</b>, contre ${chance(m.p)} pour le coupon principal.${keepMode ? ` Chaque match est retiré d'au moins un sous-coupon : un seul match perdu ne fait pas tout tomber.` : ''} Si tu joues les 10, un seul sous-coupon gagnant ne rembourse pas toujours les 10 mises.</div>` : ''}
     ${sc.subs.length ? sc.subs.map((s, i) => `<div class="card">
-      <div class="row between"><b>Sous-coupon ${i + 1}</b><div style="text-align:right"><span class="odd">${fmtOdds(s.odds)}</span><div class="small" style="color:var(--accent)">chance ${pct(s.p)}</div></div></div>
-      ${s.keep.map(j => line(m.picks[j])).join('')}
-      <div class="small muted" style="margin-top:4px">Retirés : ${s.removed.map(j => esc(nameOf(m.picks[j]))).join(', ')}</div>
+      <div class="row between"><div><b>Sous-coupon ${i + 1}</b><div class="small muted">${s.keep.length} matchs · ${s.removed.length} retirés</div></div><div style="text-align:right"><span class="odd">${fmtOdds(s.odds)}</span><div class="small" style="color:var(--accent)">chance ${chance(s.p)}</div></div></div>
+      <details><summary class="small" style="margin:6px 0;font-weight:700">Matchs gardés</summary>${s.keep.map(j => line(m.picks[j])).join('')}</details>
+      <div class="small muted">Retirés : ${s.removed.map(j => esc(nameOf(m.picks[j]))).join(', ')}</div>
       <button class="btn sm secondary block mt" data-cruse="${i}">Utiliser ce sous-coupon</button></div>`).join('')
-      : `<div class="empty">Aucun sous-coupon de 2 matchs ou plus n'atteint ${cr.thr * 100} % : baisse la cote recherchée ou choisis 50 %.</div>`}
+      : '<div class="empty">Aucun sous-coupon possible avec ce réglage : essaie « Garder 60 % des matchs » ou baisse la cote recherchée.</div>'}
     <p class="small muted">Chances « prudentes » : celles de l'IA, sans dépasser de plus de 3 points ce que disent les vraies cotes des bookmakers (matchs supposés indépendants). Aucune n'est garantie.</p>`;
   out.querySelectorAll('[data-open]').forEach(a => a.onclick = () => {
     const [code, k] = a.dataset.open.split('§');
