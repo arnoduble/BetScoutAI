@@ -1817,66 +1817,77 @@ async function chatAnswer(text) {
   }
   if (Q.intent === 'help') return chatHelp();
   if (Q.intent === 'coupon') return chatCoupon(Q, all, per, sp, now);
-  const range = per || { from: now, to: now + 2 * DAY, label: 'dans les 48 h' };
-  const entries = all.filter(e => e.fixture.date >= range.from && e.fixture.date < range.to);
-  const where = `${range.label}${sp !== 'foot' ? ` (${SPORT_NAME[sp]})` : ''}`;
-  if (!entries.length) return `Je ne trouve aucun match ${esc(where)} dans tes championnats. Essaie une autre période (« demain », « cette semaine ») ou ajoute des championnats dans les réglages ⚙️.`;
+  let range = per || { from: now, to: now + 2 * DAY, label: 'dans les 48 h' };
+  let entries = all.filter(e => e.fixture.date >= range.from && e.fixture.date < range.to);
+  const sportTxt = sp !== 'foot' ? ` (${SPORT_NAME[sp]})` : '';
+  let pre = '';
+  if (!entries.length) {
+    const wide = { from: now, to: now + 7 * DAY, label: 'sur les 7 prochains jours' };
+    const e7 = all.filter(e => e.fixture.date >= wide.from && e.fixture.date < wide.to);
+    if (!e7.length) return cantDo(`te répondre : il n'y a aucun match à venir${sportTxt} dans tes championnats pour l'instant.`,
+      `d'ajouter des championnats dans ⚙️ Réglages, ou de regarder un autre sport :` + chipsHtml(['Pronos NBA demain', 'Pronos hockey', 'Les paris les plus sûrs en mixte']));
+    pre = cantDo(`te répondre ${esc(range.label)} : il n'y a aucun match${sportTxt} à ce moment-là.`, `les matchs ${wide.label} :`);
+    range = wide; entries = e7;
+  }
+  const where = `${range.label}${sportTxt}`;
   const cands = candidates(entries);
+  return pre + listAnswer(Q, entries, cands, where, sp);
+}
+
+/** « Je ne peux pas … 👉 Je te propose plutôt … » : jamais de reponse vide */
+function cantDo(why, proposal) {
+  return `<div>😕 <b>Je ne peux pas</b> ${why}</div><div style="margin-top:6px">👉 <b>Je te propose plutôt</b> ${proposal}</div>`;
+}
+
+function listAnswer(Q, entries, cands, where, sp) {
+  const safeAlt = (label) => { const l = safest(cands, 0.7).slice(0, 5); return l.length ? `${label}${chatPicksHtml(l)}` : `de demander « les paris les plus sûrs cette semaine ».`; };
   switch (Q.intent) {
     case 'safe': {
       const list = safest(cands, 0.75).slice(0, Q.n || 5);
-      return list.length ? `Voici les ${list.length} paris les plus sûrs ${esc(where)} selon l'IA (une sélection par match) :${chatPicksHtml(list)}<div class="small muted">Plus la proba est haute, plus la cote est basse : combine-les avec modération.</div>`
-        : `Aucun pari à 75 % ou plus ${esc(where)}. Essaie une période plus longue.`;
-    }
-    case 'coupon': {
-      if (Q.markets || Q.minOdds || Q.subs || (Q.n && Q.n > 12)) return chatCreator(Q, cands, where);
-      const n = Q.n || (Q.target ? 20 : 4), target = Q.target;
-      const pool = safest(cands, 0.7, 40);
-      const list = [];
-      let odds = 1, p = 1;
-      for (const c of pool) {
-        if (list.length >= n || (target && odds >= target)) break;
-        list.push(c); odds *= c.odds; p *= c.market.p;
-      }
-      if (list.length < 2) return `Pas assez de paris fiables ${esc(where)} pour faire un coupon. Essaie « cette semaine ».`;
-      const miss = target && odds < target * 0.95 ? `<div class="small" style="color:var(--amber)">Je n'ai pas assez de paris fiables pour atteindre la cote ${fmtOdds(target)} : voici le mieux possible.</div>` : '';
-      return `🎫 <b>Coupon de ${list.length} sélections</b> ${esc(where)} · cote <b>${fmtOdds(odds)}</b> · vraie chance de gagner <b>${pct(p, 1)}</b>${miss}${chatPicksHtml(list, 'Mettre ce coupon dans mon coupon')}
-        <div class="small muted">${p < 0.25 ? 'Chance faible : pense au pari système (onglet Coupon) pour couvrir 1 ou 2 erreurs.' : 'Vérifie les cotes sur Betclic avant de valider.'}</div>`;
+      if (list.length) return `Voici les ${list.length} paris les plus sûrs ${esc(where)} selon l'IA (une sélection par match) :${chatPicksHtml(list)}<div class="small muted">Plus la proba est haute, plus la cote est basse : combine-les avec modération.</div>`;
+      const alt = safest(cands, 0.6).slice(0, Q.n || 5);
+      return cantDo(`te trouver de pari à 75 % de chances ou plus ${esc(where)}.`, alt.length ? `les ${alt.length} meilleurs paris disponibles (60 à 75 % de chances) :${chatPicksHtml(alt)}` : 'de regarder « cette semaine » : il y aura plus de matchs.');
     }
     case 'traps': {
       const list = entries.filter(e => e.trap).sort((a, b) => b.trap.drift - a.trap.drift);
-      if (!list.length) return `Aucun match piège ${esc(where)} pour l'instant : aucune cote de favori n'a monté de 5 % ou plus. Les cotes bougent surtout la veille et le jour du match, repose la question plus tard.<br><span class="small muted">Rappel : l'appli ne peut pas prouver qu'un match est truqué ; une hausse de 15 % ou plus est seulement un signal anormal.</span>`;
+      if (!list.length) return cantDo(`te montrer de match piège ${esc(where)} : aucune cote de favori n'a monté de 5 % ou plus pour l'instant (elles bougent surtout la veille et le jour du match).`,
+        safeAlt('les paris les plus sûrs, sans favori suspect :') + '<div class="small muted">Rappel : l\'appli ne peut pas prouver qu\'un match est truqué ; une hausse de 15 % ou plus est seulement un signal anormal.</div>');
       return `⚠️ <b>${list.length} match${list.length > 1 ? 's' : ''} piège${list.length > 1 ? 's' : ''}</b> ${esc(where)} :` + list.map(e => `<div class="card chat-card" data-open="${esc(e.league + '§' + e.key)}"><b>${esc(e.fixture.home)} - ${esc(e.fixture.away)}</b> <span class="small muted">${esc(dayLabel(e.fixture.date))} ${tFmt.format(new Date(e.fixture.date))}</span><div class="small">${esc(e.trap.reasons[0])}</div></div>`).join('') + '<div class="small muted">Les paris sur la victoire de ces favoris sont déjà retirés des coupons IA.</div>';
     }
     case 'btts': {
-      if (sp !== 'foot' && sp !== 'mixte') return 'Le BTTS concerne seulement le football.';
+      if (sp !== 'foot' && sp !== 'mixte') return cantDo('te donner de BTTS dans ce sport : il ne concerne que le football.', `les BTTS du football :` + chipsHtml(['BTTS ce week-end']));
       const list = [];
       for (const e of entries) { const b = bttsRule(e.pred); if (b?.ok) { const c = cands.find(x => x.key === e.key && x.market.id === 'BTTS_Y'); if (c) list.push(c); } }
       list.sort((a, b) => b.market.p - a.market.p);
-      return list.length ? `Matchs où « les 2 équipes marquent : Oui » est plus sûr que la victoire du favori ${esc(where)} (règle testée : 61,6 % de réussite) :${chatPicksHtml(list.slice(0, 8))}<div class="small muted">Cotes estimées (~) : un BTTS Oui sous 1,60 rapporte peu.</div>`
-        : `Aucun match ne remplit la règle BTTS ${esc(where)} (BTTS ≥ 60 % et favori < 50 %).`;
+      if (list.length) return `Matchs où « les 2 équipes marquent : Oui » est plus sûr que la victoire du favori ${esc(where)} (règle testée : 61,6 % de réussite) :${chatPicksHtml(list.slice(0, 8))}<div class="small muted">Cotes estimées (~) : un BTTS Oui sous 1,60 rapporte peu.</div>`;
+      const o15 = cands.filter(c => c.market.id === 'O1.5' && (c.pred?.matrix?.[0]?.[0] ?? 1) < 0.04).sort((a, b) => b.market.p - a.market.p).slice(0, 5);
+      return cantDo(`te trouver de BTTS fiable ${esc(where)} : aucun match ne remplit la règle testée (BTTS ≥ 60 % et favori < 50 %).`, o15.length ? `des matchs ouverts en « plus de 1,5 buts » (testé : ~85 % de réussite) :${chatPicksHtml(o15)}` : safeAlt('les paris les plus sûrs :'));
     }
     case 'tipster': {
       const list = tipsterPicks(cands, Q.n || 5);
-      return list.length ? `🤖 Les tips du Tipster IA ${esc(where)} (testé : 82 % de réussite) :${chatPicksHtml(list)}` : `Le Tipster ne trouve aucun pari assez sûr ${esc(where)}.`;
+      if (list.length) return `🤖 Les tips du Tipster IA ${esc(where)} (testé : 82 % de réussite) :${chatPicksHtml(list)}`;
+      return cantDo(`te donner de tip ${esc(where)} : le Tipster ne retient que les paris où l'IA, la confiance et les cotes sont d'accord, et aucun ne passe ce filtre.`, safeAlt('les paris les plus sûrs du moment :'));
     }
     case 'value': {
       const list = valueBets(cands, store.settings.valueEdge).slice(0, Q.n || 5);
-      return list.length ? `Value bets ${esc(where)} (proba IA supérieure à celle de la cote). ⚠️ Dans nos tests, ils n'ont pas été rentables : prudence.${chatPicksHtml(list)}` : `Aucun value bet ${esc(where)} (il faut les vraies cotes des bookmakers).`;
+      if (list.length) return `Value bets ${esc(where)} (proba IA supérieure à celle de la cote). ⚠️ Dans nos tests, ils n'ont pas été rentables : prudence.${chatPicksHtml(list)}`;
+      const tips = tipsterPicks(cands, 5);
+      return cantDo(`te trouver de value bet ${esc(where)} : il faut les vraies cotes des bookmakers, et aucune ne laisse d'avantage.`, tips.length ? `les tips du Tipster IA, plus fiables (testé : 82 %) :${chatPicksHtml(tips)}` : safeAlt('les paris les plus sûrs :'));
     }
     case 'o15': case 'u45': {
       const id = Q.intent === 'o15' ? 'O1.5' : 'U4.5';
       let list = cands.filter(c => c.market.id === id && (id !== 'O1.5' || (c.pred?.matrix?.[0]?.[0] ?? 0) < 0.04));
       list = list.sort((a, b) => b.market.p - a.market.p).slice(0, Q.n || 6);
-      return list.length ? `${id === 'O1.5' ? '« Plus de 1,5 buts » (testé : ~85 % de réussite, matchs à risque de 0-0 écartés)' : '« Moins de 4,5 buts » (testé : ~89 % de réussite)'} ${esc(where)} :${chatPicksHtml(list)}` : `Rien trouvé ${esc(where)} (ce pari concerne le football).`;
+      if (list.length) return `${id === 'O1.5' ? '« Plus de 1,5 buts » (testé : ~85 % de réussite, matchs à risque de 0-0 écartés)' : '« Moins de 4,5 buts » (testé : ~89 % de réussite)'} ${esc(where)} :${chatPicksHtml(list)}`;
+      return cantDo(`te trouver de « ${id === 'O1.5' ? 'plus de 1,5' : 'moins de 4,5'} buts » ${esc(where)}${sp !== 'foot' ? ' : ce pari concerne le football' : ''}.`, safeAlt('les paris les plus sûrs :'));
     }
     case 'draws': {
       const list = entries.filter(e => e.pred.final?.d).sort((a, b) => b.pred.final.d - a.pred.final.d).slice(0, 5);
-      if (!list.length) return `Pas de match nul possible ${esc(where)} dans ce sport.`;
+      if (!list.length) return cantDo(`te donner de match nul ${esc(where)} : il n'y a pas de nul dans ce sport.`, safeAlt('les paris les plus sûrs :'));
       return `Les matchs où l'IA voit le plus de chances de nul ${esc(where)}. Attention : même les plus probables ne dépassent guère 30-35 %, le nul reste très difficile à prévoir.` + list.map(e => `<div class="card chat-card" data-open="${esc(e.league + '§' + e.key)}"><b>${esc(e.fixture.home)} - ${esc(e.fixture.away)}</b> <span class="small muted">${esc(dayLabel(e.fixture.date))}</span><div class="small">Nul : <b>${pct(e.pred.final.d)}</b>${e.fixture.odds?.d ? ` · cote ${fmtOdds(e.fixture.odds.d)}` : ''}</div></div>`).join('');
     }
   }
-  return chatHelp(false);
+  return chatHelp();
 }
 
 const chipsHtml = (list) => `<div class="chips no-say" style="flex-wrap:wrap;margin-top:8px">${list.map(t => `<button class="chip" data-sug="${esc(t)}">${esc(t)}</button>`).join('')}</div>`;
@@ -1933,10 +1944,17 @@ function chatCoupon(Q, all, per, sp, now) {
     best = { r, cands, count, pool, relaxed };
     if (count >= n) break;
   }
-  if (!best || !best.count) return `Je ne trouve aucun match à venir${sportTxt} dans tes championnats pour l'instant. Ajoute des championnats dans les réglages ⚙️ ou réessaie un peu plus tard : les calendriers se mettent à jour régulièrement.`;
+  if (!best || !best.count) {
+    if (creatorMode && !Q.relaxed) { // criteres trop stricts : on assouplit et on le dit
+      const alt = { ...Q, markets: Q.markets === '1n2' ? 'dc' : Q.markets, minOdds: 1, relaxed: true };
+      return cantDo(`te faire ce coupon avec ces critères${Q.minOdds ? ` (cote ≥ ${fmtOdds(Q.minOdds)})` : ''} : aucun match ne les remplit${sportTxt}.`, 'cette version sans cote minimum :') + chatCoupon(alt, all, per, sp, now);
+    }
+    return cantDo(`te faire ce coupon : il n'y a aucun match à venir${sportTxt} dans tes championnats pour l'instant.`,
+      `d'ajouter des championnats dans ⚙️ Réglages, ou un autre sport :` + chipsHtml(['Combiné de 5 en mixte', 'Pronos NBA demain', 'Pronos hockey']));
+  }
   const where = best.r.label + sportTxt;
   let intro = '';
-  if (asked > MAX_SEL) intro += `<div class="small" style="color:var(--amber)">Je peux aller jusqu'à ${MAX_SEL} sélections au plus : je pars sur ${MAX_SEL}.</div>`;
+  if (asked > MAX_SEL) intro += cantDo(`te faire ${asked} sélections : un coupon va jusqu'à ${MAX_SEL} sélections au plus.`, `un coupon de ${MAX_SEL} sélections :`);
   if (!per && best.r !== ranges[0]) intro += `<div class="small muted">Il n'y avait pas assez de matchs dans les 48 h : j'ai cherché ${esc(best.r.label)}.</div>`;
   if (creatorMode) return chatCreator({ ...Q, n }, best.cands, where, intro);
   const list = [];
@@ -1950,8 +1968,9 @@ function chatCoupon(Q, all, per, sp, now) {
     return intro + `🎯 <b>Ton pari simple</b> ${esc(where)} : le plus sûr selon l'IA, avec <b>${pct(c.market.p)}</b> de chances, cote ${c.estimated ? '~' : ''}${fmtOdds(c.odds)}.` + chatPicksHtml([c], 'Mettre ce pari dans mon coupon')
       + '<div class="small muted no-say">Tu veux un combiné ? Dis par exemple « combiné de 5 ».</div>';
   }
-  const short_ = list.length < n ? `<div class="small" style="color:var(--amber)">Tu en voulais ${Math.min(asked, MAX_SEL)} : <b>${list.length} sélections au maximum</b> sont disponibles ${esc(where)} (une par match, sur tes championnats). Ajoute des championnats dans les réglages ⚙️ pour en avoir plus.</div>` : '';
-  const miss = Q.target && odds < Q.target * 0.95 ? `<div class="small" style="color:var(--amber)">Je n'ai pas assez de paris fiables pour atteindre la cote ${fmtOdds(Q.target)} : voici le mieux possible.</div>` : '';
+  if (list.length < n) intro += cantDo(`te faire ${Math.min(asked, MAX_SEL)} sélections : il n'y en a que <b>${list.length} au maximum</b> ${esc(where)} (une par match, dans tes championnats).`, `ce coupon de ${list.length} sélections (ajoute des championnats dans ⚙️ Réglages pour en avoir plus) :`);
+  const short_ = '';
+  const miss = '';
   const rel = best.relaxed ? '<div class="small muted">Pour atteindre ce nombre, j\'ai aussi pris des paris à 55-70 % de chances.</div>' : '';
   return intro + `🎫 <b>${n === list.length || list.length > 1 ? `Combiné de ${list.length} sélections` : 'Coupon'}</b> ${esc(where)} · cote <b>${fmtOdds(odds)}</b> · vraie chance de gagner <b>${p >= 0.001 ? pct(p, 1) : '1 sur ' + Math.round(1 / p).toLocaleString('fr-FR')}</b>${short_}${miss}${rel}${chatPicksHtml(list, 'Mettre ce coupon dans mon coupon')}
     <div class="small muted">${p < 0.25 ? 'Chance faible : pense au pari système (onglet Coupon) ou aux sous-coupons (« Créer mon coupon ») pour couvrir des erreurs.' : 'Vérifie les cotes sur Betclic avant de valider.'}</div>`;
@@ -1962,7 +1981,13 @@ function chatCreator(Q, cands, where, intro = '') {
   const n = Math.min(MAX_SEL, Q.n || 10), mk = Q.markets || '1n2', minOdds = Q.minOdds ?? (mk === '1n2' ? 1.6 : 1);
   const nMatches = new Set(cands.map(c => c.key)).size;
   const main = targetCoupon(cands, { n: Math.min(n, nMatches), target: Q.target, markets: mk, minOdds, avoidDraw: true });
-  if (!main || main.picks.length < 2) return `${intro}Je n'ai pas assez de matchs ${esc(where)} avec ces critères (au maximum ${main?.picks.length || 0}). Baisse la cote minimum, par exemple « cote minimum 1,3 », ou demande « 1N2 + double chance ».`;
+  if (!main || main.picks.length < 2) {
+    if (!Q.relaxed) {
+      const alt = { ...Q, markets: mk === '1n2' ? 'dc' : 'all', minOdds: 1, relaxed: true };
+      return intro + cantDo(`te faire ce coupon ${esc(where)} : ${main?.picks.length || 0} match${(main?.picks.length || 0) > 1 ? 's' : ''} seulement rempli${(main?.picks.length || 0) > 1 ? 'ssent' : 't'} ces critères (${esc(typ)}${minOdds > 1 ? `, cote ≥ ${fmtOdds(minOdds)}` : ''}).`, 'cette version plus souple, sans cote minimum :') + chatCreator(alt, cands, where);
+    }
+    return intro + cantDo(`te faire ce coupon ${esc(where)} : il n'y a pas assez de matchs.`, 'de demander « cette semaine » ou d\'ajouter des championnats dans ⚙️ Réglages.');
+  }
   const typ = { '1n2': '1N2', dc: '1N2 + double chance', all: 'tous types de paris' }[mk];
   const fmtBig = (v) => v >= 1000 ? Math.round(v).toLocaleString('fr-FR') : fmtOdds(v);
   const chance = (p) => p >= 0.001 ? pct(p, p < 0.1 ? 1 : 0) : `1 sur ${Math.round(1 / p).toLocaleString('fr-FR')}`;
@@ -1970,10 +1995,12 @@ function chatCreator(Q, cands, where, intro = '') {
     const gap = main.odds / Q.target - 1;
     intro += main.reached
       ? `🎯 Cote visée : environ <b>${fmtBig(Q.target)}</b>. J'ai analysé les matchs et trouvé <b>${fmtBig(main.odds)}</b> (${gap >= 0 ? '+' : ''}${Math.round(gap * 100)} %), en prenant à chaque fois le pari le plus probable pour cette cote.<br>`
-      : `🎯 Cote visée : environ <b>${fmtBig(Q.target)}</b>. Avec les matchs disponibles, le mieux que je peux faire en ${main.picks.length} sélections est <b>${fmtBig(main.odds)}</b>. Pour viser plus haut, demande plus de sélections (jusqu'à ${MAX_SEL}), par exemple « cote ${fmtBig(Q.target)} en ${Math.min(MAX_SEL, main.picks.length + 5)} matchs ».<br>`;
+      : cantDo(`te faire une cote de <b>${fmtBig(Q.target)}</b> : avec les matchs disponibles ${esc(where)}, en ${main.picks.length} sélections, j'arrive au mieux à <b>${fmtBig(main.odds)}</b>.`,
+          `ce coupon à <b>${fmtBig(main.odds)}</b>${main.picks.length < MAX_SEL ? `, ou demande plus de sélections (« cote ${fmtBig(Q.target)} en ${Math.min(MAX_SEL, main.picks.length + 5)} matchs »)` : ''} :`) + '<br>';
   }
+  if (main.picks.length < n) intro += cantDo(`te faire ${n} sélections avec ces critères : il n'y en a que <b>${main.picks.length} au maximum</b> ${esc(where)}.`, `ce coupon de ${main.picks.length} sélections. Pour en avoir plus, demande la même chose en double chance ou avec une cote minimum plus basse :` + chipsHtml([`Combiné de ${n} en double chance`]));
   let html = intro + `🎫 <b>Ton coupon de ${main.picks.length} sélections</b> (${esc(typ)}${minOdds > 1 ? `, cote ≥ ${fmtOdds(minOdds)}` : ''}, sans les matchs à risque de nul) ${esc(where)} : cote <b>${fmtBig(main.odds)}</b>, chance ${chance(main.p)}.`
-    + (main.picks.length < n ? `<div class="small" style="color:var(--amber)">Tu en voulais ${n} : <b>${main.picks.length} au maximum</b> remplissent ces critères ${esc(where)}. Pour en avoir plus, baisse la cote minimum ou demande « 1N2 + double chance ».</div>` : '');
+    ;
   html += chatPicksHtml(main.picks, 'Mettre ce coupon dans mon coupon');
   if (Q.subs || main.picks.length >= 8) {
     const sc = subCouponsKeep(main.picks, 0.6, 10);

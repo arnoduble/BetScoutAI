@@ -84,10 +84,10 @@ export function parseQuery(text) {
   const mini = q.match(/cote (?:mini(?:mum|male)?|minimale|d au moins|au moins|superieure? a|plus de) (?:de |a )?(\d(?:[.,]\d{1,2})?)/);
   if (mini) out.minOdds = parseFloat(mini[1].replace(',', '.'));
   // cote visee : « cote de 30 000 », « cote 30000 », « 30.000 », « 30k », « 10 mille », « 2,5 »
-  const cote = !mini && q.match(/cotes? (?:totale |globale |total )?(?:de |a |d environ |environ |autour de |vers |~ ?)?(\d{1,3}(?:[ .]\d{3})+|\d+)(?:,(\d{1,2})|\.(\d{1,2})(?!\d))?(?: ?(k|mille|millions?|000)\b)?/);
+  const cote = !mini && q.match(/cotes? (?:totale |globale |total )?(?:de |a |d environ |environ |autour de |vers |~ ?)?(\d{1,3}(?:[ .]\d{3})+|\d+)(?:,(\d{1,2})|\.(\d{1,2})(?!\d))?(?: ?(k|mille|millions?|milliards?|000)\b)?/);
   if (cote) {
     let v = parseFloat(cote[1].replace(/[ .]/g, '') + ((cote[2] || cote[3]) ? '.' + (cote[2] || cote[3]) : ''));
-    if (cote[4]) v *= /^million/.test(cote[4]) ? 1e6 : 1000;
+    if (cote[4]) v *= /^milliard/.test(cote[4]) ? 1e9 : /^million/.test(cote[4]) ? 1e6 : 1000;
     if (v >= 1.1) out.target = v;
   }
   out.markets = has(q, /double chance|\bdc\b/) ? 'dc' : has(q, /\b1n2\b|1 n 2|resultat/) ? '1n2' : null;
