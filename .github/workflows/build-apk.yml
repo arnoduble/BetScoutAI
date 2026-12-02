@@ -7,6 +7,7 @@ on:
 
 permissions:
   contents: write
+  actions: write
 
 concurrency:
   # une seule publication a la fois : deux builds du meme commit (branche + main) se battaient pour le tag
@@ -68,3 +69,8 @@ jobs:
             Telecharge `IA-PronoBet.apk` depuis ton telephone, puis autorise l'installation depuis des sources inconnues.
           files: IA-PronoBet.apk
           make_latest: true
+
+      - name: Mettre a jour le site (copie de l'APK pour le telechargement direct)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run pages.yml --ref main || echo "site mis a jour plus tard"
