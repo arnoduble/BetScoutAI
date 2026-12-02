@@ -2,7 +2,7 @@ import { LEAGUES, leagueByCode, loadLeague, loadFixtures, clearCache, diagnose, 
 import { fitModel, fitModelShots, predict, possAdjust, lineupAdjust } from './model.js';
 import { computeMarkets, topScores, confidence, mainTip, kelly, settle, fairOdds, marketDefs } from './markets.js';
 import { standings, seasonStart, teamForm, teamTrends, headToHead, backtest } from './stats.js';
-import { candidates, safest, valueBets, PROFILES, buildCoupon, bookOdds, tipsterPicks, buildC10, C10_MIXES } from './picks.js';
+import { candidates, safest, valueBets, PROFILES, buildCoupon, bookOdds, tipsterPicks, buildC10, C10_MIXES, targetCoupon, subCoupons, prudentP } from './picks.js';
 import { store, matchKey, DEFAULT_SETTINGS } from './store.js';
 import { euroPriors, DOMESTIC_FOR_CUPS, sameClub } from './euro.js';
 import { predictHockey, calibrateTies, buildHockeyEngine, hockeyStandings, hockeyMarketName } from './hockey.js';
@@ -794,7 +794,7 @@ async function viewTop() {
   const ranges = [[1, "Aujourd'hui"], [2, '48 h'], [3, '3 jours'], [7, '7 jours']];
   $view.innerHTML = `<h2 class="row" style="gap:8px"><span class="robot-big">${ROBOT}</span> Sélections de l'IA</h2>
     <div class="chips">${ranges.map(([d, l]) => `<button class="chip ${state.topRange === d ? 'on' : ''}" data-range="${d}">${l}</button>`).join('')}</div>
-    <div class="seg scroll">${[['tipster', `${ROBOT} Tipster IA`], ['c10', 'C10'], ['btts', 'BTTS'], ['pieges', '⚠️ Pièges'], ['coupons', 'Coupons IA'], ['synthese', 'Synthèse'], ['montante', 'Montante'], ['mycombi', 'MyCombi'], ['safe', 'Plus sûrs'], ['value', 'Value']].map(([k, l]) => `<button data-tt="${k}" class="${state.topTab === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+    <div class="seg scroll">${[['createur', '🛠️ Créer mon coupon'], ['1n2', '1N2'], ['tipster', `${ROBOT} Tipster IA`], ['c10', 'C10'], ['btts', 'BTTS'], ['pieges', '⚠️ Pièges'], ['coupons', 'Coupons IA'], ['synthese', 'Synthèse'], ['montante', 'Montante'], ['mycombi', 'MyCombi'], ['safe', 'Plus sûrs'], ['value', 'Value']].map(([k, l]) => `<button data-tt="${k}" class="${state.topTab === k ? 'on' : ''}">${l}</button>`).join('')}</div>
     <div id="topc">${loader('Analyse de tous les championnats...')}</div>`;
   $view.querySelectorAll('[data-range]').forEach(b => b.onclick = () => { state.topRange = +b.dataset.range; viewTop(); });
   $view.querySelectorAll('[data-tt]').forEach(b => b.onclick = () => { state.topTab = b.dataset.tt; viewTop(); });
@@ -846,6 +846,10 @@ async function viewTop() {
         <button class="btn block mt" data-usecp="mycombi">Utiliser ce coupon</button></div>`;
     }
     html += '<p class="small muted">~ = cote estimée (cote juste moins une marge bookmaker moyenne). Vérifie la cote réelle chez ton bookmaker.</p>';
+  } else if (state.topTab === 'createur') {
+    html += '<div id="creator"></div>';
+  } else if (state.topTab === '1n2') {
+    html += '<div id="p1n2"></div>';
   } else if (state.topTab === 'pieges') {
     const list = entries.filter(e => e.trap).sort((a, b) => b.trap.level - a.trap.level || b.trap.drift - a.trap.drift || a.fixture.date - b.fixture.date);
     html += `<div class="card"><b>⚠️ Matchs pièges</b><p class="small muted" style="margin:6px 0 0">Testé sur 2 006 favoris : quand la cote du favori monte de 5 % ou plus avant le match, il ne gagne que <b>57,8 %</b> du temps (50,7 % si elle monte de 8 % ou plus) contre <b>66,7 %</b> sinon. Les paris sur la victoire de ces favoris sont retirés des coupons IA. Une hausse de 15 % ou plus est un mouvement anormal : évite le match.</p></div>`;
@@ -901,6 +905,8 @@ async function viewTop() {
   box.innerHTML = html;
   if (state.topTab === 'tipster') renderTipster(cands);
   if (state.topTab === 'c10') renderC10(cands);
+  if (state.topTab === 'createur') renderCreator(cands);
+  if (state.topTab === '1n2') render1N2(entries, cands);
   if (state.topTab === 'synthese') renderSynthese(cands);
   if (state.topTab === 'montante') renderMontante();
   box.querySelectorAll('[data-btts]').forEach(b => b.onclick = () => { store.addToCoupon(toSelection(state.bttsList[+b.dataset.btts])); updateBadge(); b.textContent = '✓'; b.classList.add('on'); toast('Ajouté au coupon ✓'); });
@@ -949,6 +955,101 @@ function topCombis(entries, pr) {
     if (cb && cb.fair >= 1.4) out.push({ e, cb, q: cb.p * Math.log(cb.fair) * (1 + 0.05 * cb.legs.length) });
   }
   return out.sort((a, b) => b.q - a.q);
+}
+
+// ---------- CREER MON COUPON ----------
+function renderCreator(cands) {
+  const box = document.getElementById('creator'); if (!box) return;
+  const cr = state.creator ||= { n: 6, target: 10, thr: 0.5 };
+  const nMatches = new Set(cands.map(c => c.key)).size;
+  box.innerHTML = `<div class="card"><b>🛠️ Créer mon coupon</b>
+    <p class="small muted" style="margin:4px 0 10px">Choisis le nombre d'équipes et la cote recherchée : l'IA compose le coupon principal avec les paris les plus probables, puis jusqu'à 10 sous-coupons qui retirent des matchs pour atteindre le taux de réussite choisi.</p>
+    <div class="grid2"><div class="field"><label>Nombre d'équipes</label><select id="cr-n">${Array.from({ length: 19 }, (_, i) => i + 2).map(v => `<option ${v === cr.n ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
+    <div class="field"><label>Cote recherchée</label><input id="cr-t" inputmode="decimal" value="${String(cr.target).replace('.', ',')}"></div></div>
+    <div class="field"><label>Taux de réussite des sous-coupons</label><div class="chips">${[0.5, 0.6].map(v => `<button class="chip ${cr.thr === v ? 'on' : ''}" data-thr="${v}">${v * 100} %</button>`).join('')}</div></div>
+    <button class="btn block" id="cr-go">Générer mes coupons</button>
+    <div class="small muted" style="margin-top:6px">${nMatches} matchs disponibles sur la période choisie en haut. ${cr.n > nMatches ? '<b style="color:var(--red)">Pas assez de matchs : élargis la période.</b>' : ''}</div></div>
+    <div id="cr-out"></div>`;
+  box.querySelectorAll('[data-thr]').forEach(b => b.onclick = () => { cr.thr = +b.dataset.thr; box.querySelectorAll('[data-thr]').forEach(x => x.classList.toggle('on', x === b)); if (cr.main) showCreator(cands); });
+  document.getElementById('cr-go').onclick = () => {
+    cr.n = +document.getElementById('cr-n').value;
+    const t = parseFloat(document.getElementById('cr-t').value.replace(',', '.'));
+    if (!(t >= 1.2 && t <= 100000)) { toast('Cote recherchée invalide (entre 1,2 et 100 000)'); return; }
+    cr.target = t;
+    cr.main = targetCoupon(cands, { n: Math.min(cr.n, nMatches), target: t });
+    showCreator(cands);
+  };
+  if (cr.main) showCreator(cands);
+}
+function showCreator() {
+  const cr = state.creator, out = document.getElementById('cr-out'); if (!out) return;
+  const m = cr.main;
+  if (!m || m.picks.length < 2) { out.innerHTML = '<div class="empty">Pas assez de paris fiables sur cette période : élargis la période (7 jours) ou ajoute des championnats.</div>'; return; }
+  const sc = subCoupons(m.picks, cr.thr, 10);
+  state.crSubs = sc.subs.map(s => s.keep.map(i => m.picks[i]));
+  const nameOf = (c) => `${short(c.fixture.home)} - ${short(c.fixture.away)}`;
+  const line = (c) => `<div class="small ellipsis">• ${esc(nameOf(c))} : <b>${esc(c.market.label)}</b> @ ${c.estimated ? '~' : ''}${fmtOdds(c.odds)} <span class="muted">(${pct(prudentP(c))})</span></div>`;
+  out.innerHTML = `<div class="card coupon-card" style="border-left-color:var(--brand)">
+      <div class="row between"><div><b>🎫 Coupon principal</b><div class="small muted">${m.picks.length} équipes · cote recherchée ${fmtOdds(cr.target)}</div></div>
+      <div style="text-align:right"><span class="odd">${fmtOdds(m.odds)}</span><div class="small muted">chance ${pct(m.p, 1)}</div></div></div>
+      ${m.reached ? '' : `<div class="small" style="color:var(--amber)">Cote ${fmtOdds(cr.target)} difficile à atteindre avec ${m.picks.length} équipes fiables : voici le plus proche.</div>`}
+      ${m.picks.map(selRow).join('')}
+      <button class="btn block mt" data-cruse="main">Utiliser le coupon principal</button></div>
+    <h3>10 sous-coupons à ${cr.thr * 100} % de réussite ou plus</h3>
+    ${sc.subs.length ? `<div class="card small">Chance qu'<b>au moins un</b> sous-coupon passe : <b>${pct(sc.pAny)}</b>. Attention : si tu joues les 10 avec la même mise, un seul sous-coupon gagnant ne rembourse pas toujours les 10 mises.</div>` : ''}
+    ${sc.subs.length ? sc.subs.map((s, i) => `<div class="card">
+      <div class="row between"><b>Sous-coupon ${i + 1}</b><div style="text-align:right"><span class="odd">${fmtOdds(s.odds)}</span><div class="small" style="color:var(--accent)">chance ${pct(s.p)}</div></div></div>
+      ${s.keep.map(j => line(m.picks[j])).join('')}
+      <div class="small muted" style="margin-top:4px">Retirés : ${s.removed.map(j => esc(nameOf(m.picks[j]))).join(', ')}</div>
+      <button class="btn sm secondary block mt" data-cruse="${i}">Utiliser ce sous-coupon</button></div>`).join('')
+      : `<div class="empty">Aucun sous-coupon de 2 matchs ou plus n'atteint ${cr.thr * 100} % : baisse la cote recherchée ou choisis 50 %.</div>`}
+    <p class="small muted">Chances « prudentes » : celles de l'IA, sans dépasser de plus de 3 points ce que disent les vraies cotes des bookmakers (matchs supposés indépendants). Aucune n'est garantie.</p>`;
+  out.querySelectorAll('[data-open]').forEach(a => a.onclick = () => {
+    const [code, k] = a.dataset.open.split('§');
+    const idx = state.leagues[code]?.data.fixtures.findIndex(f => matchKey(code, f) === k);
+    if (idx >= 0) location.hash = `#/match/${code}/${idx}`;
+  });
+  out.querySelectorAll('[data-cruse]').forEach(b => b.onclick = () => {
+    const list = b.dataset.cruse === 'main' ? m.picks : state.crSubs[+b.dataset.cruse];
+    store.saveCoupon(list.map(toSelection)); updateBadge(); toast('Coupon prêt'); location.hash = '#/coupon';
+  });
+}
+
+// ---------- 1N2 DE TOUS LES CHAMPIONNATS ----------
+function render1N2(entries, cands) {
+  const box = document.getElementById('p1n2'); if (!box) return;
+  const f1 = state.f1n2 || 'all';
+  const list = entries.filter(e => e.pred.final?.d != null).sort((a, b) => a.fixture.date - b.fixture.date);
+  const rows = [];
+  const byLeague = new Map();
+  for (const e of list) {
+    const { h, d, a } = e.pred.final, mx = Math.max(h, d, a);
+    if (f1 === 'sure' && mx < 0.6) continue;
+    const hk = e.pred.sport === 'hockey' ? 'HK_' : '';
+    let tip = mx === h ? '1' : mx === a ? '2' : 'X', tp = mx;
+    if (mx < 0.5) { const dc = [['1X', h + d], ['X2', a + d], ['12', h + a]].sort((x, y) => y[1] - x[1])[0]; tip = dc[0]; tp = dc[1]; }
+    const c = cands.find(x => x.key === e.key && x.market.id === hk + tip);
+    if (!byLeague.has(e.league)) byLeague.set(e.league, []);
+    byLeague.get(e.league).push({ e, h, d, a, tip, tp, c, idx: rows.push(c) - 1 });
+  }
+  state.rows1n2 = rows;
+  const o = (e, k) => e.fixture.odds?.[k] > 1 ? fmtOdds(e.fixture.odds[k]) : '';
+  const cell = (lbl, p, odd, on) => `<div class="p3 ${on ? 'on' : ''}"><small>${lbl}</small><b>${pct(p)}</b>${odd ? `<i>${odd}</i>` : ''}</div>`;
+  box.innerHTML = `<div class="chips">${[['all', 'Tous les matchs'], ['sure', 'Favori à 60 %+']].map(([k, l]) => `<button class="chip ${f1 === k ? 'on' : ''}" data-f1="${k}">${l}</button>`).join('')}</div>
+    <p class="small muted">Probabilités 1 (domicile), N (nul), 2 (extérieur) de l'IA, cote du bookmaker en dessous. Pronostic IA : le résultat le plus probable, ou la double chance quand aucun ne dépasse 50 %.</p>
+    ${byLeague.size ? [...byLeague].map(([code, items]) => { const lg = leagueByCode(code); return `<h3>${lg.flag} ${esc(lg.name)}</h3><div class="card">${items.map(x => `<div class="r1n2">
+      <div class="grow" style="min-width:0" data-open="${esc(code + '§' + x.e.key)}"><div class="small muted">${esc(dayLabel(x.e.fixture.date))} ${tFmt.format(new Date(x.e.fixture.date))}</div><div class="ellipsis"><b>${esc(short(x.e.fixture.home))}</b> - <b>${esc(short(x.e.fixture.away))}</b></div>
+      <div class="small">Prono IA : <b style="color:var(--brand)">${x.tip}</b> (${pct(x.tp)})</div></div>
+      <div class="row" style="gap:4px;flex:none">${cell('1', x.h, o(x.e, 'h'), x.tip.includes('1'))}${cell('N', x.d, o(x.e, 'd'), x.tip.includes('X'))}${cell('2', x.a, o(x.e, 'a'), x.tip.includes('2'))}</div>
+      ${x.c ? `<button class="add" data-a1n2="${x.idx}">+</button>` : ''}</div>`).join('')}</div>`; }).join('')
+      : '<div class="empty">Aucun match sur cette période. Élargis la période en haut (7 jours).</div>'}`;
+  box.querySelectorAll('[data-f1]').forEach(b => b.onclick = () => { state.f1n2 = b.dataset.f1; render1N2(entries, cands); });
+  box.querySelectorAll('[data-a1n2]').forEach(b => b.onclick = () => { store.addToCoupon(toSelection(state.rows1n2[+b.dataset.a1n2])); updateBadge(); b.textContent = '✓'; b.classList.add('on'); toast('Ajouté au coupon ✓'); });
+  box.querySelectorAll('[data-open]').forEach(a => a.onclick = () => {
+    const [code, k] = a.dataset.open.split('§');
+    const idx = state.leagues[code]?.data.fixtures.findIndex(f => matchKey(code, f) === k);
+    if (idx >= 0) location.hash = `#/match/${code}/${idx}`;
+  });
 }
 
 // ---------- MATCHS PIEGES ----------

@@ -210,3 +210,105 @@ export function buildC10(cands, mix = C10_MIXES[0], size = 10) {
   const odds = picks.reduce((a, c) => a * c.odds, 1), p = picks.reduce((a, c) => a * c.market.p, 1);
   return { mix, picks, odds, p };
 }
+
+// ---------- CREER MON COUPON : cote recherchee + sous-coupons ----------
+/** Chance prudente : jamais plus de 3 points au-dessus de ce que dit la vraie cote du bookmaker. */
+export const prudentP = (c) => (!c.estimated && c.odds > 1 ? Math.min(c.market.p, 0.95 / c.odds + 0.03) : c.market.p);
+/**
+ * Coupon principal de n selections (1 par match) dont la cote totale approche `target`.
+ * On part d'une cote ~target^(1/n) par match en prenant les paris les plus probables,
+ * puis on ajuste selection par selection en perdant le moins de probabilite possible.
+ */
+export function targetCoupon(cands, { n = 5, target = 5, minP = 0.45 } = {}) {
+  const byMatch = new Map();
+  for (const c of cands) {
+    if (!isCouponMarket(c.market.id) || c.odds < 1.08 || c.odds > 8 || prudentP(c) < minP) continue;
+    if (!byMatch.has(c.key)) byMatch.set(c.key, []);
+    byMatch.get(c.key).push(c);
+  }
+  if (!byMatch.size) return null;
+  const r = Math.log(Math.max(1.05, target)) / n; // log de la cote visee par selection
+  const first = [];
+  for (const opts of byMatch.values()) {
+    opts.sort((a, b) => a.odds - b.odds);
+    // la plus probable parmi les cotes proches de la cote visee par match
+    const near = opts.filter(o => Math.abs(Math.log(o.odds) - r) <= 0.25);
+    const pick = (near.length ? near : opts).reduce((b, o) => (!b || prudentP(o) * (near.length ? 1 : 1 / (1 + Math.abs(Math.log(o.odds) - r))) > prudentP(b) * (near.length ? 1 : 1 / (1 + Math.abs(Math.log(b.odds) - r))) ? o : b), null);
+    first.push({ pick, opts, s: prudentP(pick) + 0.15 * Math.min(Math.log(pick.odds), r) });
+  }
+  first.sort((a, b) => b.s - a.s);
+  const chosen = first.slice(0, n).map(x => ({ cur: x.pick, opts: x.opts }));
+  const G = Math.log(target), tol = Math.log(1.08);
+  const L = () => chosen.reduce((s, x) => s + Math.log(x.cur.odds), 0);
+  for (let it = 0; it < 200; it++) {
+    const l = L(), gap = l - G;
+    if (Math.abs(gap) <= tol) break;
+    let best = null;
+    for (const x of chosen) for (const o of x.opts) {
+      if (o === x.cur) continue;
+      const dOdds = Math.log(o.odds) - Math.log(x.cur.odds);
+      if ((gap < 0 && dOdds <= 0) || (gap > 0 && dOdds >= 0)) continue;
+      const newGap = Math.abs(gap + dOdds);
+      if (newGap >= Math.abs(gap)) continue; // doit rapprocher de la cote visee
+      const dLogP = Math.log(prudentP(o)) - Math.log(prudentP(x.cur)); // < 0 si on perd de la proba
+      // on monte la cote en perdant le moins de proba / on baisse la cote en gagnant le plus de proba
+      const eff = gap < 0 ? dOdds / Math.max(1e-6, -dLogP) : dLogP / Math.max(1e-6, -dOdds);
+      if (!best || eff > best.eff) best = { x, o, eff };
+    }
+    if (!best) break;
+    best.x.cur = best.o;
+  }
+  const picks = chosen.map(x => x.cur);
+  const odds = picks.reduce((a, c) => a * c.odds, 1), p = picks.reduce((a, c) => a * prudentP(c), 1);
+  return { picks, odds, p, target, reached: Math.abs(Math.log(odds) - G) <= Math.log(1.15) };
+}
+
+/**
+ * Sous-coupons : on retire des matchs du coupon principal pour que la chance
+ * de gagner (selon l'IA) atteigne `thr` (0,5 ou 0,6). On garde les k plus fortes cotes,
+ * en evitant les sous-coupons presque identiques.
+ */
+export function subCoupons(picks, thr = 0.5, k = 10) {
+  const n = picks.length;
+  const items = picks.map((c, i) => ({ i, lp: Math.log(prudentP(c)), lo: Math.log(c.odds) }));
+  const all = [];
+  let nodes = 0;
+  const lthr = Math.log(thr);
+  const dfs = (start, set, lp, lo) => {
+    if (++nodes > 300000) return;
+    if (set.length >= 2 && set.length < n) all.push({ set: [...set], lp, lo });
+    for (let j = start; j < n; j++) {
+      const it = items[j];
+      if (lp + it.lp < lthr) continue;
+      set.push(j); dfs(j + 1, set, lp + it.lp, lo + it.lo); set.pop();
+    }
+  };
+  dfs(0, [], 0, 0);
+  all.sort((a, b) => b.lo - a.lo);
+  const out = [];
+  const diff = (a, b) => { const A = new Set(a.set), B = new Set(b.set); let d = 0; A.forEach(x => { if (!B.has(x)) d++; }); B.forEach(x => { if (!A.has(x)) d++; }); return d; }; // nb de selections differentes
+  for (const minDiff of [2, 1]) {
+    for (const s of all) {
+      if (out.length >= k) break;
+      if (out.includes(s) || out.some(o => diff(o, s) < minDiff)) continue;
+      out.push(s);
+    }
+    if (out.length >= k) break;
+  }
+  const subs = out.sort((a, b) => b.lo - a.lo).map(s => ({
+    keep: s.set, removed: picks.map((_, i) => i).filter(i => !s.set.includes(i)),
+    odds: Math.exp(s.lo), p: Math.exp(s.lp),
+  }));
+  // chance qu'au moins un sous-coupon passe et gain moyen (mise egale), par simulation
+  let any = 0, ret = 0;
+  const T = 20000;
+  let seed = 12345; const rnd = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
+  for (let t = 0; t < T && subs.length; t++) {
+    const ok = picks.map(c => rnd() < prudentP(c));
+    let won = false, r = 0;
+    for (const s of subs) if (s.keep.every(i => ok[i])) { won = true; r += s.odds; }
+    if (won) any++;
+    ret += r / subs.length;
+  }
+  return { subs, pAny: subs.length ? any / T : 0, avgReturn: subs.length ? ret / T : 0 };
+}

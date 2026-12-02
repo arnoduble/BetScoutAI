@@ -381,3 +381,13 @@ body.on-chat .chat-fab, body.has-slip .chat-fab { display: none; }
 .duble-big { display: block; width: 100%; max-width: 260px; margin: 0 auto 8px; border-radius: 14px; }
 .btn.wa { background: #25d366; color: #fff; margin-top: 10px; text-decoration: none; display: flex; align-items: center; justify-content: center; gap: 8px; }
 .tabbar a .tab-av { width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--brand); display: block; object-fit: cover; }
+
+/* 1N2 de tous les championnats */
+.r1n2 { display: flex; align-items: center; gap: 8px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.r1n2:last-child { border-bottom: 0; }
+.r1n2 .p3 { width: 46px; text-align: center; background: var(--card2); border-radius: 10px; padding: 4px 0; line-height: 1.15; }
+.r1n2 .p3 small { display: block; font-size: 10px; color: var(--muted); font-weight: 700; }
+.r1n2 .p3 b { display: block; font-size: 13px; }
+.r1n2 .p3 i { display: block; font-size: 10px; font-style: normal; color: var(--muted); }
+.r1n2 .p3.on { background: var(--yellow); }
+.r1n2 .p3.on small, .r1n2 .p3.on i { color: #111; }

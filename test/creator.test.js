@@ -1,0 +1,31 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { targetCoupon, subCoupons } from '../www/js/picks.js';
+
+// faux candidats : 12 matchs, plusieurs marches par match
+const mk = (key, id, p, odds) => ({ key, league: 'E0', fixture: { home: 'H' + key, away: 'A' + key, date: 1 }, pred: {}, market: { id, p }, odds, estimated: false });
+const cands = [];
+for (let m = 0; m < 12; m++) {
+  const k = 'm' + m, base = 0.55 + (m % 5) * 0.06;
+  cands.push(mk(k, '1', base, 0.95 / base), mk(k, '1X', Math.min(0.95, base + 0.25), 0.95 / Math.min(0.95, base + 0.25)), mk(k, 'O1.5', 0.78, 1.22), mk(k, 'O2.5', 0.52, 1.83));
+}
+
+test('creer mon coupon : la cote totale approche la cote recherchee', () => {
+  for (const [n, target] of [[4, 3], [6, 10], [8, 25]]) {
+    const c = targetCoupon(cands, { n, target });
+    assert.equal(c.picks.length, n);
+    assert.equal(new Set(c.picks.map(x => x.key)).size, n); // 1 selection par match
+    assert.ok(c.odds > target / 1.15 && c.odds < target * 1.15, `${n} matchs cote ${target} -> ${c.odds.toFixed(2)}`);
+  }
+});
+
+test('sous-coupons : chance >= seuil, au plus 10, cotes decroissantes', () => {
+  const c = targetCoupon(cands, { n: 8, target: 20 });
+  for (const thr of [0.5, 0.6]) {
+    const r = subCoupons(c.picks, thr, 10);
+    assert.ok(r.subs.length > 0 && r.subs.length <= 10);
+    r.subs.forEach(s => { assert.ok(s.p >= thr - 1e-9); assert.ok(s.keep.length >= 2 && s.removed.length >= 1); });
+    for (let i = 1; i < r.subs.length; i++) assert.ok(r.subs[i - 1].odds >= r.subs[i].odds);
+    assert.ok(r.pAny >= Math.max(...r.subs.map(s => s.p)) - 0.02);
+  }
+});
