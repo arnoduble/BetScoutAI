@@ -92,3 +92,11 @@ test('assistant : nombre n importe ou, questions, reponses courtes', () => {
   assert.equal(parseAnswer('Oui').yes, true); assert.equal(parseAnswer('non merci').no, true);
   assert.equal(parseAnswer('30 000').num, 30000); assert.equal(parseAnswer('15').num, 15); assert.equal(parseAnswer('2,5').num, 2.5);
 });
+
+test('assistant : buteur, passeur, joueur decisif', () => {
+  assert.equal(parseQuery('qui va marquer ce soir').playerMode, 'g');
+  assert.equal(parseQuery('les meilleurs passeurs').playerMode, 'a');
+  assert.equal(parseQuery('qui fait une passe décisive').playerMode, 'a');
+  assert.equal(parseQuery('les joueurs décisifs du week-end').playerMode, 'd');
+  assert.equal(parseQuery('coupon de 3 joueurs décisifs').intent, 'buteurs');
+});

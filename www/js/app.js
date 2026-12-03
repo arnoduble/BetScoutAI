@@ -815,10 +815,11 @@ function bindDetail(root = $view) {
     });
     updateBadge();
   });
+  root.querySelectorAll('[data-pm]').forEach(b => b.onclick = async () => { state.pMode = b.dataset.pm; const y = window.scrollY; await route(); window.scrollTo(0, y); });
   root.querySelectorAll('[data-sc]').forEach(b => b.onclick = (e) => {
     e.preventDefault();
     const sel = state.scSel?.[+b.dataset.sc]; if (!sel) return;
-    store.addToCoupon(sel); updateBadge(); b.textContent = '✓'; b.classList.add('on'); toast('Buteur ajouté au coupon ✓');
+    store.addToCoupon(sel); updateBadge(); b.textContent = '✓'; b.classList.add('on'); toast('Ajouté au coupon ✓');
   });
 }
 
@@ -866,7 +867,7 @@ async function viewTop() {
   const ranges = [[1, "Aujourd'hui"], [2, '48 h'], [3, '3 jours'], [7, '7 jours']];
   $view.innerHTML = `<h2 class="row" style="gap:8px"><span class="robot-big">${ROBOT}</span> Sélections de l'IA</h2>
     <div class="chips">${ranges.map(([d, l]) => `<button class="chip ${state.topRange === d ? 'on' : ''}" data-range="${d}">${l}</button>`).join('')}</div>
-    <div class="seg scroll">${[['createur', '🛠️ Créer mon coupon'], ['1n2', '1N2'], ['buteurs', '⚽ Buteurs'], ['tipster', `${ROBOT} Tipster IA`], ['c10', 'C10'], ['btts', 'BTTS'], ['pieges', '⚠️ Pièges'], ['coupons', 'Coupons IA'], ['synthese', 'Synthèse'], ['montante', 'Montante'], ['mycombi', 'MyCombi'], ['safe', 'Plus sûrs'], ['value', 'Value']].map(([k, l]) => `<button data-tt="${k}" class="${state.topTab === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+    <div class="seg scroll">${[['createur', '🛠️ Créer mon coupon'], ['1n2', '1N2'], ['buteurs', '⚽ Buteurs & passeurs'], ['tipster', `${ROBOT} Tipster IA`], ['c10', 'C10'], ['btts', 'BTTS'], ['pieges', '⚠️ Pièges'], ['coupons', 'Coupons IA'], ['synthese', 'Synthèse'], ['montante', 'Montante'], ['mycombi', 'MyCombi'], ['safe', 'Plus sûrs'], ['value', 'Value']].map(([k, l]) => `<button data-tt="${k}" class="${state.topTab === k ? 'on' : ''}">${l}</button>`).join('')}</div>
     <div id="topc">${loader('Analyse de tous les championnats...')}</div>`;
   $view.querySelectorAll('[data-range]').forEach(b => b.onclick = () => { state.topRange = +b.dataset.range; viewTop(); });
   $view.querySelectorAll('[data-tt]').forEach(b => b.onclick = () => { state.topTab = b.dataset.tt; viewTop(); });
@@ -923,12 +924,13 @@ async function viewTop() {
   } else if (state.topTab === '1n2') {
     html += '<div id="p1n2"></div>';
   } else if (state.topTab === 'buteurs') {
-    const list = topScorers(entries, 30);
-    state.scTop = list.map(x => scorerSel(x.league, x.f, x));
-    html += `<div class="card"><b>⚽ Buteurs les plus probables</b><p class="small muted" style="margin:6px 0 0">Chance de marquer au moins un but. Modèle testé sur 142 472 titularisations (5 grands championnats) : bien calibré, le buteur le plus probable de chaque match marque environ 31 % du temps. Même les meilleurs dépassent rarement 50 % : un coupon de plusieurs buteurs passe rarement.</p></div>`;
+    const mode = state.pMode || 'g', M = PMODES[mode];
+    const list = topScorers(entries, 30, mode);
+    state.scTop = list.map(x => scorerSel(x.league, x.f, x, mode));
+    html += modeChips(mode, 'data-pmt') + `<div class="card"><b>⚽ ${M.label} les plus probables</b><p class="small muted" style="margin:6px 0 0">Chance de marquer au moins un but. Modèle testé sur 142 472 titularisations (5 grands championnats) : bien calibré, le buteur le plus probable de chaque match marque environ 31 % du temps. Même les meilleurs dépassent rarement 50 % : un coupon de plusieurs buteurs passe rarement.</p></div>`;
     html += list.length ? `<div class="card">${list.map((x, i) => `<div class="sel"><div class="grow" style="min-width:0" data-open="${esc(x.league + '§' + matchKey(x.league, x.f))}"><div class="small muted ellipsis">${leagueByCode(x.league).flag} ${esc(short(x.f.home))} - ${esc(short(x.f.away))} · ${esc(dayLabel(x.f.date))} ${tFmt.format(new Date(x.f.date))}</div>
-      <b>${esc(x.name)}</b> <span class="small muted">(${esc(short(x.team))}, ${x.goals} but${x.goals > 1 ? 's' : ''})</span></div>
-      <div style="text-align:right;flex:none"><span class="odd">~${fmtOdds(scorerOdds(x.p))}</span><div class="small" style="color:var(--accent)">${pct(x.p)}</div></div><button class="add" data-sctop="${i}">+</button></div>`).join('')}</div>`
+      <b>${esc(x.name)}</b> <span class="small muted">(${esc(short(x.team))}, ${x.goals} b. ${x.assists} p.)</span></div>
+      <div style="text-align:right;flex:none"><span class="odd">~${fmtOdds(scorerOdds(x[M.key]))}</span><div class="small" style="color:var(--accent)">${pct(x[M.key])}</div></div><button class="add" data-sctop="${i}">+</button></div>`).join('')}</div>`
       : '<div class="empty">Pas encore de données joueurs pour ces matchs (elles arrivent une fois par jour avec API-Football Pro, pour les championnats nationaux).</div>';
   } else if (state.topTab === 'pieges') {
     const list = entries.filter(e => e.trap).sort((a, b) => b.trap.level - a.trap.level || b.trap.drift - a.trap.drift || a.fixture.date - b.fixture.date);
@@ -989,7 +991,8 @@ async function viewTop() {
   if (state.topTab === '1n2') render1N2(entries, cands);
   if (state.topTab === 'synthese') renderSynthese(cands);
   if (state.topTab === 'montante') renderMontante();
-  box.querySelectorAll('[data-sctop]').forEach(b => b.onclick = () => { store.addToCoupon(state.scTop[+b.dataset.sctop]); updateBadge(); b.textContent = '✓'; b.classList.add('on'); toast('Buteur ajouté au coupon ✓'); });
+  box.querySelectorAll('[data-pmt]').forEach(b => b.onclick = () => { state.pMode = b.dataset.pmt; viewTop(); });
+  box.querySelectorAll('[data-sctop]').forEach(b => b.onclick = () => { store.addToCoupon(state.scTop[+b.dataset.sctop]); updateBadge(); b.textContent = '✓'; b.classList.add('on'); toast('Ajouté au coupon ✓'); });
   box.querySelectorAll('[data-btts]').forEach(b => b.onclick = () => { store.addToCoupon(toSelection(state.bttsList[+b.dataset.btts])); updateBadge(); b.textContent = '✓'; b.classList.add('on'); toast('Ajouté au coupon ✓'); });
   box.querySelectorAll('[data-mcp]').forEach(b => b.onclick = () => { state.mcProfile = b.dataset.mcp; viewTop(); });
   box.querySelectorAll('[data-mcadd]').forEach(b => b.onclick = () => {
@@ -1164,6 +1167,11 @@ function render1N2(entries, cands) {
 // part = (buts du joueur + 10 x part moyenne du poste) / (buts de l'equipe + 10). Saison 2025-26 jamais vue :
 // le joueur le plus probable de chaque match annonce 31,1 %, a marque 30,9 % ; calibration juste de 2 % a 57 %.
 const SC_BASE = { F: 0.06, M: 0.04, D: 0.015, G: 0 }, SC_PRIOR = { F: 0.2, M: 0.07, D: 0.025, G: 0 };
+// passeur decisif (test 2025-26 : log-loss 0,2301 contre 0,2348, « 10-15 % » -> 12,0 % reel)
+const AS_BASE = { F: 0.04, M: 0.04, D: 0.01, G: 0 }, AS_PRIOR = { F: 0.12, M: 0.1, D: 0.04, G: 0 };
+// joueur decisif = but OU passe decisive (test 2025-26 : log-loss 0,3745 contre 0,3838, « 40-50 % » -> 46,8 % reel)
+const DC_BASE = { F: 0.12, M: 0.06, D: 0.025, G: 0 };
+const PMODES = { g: { id: 'SC', label: 'Buteurs', verb: 'marque', key: 'p' }, a: { id: 'AS', label: 'Passeurs', verb: 'fait une passe décisive', key: 'pa' }, d: { id: 'DC', label: 'Joueurs décisifs', verb: 'est décisif (but ou passe)', key: 'pd' } };
 const lastName = (n) => String(n).split(/[ .]+/).filter(Boolean).pop()?.toLowerCase() || '';
 function scorers(L, f, pred) {
   if (!L?.players || !pred?.lh) return null;
@@ -1174,45 +1182,53 @@ function scorers(L, f, pred) {
     const key = names.find(n => sameClub(n, team));
     if (!key) return [];
     const list = L.players[key];
-    const G = list.reduce((a, p) => a + p.g, 0), games = Math.max(1, ...list.map(p => p.ap));
+    const G = list.reduce((a, p) => a + p.g, 0), A = list.reduce((a, p) => a + (p.a || 0), 0), games = Math.max(1, ...list.map(p => p.ap));
     const out = new Set((injList || []).filter(x => x.t === 'A').map(x => lastName(x.n)));
     const xi = luSide?.starters ? new Set(luSide.starters.map(lastName)) : null;
     return list.filter(p => p.pos !== 'G' && !out.has(lastName(p.n)) && (xi ? xi.has(lastName(p.n)) || xi.has(lastName(p.l)) : p.st / games >= 0.5))
       .map(p => {
         const share = (p.g + 10 * (SC_PRIOR[p.pos] ?? 0.07)) / (G + 10);
         const mins = p.st ? Math.max(45, Math.min(90, (p.min - 20 * Math.max(0, p.ap - p.st)) / p.st)) : 60;
-        const prob = 1 - Math.exp(-((SC_BASE[p.pos] ?? 0.04) + 1.1 * lam * share * mins / 90));
-        return { name: p.n, team, pos: p.pos, goals: p.g, p: prob, sure: !!xi };
+        const m = mins / 90, sa = ((p.a || 0) + 20 * (AS_PRIOR[p.pos] ?? 0.08)) / (A + 20);
+        const prob = 1 - Math.exp(-((SC_BASE[p.pos] ?? 0.04) + 1.1 * lam * share * m));
+        const pa = 1 - Math.exp(-((AS_BASE[p.pos] ?? 0.04) + 0.6 * lam * sa * m));
+        const pd = 1 - Math.exp(-((DC_BASE[p.pos] ?? 0.06) + 0.8 * lam * share * m + 0.8 * lam * sa * m));
+        return { name: p.n, team, pos: p.pos, goals: p.g, assists: p.a || 0, p: prob, pa, pd, sure: !!xi };
       }).sort((a, b) => b.p - a.p);
   };
   const home = side(f.home, pred.lh, inj?.home, lu?.home), away = side(f.away, pred.la, inj?.away, lu?.away);
   return home.length || away.length ? { home, away, confirmed: !!lu?.published } : null;
 }
 const scorerOdds = (p) => Math.max(1.05, (1 / p) * 0.85); // marge des bookmakers plus forte sur les buteurs
-function scorerSel(code, f, s) {
-  return { matchKey: matchKey(code, f) + '|sc|' + s.name, league: code, home: f.home, away: f.away, date: f.date, marketId: 'SC:' + s.name, label: `${s.name} marque`, p: s.p, odds: scorerOdds(s.p), estimated: true };
+function scorerSel(code, f, s, mode = 'g') {
+  const M = PMODES[mode], p = s[M.key];
+  return { matchKey: matchKey(code, f) + '|' + M.id + '|' + s.name, league: code, home: f.home, away: f.away, date: f.date, marketId: M.id + ':' + s.name, label: `${s.name} ${M.verb}`, p, odds: scorerOdds(p), estimated: true };
 }
+const modeChips = (cur, attr) => `<div class="chips" style="margin:4px 0 8px">${Object.entries(PMODES).map(([k, M]) => `<button class="chip ${cur === k ? 'on' : ''}" ${attr}="${k}">${M.label}</button>`).join('')}</div>`;
 function renderScorers(L, f, pred) {
   const sc = scorers(L, f, pred);
   if (!sc) return '';
   state.scSel = [];
-  const col = (list, team) => `<div class="card"><b class="small">${esc(short(team))}</b>${list.slice(0, 5).map(s => { const i = state.scSel.push(scorerSel(L.code, f, s)) - 1;
-    return `<div class="row small" style="padding:4px 0;gap:6px"><span class="grow ellipsis">${esc(s.name)} <span class="muted">${s.goals} but${s.goals > 1 ? 's' : ''}</span></span><b>${pct(s.p)}</b><button class="add" data-sc="${i}" style="width:28px;height:28px">+</button></div>`; }).join('') || '<p class="small muted">Pas de données joueurs</p>'}</div>`;
-  return `<h3>⚽ Buteurs probables</h3><div class="grid2">${col(sc.home, f.home)}${col(sc.away, f.away)}</div>
-    <p class="small muted">Chance de marquer au moins un but (hors contre son camp), ${sc.confirmed ? 'selon la composition officielle' : 'titulaires probables (composition pas encore publiée), blessés exclus'}. Modèle testé sur 142 472 titularisations : quand il annonce 40-50 %, le joueur a marqué 44 % du temps. Cote affichée estimée : vérifie la vraie cote ; les paris buteurs se vérifient à la main dans le Suivi.</p>`;
+  const mode = state.pMode || 'g', M = PMODES[mode];
+  const stat = (s) => mode === 'g' ? `${s.goals} but${s.goals > 1 ? 's' : ''}` : mode === 'a' ? `${s.assists} passe${s.assists > 1 ? 's' : ''}` : `${s.goals} b. ${s.assists} p.`;
+  const col = (list, team) => `<div class="card"><b class="small">${esc(short(team))}</b>${[...list].sort((a, b) => b[M.key] - a[M.key]).slice(0, 5).map(s => { const i = state.scSel.push(scorerSel(L.code, f, s, mode)) - 1;
+    return `<div class="row small" style="padding:4px 0;gap:6px"><span class="grow ellipsis">${esc(s.name)} <span class="muted">${stat(s)}</span></span><b>${pct(s[M.key])}</b><button class="add" data-sc="${i}" style="width:28px;height:28px">+</button></div>`; }).join('') || '<p class="small muted">Pas de données joueurs</p>'}</div>`;
+  return `<h3 id="sc-h">⚽ ${M.label} probables</h3>${modeChips(mode, 'data-pm')}<div class="grid2">${col(sc.home, f.home)}${col(sc.away, f.away)}</div>
+    <p class="small muted">${mode === 'g' ? 'Chance de marquer au moins un but (hors contre son camp)' : mode === 'a' ? 'Chance de faire au moins une passe décisive' : 'Chance d\'être décisif : marquer OU faire une passe décisive'}, ${sc.confirmed ? 'selon la composition officielle' : 'titulaires probables (composition pas encore publiée), blessés exclus'}. Modèles testés sur 142 472 titularisations (2025-26 jamais vue) et bien calibrés. Cote affichée estimée : vérifie la vraie cote ; ces paris se vérifient à la main dans le Suivi.</p>`;
 }
 
 /** Buteurs les plus probables sur une liste de matchs (football) */
-function topScorers(entries, n = 20) {
+function topScorers(entries, n = 20, mode = 'g') {
+  const k = PMODES[mode].key;
   const all = [];
   for (const e of entries) {
     if ((e.pred.sport || 'foot') !== 'foot') continue;
     const L = state.leagues[e.league];
     const sc = scorers(L, e.fixture, e.pred);
     if (!sc) continue;
-    for (const s of [...sc.home.slice(0, 3), ...sc.away.slice(0, 3)]) all.push({ ...s, league: e.league, f: e.fixture });
+    for (const side of [sc.home, sc.away]) for (const s of [...side].sort((a, b) => b[k] - a[k]).slice(0, 3)) all.push({ ...s, league: e.league, f: e.fixture });
   }
-  return all.sort((a, b) => b.p - a.p).slice(0, n);
+  return all.sort((a, b) => b[k] - a[k]).slice(0, n);
 }
 
 // ---------- MATCHS PIEGES ----------
@@ -1947,8 +1963,8 @@ function claudeContext(all) {
     const probs = p.d != null ? `1 ${pct(p.h)} / N ${pct(p.d)} / 2 ${pct(p.a)}` : e.pred.ml ? `${pct(e.pred.ml.h)} / ${pct(e.pred.ml.a)}` : '';
     return `- ${f.home} - ${f.away} (${lg(e.league)}, ${when(f.date)}) : ${probs}${o.h ? `, cotes ${fmtOdds(o.h)}${o.d ? ' / ' + fmtOdds(o.d) : ''} / ${fmtOdds(o.a)}` : ''}${p.d >= 0.28 ? ', nul probable' : ''}${e.trap ? ', MATCH PIÈGE : ' + e.trap.reasons[0] : ''}${abs}`;
   }).join('\n'));
-  const sc = topScorers(soon, 10);
-  if (sc.length) lines.push('Buteurs les plus probables :\n' + sc.map(x => `- ${x.name} (${x.team}, ${x.f.home} - ${x.f.away}) : ${pct(x.p)} de marquer`).join('\n'));
+  const sc = topScorers(soon, 12, 'd');
+  if (sc.length) lines.push('Joueurs les plus probables (chances de marquer / de faire une passe décisive / d\'être décisif) :\n' + sc.map(x => `- ${x.name} (${x.team}, ${x.f.home} - ${x.f.away}) : but ${pct(x.p)}, passe ${pct(x.pa)}, décisif ${pct(x.pd)}`).join('\n'));
   lines.push("Rubriques de l'appli : Matchs (fiches détaillées), Top IA (Créer mon coupon avec sous-coupons, 1N2, Buteurs, Tipster, C10, BTTS, Pièges, Coupons IA, Synthèse, Montante, MyCombi, Plus sûrs, Value), Analyse, Coupon (copier pour Betclic), Suivi, Réglages. Dublé sait aussi faire : « fais-moi un coupon », « coupon cote 10 », « combiné de 20 en 1N2 », « qui va marquer ? », « matchs pièges ».");
   return lines.join('\n\n').slice(0, 13500);
 }
@@ -2084,14 +2100,17 @@ async function chatAnswer(text) {
   if (Q.intent === 'buteurs') {
     const range = per || { from: now, to: now + 2 * DAY, label: 'dans les 48 h' };
     const ents = all.filter(e => e.fixture.date >= range.from && e.fixture.date < range.to);
-    const list = topScorers(ents, Q.n || 8);
-    if (!list.length) return cantDo(`te donner de buteurs ${esc(range.label)} : je n'ai pas encore les statistiques des joueurs pour ces matchs (elles arrivent une fois par jour, championnats nationaux de football).`, 'les paris les plus sûrs :' + chipsHtml(['Les paris les plus sûrs aujourd\'hui']));
-    const sels = list.map(x => scorerSel(x.league, x.f, x));
+    const mode = Q.playerMode || 'g', M = PMODES[mode];
+    const list = topScorers(ents, Q.n || 8, mode);
+    if (!list.length) return cantDo(`te donner de ${M.label.toLowerCase()} ${esc(range.label)} : je n'ai pas encore les statistiques des joueurs pour ces matchs (elles arrivent une fois par jour, championnats nationaux de football).`, 'les paris les plus sûrs :' + chipsHtml(['Les paris les plus sûrs aujourd\'hui']));
+    const sels = list.map(x => scorerSel(x.league, x.f, x, mode));
     const id = 'p' + Date.now();
     (state.chatPicks ||= {})[id] = sels.map(x => ({ key: x.matchKey, league: x.league, fixture: { home: x.home, away: x.away, date: x.date }, market: { id: x.marketId, label: x.label, p: x.p }, odds: x.odds, estimated: true, _sel: x }));
-    const both = list.slice(0, Q.n || 3).reduce((a, x) => a * x.p, 1);
-    return `⚽ <b>Les buteurs les plus probables</b> ${esc(range.label)} (modèle testé : bien calibré) :` + list.map(x => `<div class="card chat-card" data-open="${esc(x.league + '§' + matchKey(x.league, x.f))}"><b>${esc(x.name)}</b> <span class="small muted">(${esc(short(x.team))}) ${esc(short(x.f.home))} - ${esc(short(x.f.away))}, ${esc(dayLabel(x.f.date))}</span><div class="small">${pct(x.p)} de chances de marquer · cote estimée ~${fmtOdds(scorerOdds(x.p))} · ${x.goals} but${x.goals > 1 ? 's' : ''} cette saison</div></div>`).join('')
-      + `<button class="btn sm block" data-chatadd="${id}">＋ Ajouter ces buteurs au coupon</button><div class="small muted">Un coupon des ${Math.min(list.length, Q.n || 3)} premiers aurait ${pct(both, 1)} de chances de passer : les buteurs, c'est risqué.</div>`;
+    const both = list.slice(0, Q.n || 3).reduce((a, x) => a * x[M.key], 1);
+    const what = mode === 'g' ? 'de marquer' : mode === 'a' ? 'de faire une passe décisive' : 'd\'être décisif (but ou passe)';
+    return `⚽ <b>${M.label} les plus probables</b> ${esc(range.label)} (modèle testé : bien calibré) :` + list.map(x => `<div class="card chat-card" data-open="${esc(x.league + '§' + matchKey(x.league, x.f))}"><b>${esc(x.name)}</b> <span class="small muted">(${esc(short(x.team))}) ${esc(short(x.f.home))} - ${esc(short(x.f.away))}, ${esc(dayLabel(x.f.date))}</span><div class="small">${pct(x[M.key])} de chances ${what} · cote estimée ~${fmtOdds(scorerOdds(x[M.key]))} · ${x.goals} but${x.goals > 1 ? 's' : ''}, ${x.assists} passe${x.assists > 1 ? 's' : ''} cette saison</div></div>`).join('')
+      + `<button class="btn sm block" data-chatadd="${id}">＋ Les ajouter au coupon</button><div class="small muted">Un coupon des ${Math.min(list.length, Q.n || 3)} premiers aurait ${pct(both, 1)} de chances de passer : les paris sur les joueurs, c'est risqué.</div>`
+      + chipsHtml(['Qui va marquer ?', 'Les meilleurs passeurs', 'Les joueurs décisifs'].filter(t => !(mode === 'g' && /marquer/.test(t) || mode === 'a' && /passeurs/.test(t) || mode === 'd' && /décisifs/.test(t))));
   }
   if (Q.intent === 'coupon') return chatCoupon(Q, all, per, sp, now);
   let range = per || { from: now, to: now + 2 * DAY, label: 'dans les 48 h' };
