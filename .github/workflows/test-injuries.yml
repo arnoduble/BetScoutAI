@@ -1,0 +1,31 @@
+name: Test blesses (historique)
+
+# Telecharge les absences des saisons passees (API-Football) pour tester leur effet sur les pronostics.
+# Lance a la main seulement ; ~15 requetes sur le quota du jour. Fichier garde 1 jour.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Telecharger les absences 2022-2024 (5 grands championnats)
+        env:
+          APISPORTS_KEY: ${{ secrets.APISPORTS_KEY }}
+        run: |
+          mkdir -p inj
+          for L in 39 140 135 78 61; do
+            for S in 2022 2023 2024; do
+              curl -fsS -H "x-apisports-key: $APISPORTS_KEY" "https://v3.football.api-sports.io/injuries?league=$L&season=$S" -o "inj/$L-$S.json" || echo "echec $L $S"
+              echo "$L $S : $(wc -c < inj/$L-$S.json) octets"
+              sleep 7
+            done
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: injuries-history
+          path: inj
+          retention-days: 1

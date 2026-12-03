@@ -1,7 +1,8 @@
 // Blesses et suspendus des prochains matchs (API-Football / API-Sports).
 // La cle est un secret GitHub (APISPORTS_KEY) : elle n'apparait jamais dans le site ni dans l'appli.
 // Le site publie seulement le resultat (data/injuries.json), que l'appli lit.
-// Quota gratuit : 100 requetes par jour ; ce script en utilise 4 par passage (toutes les 3 h -> ~32 par jour).
+// Quota gratuit : 100 requetes par jour ; ce script en utilise 3 par passage (toutes les 3 h -> ~24 par jour).
+// Le plan gratuit ne donne que la veille, le jour meme et le lendemain.
 // Usage : APISPORTS_KEY=... node scripts/mirror-apisports.mjs site/data/injuries.json
 import fs from 'node:fs';
 import path from 'node:path';
@@ -39,10 +40,10 @@ async function main() {
     if (req.limit_day && req.current >= req.limit_day - 4) { console.log('API-Football : quota du jour presque atteint, on garde les donnees precedentes'); return keepPrevious(); }
   } catch (e) { console.log(`API-Football : statut indisponible (${e.message})`); }
 
-  // 2) blesses et suspendus : aujourd'hui, demain, apres-demain (3 requetes pour tous les championnats)
+  // 2) blesses et suspendus : aujourd'hui et demain (2 requetes pour tous les championnats)
   const fixtures = {};
   let n = 0;
-  for (let d = 0; d < 3; d++) {
+  for (let d = 0; d < 2; d++) {
     const day = new Date(Date.now() + d * 86400000).toISOString().slice(0, 10);
     try {
       const j = await api(`/injuries?date=${day}`);
@@ -59,7 +60,7 @@ async function main() {
   }
 
   // 3) une seule fois sur demande : acces aux saisons passees (pour tester l'effet des absences sur les resultats)
-  if (process.env.GITHUB_EVENT_NAME === 'workflow_dispatch' || process.env.PROBE) {
+  if (process.env.PROBE) {
     for (const season of [2025, 2024, 2023]) {
       try { const j = await api(`/injuries?league=39&season=${season}`); console.log(`API-Football : saison ${season} accessible (${(j.response || []).length} absences Premier League)`); }
       catch (e) { console.log(`API-Football : saison ${season} non accessible (${e.message})`); }
