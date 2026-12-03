@@ -56,7 +56,7 @@ Boutons **🏀 Basket** et **🎾 Tennis** à côté du football et du hockey.
 
 Les questions que Dublé ne sait pas traiter, et les questions de réflexion (« pourquoi… », « est-ce que je peux… », « que penses-tu de… »), sont confiées à Claude (Anthropic) avec un résumé des calculs de l'appli (paris sûrs, matchs, probabilités, cotes, absents, buteurs, pièges) ; Claude ne doit utiliser que ces chiffres. Les demandes de listes et de coupons restent traitées dans l'appli, instantanément et gratuitement.
 
-La clé Claude n'est jamais dans l'appli : elle est gardée par un relais Cloudflare Workers (`relay/`, SDK officiel `@anthropic-ai/sdk`) qui impose les instructions de Dublé, le modèle (`MODEL`, `claude-opus-5-5` par défaut, réflexion `EFFORT=low`, repli automatique en cas de refus), des limites de taille et 30 questions par heure et par adresse. Le workflow « Relais Dublé » l'installe chez Cloudflare (secrets GitHub `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `ANTHROPIC_API_KEY`). L'appli lit l'adresse du relais dans `relay.json` sur le site ; réglage « 🧠 Dublé intelligent » dans les Réglages.
+La clé Claude n'est jamais dans l'appli : elle est gardée par un relais Cloudflare Workers (`relay/`, SDK officiel `@anthropic-ai/sdk`) qui impose les instructions de Dublé, le modèle (`MODEL`, `claude-haiku-5-5`, réflexion `EFFORT=low` ; repli automatique en cas de refus avec les modèles Opus), des limites de taille et 30 questions par heure et par adresse. Le workflow « Relais Dublé » l'installe chez Cloudflare (secrets GitHub `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `ANTHROPIC_API_KEY`). L'appli lit l'adresse du relais dans `relay.json` sur le site ; réglage « 🧠 Dublé intelligent » dans les Réglages.
 
 ## Le modèle
 

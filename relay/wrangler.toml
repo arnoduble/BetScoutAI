@@ -6,5 +6,5 @@ compatibility_date = "2026-11-01"
 
 [vars]
 # modele et niveau de reflexion (modifiables sans toucher au code)
-MODEL = "claude-opus-5-5"
+MODEL = "claude-haiku-5-5"
 EFFORT = "low"
