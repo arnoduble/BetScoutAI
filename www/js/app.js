@@ -427,7 +427,8 @@ function injuriesFor(L, f) {
       const before = new Set(prev.teams[team].filter(p => p.t === 'A').map(p => p.n));
       return out.filter(p => !before.has(p.n)).length;
     };
-    return { home: h ? x.teams[h] : [], away: a ? x.teams[a] : [], freshH: fresh(h), freshA: fresh(a) };
+    const freshH = fresh(h), freshA = fresh(a);
+    return { home: h ? x.teams[h] : [], away: a ? x.teams[a] : [], freshH, freshA, okH: Number.isInteger(freshH), okA: Number.isInteger(freshA) };
   }
   return null;
 }
@@ -439,7 +440,7 @@ function renderInjuries(L, f) {
   if (!inj) return '';
   const col = (list, team) => `<div class="card"><b class="small">${esc(short(team))}</b>${list.length ? list.map(x => `<div class="row small" style="padding:4px 0;gap:6px"><span>${x.t === 'Q' ? '❓' : '🚑'}</span><span class="grow ellipsis">${esc(x.n)}</span><span class="muted ellipsis" style="max-width:45%">${esc(x.r || (x.t === 'Q' ? 'incertain' : 'absent'))}</span></div>`).join('') : '<p class="small muted">Aucun absent signalé</p>'}</div>`;
   return `<h3>🚑 Blessés et suspendus</h3><div class="grid2">${col(inj.home, f.home)}${col(inj.away, f.away)}</div>
-    <p class="small muted">🚑 absent · ❓ incertain · source API-Football, mise à jour toutes les 3 h.${inj.freshH || inj.freshA ? ` <b>Nouveaux absents</b> (absents ce match-ci mais pas au précédent) : ${esc(short(f.home))} ${Math.round(inj.freshH)}, ${esc(short(f.away))} ${Math.round(inj.freshA)}.` : ''} L'IA en tient compte tant que la composition officielle n'est pas publiée : chaque nouvel absent retire 5 % à l'attaque de son équipe (testé sur 5 029 matchs : pronostics 1X2 plus justes).</p>`;
+    <p class="small muted">🚑 absent · ❓ incertain · source API-Football, mise à jour toutes les 3 h.${inj.freshH || inj.freshA ? ` <b>Nouveaux absents</b> (absents ce match-ci mais pas au précédent) : ${esc(short(f.home))} ${inj.okH ? inj.freshH : '? (match précédent pas encore connu)'}, ${esc(short(f.away))} ${inj.okA ? inj.freshA : '? (match précédent pas encore connu)'}.` : ''} L'IA en tient compte tant que la composition officielle n'est pas publiée : chaque nouvel absent retire 5 % à l'attaque de son équipe (testé sur 5 029 matchs : pronostics 1X2 plus justes).</p>`;
 }
 
 function renderLineup(L, f) {
