@@ -10,4 +10,4 @@ const best = res.reduce((a, b) => (b.train < a.train ? b : a));
 const cur = res.find(x => x.mw === 0.3 && x.ew === 0.2);
 console.log(`Reglage actuel (marche 30 %, Elo 20 %) : entrainement ${cur.train.toFixed(4)} | 2025-26 ${cur.test.toFixed(4)}`);
 console.log(`Meilleur sur l'entrainement : marche ${best.mw * 100} %, Elo ${best.ew * 100} % -> 2025-26 ${best.test.toFixed(4)} (${(best.test - cur.test).toFixed(4)})`);
-for (const x of res.filter(x => x.ew === best.ew)) console.log(`  marche ${String(x.mw * 100).padStart(3)} % (Elo ${x.ew * 100} %) : entrainement ${x.train.toFixed(4)} | 2025-26 ${x.test.toFixed(4)}`);
+for (const x of res.filter(x => x.mw >= 0.7)) console.log(`  marche ${String(x.mw * 100).padStart(3)} % (Elo ${x.ew * 100} %) : entrainement ${x.train.toFixed(4)} | 2025-26 ${x.test.toFixed(4)}`);
