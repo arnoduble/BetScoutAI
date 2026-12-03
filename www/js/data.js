@@ -531,6 +531,22 @@ export async function loadPossession(force = false) {
   return c?.data || null;
 }
 
+// ---------- blesses et suspendus (API-Football, recuperes toutes les 3 h par le site) ----------
+let injMemo = null;
+export async function loadInjuries(force = false) {
+  if (injMemo && !force && Date.now() - injMemo.t < 1800000) return injMemo.data;
+  const c = cacheGet('injuries');
+  if (c?.data && !force && Date.now() - c.t < 3 * 3600000) { injMemo = { t: Date.now(), data: c.data }; return c.data; }
+  const urls = isNative() ? ['https://arnoduble.github.io/BetScoutAI/data/injuries.json'] : ['data/injuries.json', 'https://arnoduble.github.io/BetScoutAI/data/injuries.json'];
+  for (const u of urls) {
+    try {
+      const j = JSON.parse(await fetchText(u, 15000));
+      if (j?.fixtures) { try { localStorage.setItem(CACHE_PREFIX + 'injuries', JSON.stringify({ t: Date.now(), data: j.fixtures })); } catch { /* */ } injMemo = { t: Date.now(), data: j.fixtures }; return j.fixtures; }
+    } catch { /* source suivante */ }
+  }
+  return c?.data || {};
+}
+
 // ---------- cotes d'ouverture (premiere cote vue, relevee toutes les 3 h par le site) ----------
 let openMemo = null;
 export async function loadOddsOpen(force = false) {

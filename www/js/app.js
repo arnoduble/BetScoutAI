@@ -1,4 +1,4 @@
-import { LEAGUES, leagueByCode, loadLeague, loadFixtures, clearCache, diagnose, netLog, espnResults, loadPossession, espnLineup, loadOddsOpen } from './data.js';
+import { LEAGUES, leagueByCode, loadLeague, loadFixtures, clearCache, diagnose, netLog, espnResults, loadPossession, espnLineup, loadOddsOpen, loadInjuries } from './data.js';
 import { fitModel, fitModelShots, predict, possAdjust, lineupAdjust } from './model.js';
 import { computeMarkets, topScores, confidence, mainTip, kelly, settle, fairOdds, marketDefs } from './markets.js';
 import { standings, seasonStart, teamForm, teamTrends, headToHead, backtest } from './stats.js';
@@ -139,6 +139,7 @@ async function getLeague(code, force = false) {
   // possession moyenne recente des equipes (football)
   if (sp === 'foot' && !data.league.cup) { try { L.poss = (await loadPossession())?.leagues?.[code] || null; } catch { L.poss = null; } }
   if (sp === 'foot') { try { L.oddsOpen = await loadOddsOpen(); } catch { L.oddsOpen = {}; } recordOpenOdds(code, data.fixtures); }
+  if (sp === 'foot') { try { L.inj = await loadInjuries(); } catch { L.inj = {}; } }
   if (data.league.sport === 'hockey') calibrateTies(L.model, data.results);
   state.leagues[code] = L;
   return L;
@@ -284,6 +285,7 @@ function renderFixtures(L) {
         return out.length ? `<div class="small center" style="margin-top:6px;color:var(--red)">⚠️ Buteur absent du onze : ${esc(out.join(', '))}</div>` : '<div class="small center muted" style="margin-top:6px">✅ Compositions publiées : meilleurs buteurs titulaires</div>'; })()}
       ${(() => { const t = sp === 'foot' ? trapInfo(L, f, p) : null; return t ? `<div class="small center" style="margin-top:6px;color:${t.level > 1 ? 'var(--red)' : 'var(--amber)'};font-weight:700">⚠️ Match piège : ${esc(t.reasons[0].split(' : ')[0].split('.')[0])}</div>` : ''; })()}
       ${(() => { const b = sp === 'foot' ? bttsRule(p) : null; return b?.ok ? `<div class="small center" style="margin-top:6px;color:var(--accent)">💡 BTTS Oui ${pct(b.pB)} plus sûr que la victoire de ${esc(short(b.fav))} (${pct(b.pFav)})</div>` : ''; })()}
+      ${(() => { const inj = sp === 'foot' ? injuriesFor(L, f) : null; const nh = inj?.home.filter(x => x.t === 'A').length || 0, na = inj?.away.filter(x => x.t === 'A').length || 0; return nh + na >= 2 ? `<div class="small center" style="margin-top:6px;color:var(--amber)">🚑 Absents : ${esc(short(f.home))} ${nh} · ${esc(short(f.away))} ${na}</div>` : ''; })()}
       ${sp === 'foot' && p.final?.d >= 0.28 ? `<div class="small center" style="margin-top:6px"><span class="draw-flag">🟰 Fort risque de match nul : ${pct(p.final.d)}</span></div>` : ''}
       ${sp === 'foot' && p.matrix?.[0]?.[0] >= 0.1 ? `<div class="small center" style="margin-top:6px;color:var(--red)">⚠️ Match fermé : risque de 0-0 ${pct(p.matrix[0][0])}</div>` : ''}
       <a class="ev-tip" href="#/match/${L.code}/${idx}"><span class="pill ${c >= 65 ? 'green' : c >= 45 ? 'amber' : 'red'}">${c}</span><span class="grow ellipsis">IA : <b>${esc(tip.text)}</b></span><b>${pct(tip.p)}</b></a>
@@ -400,6 +402,25 @@ async function loadLineup(L, f) {
   const res = { t: Date.now(), published: info.published, home: side(info.home, f.home), away: side(info.away, f.away) };
   state.lineups[key] = res;
   return !prev || prev.published !== res.published || prev.home?.miss !== res.home.miss || prev.away?.miss !== res.away.miss || !!prev.none;
+}
+
+/** Blesses / suspendus d'un match (API-Football) : { home: [...], away: [...] } ou null */
+function injuriesFor(L, f) {
+  if (!L?.inj) return null;
+  for (const x of Object.values(L.inj)) {
+    if (x.code !== L.code || Math.abs(x.ts - f.date) > 18 * 3600000) continue;
+    const names = Object.keys(x.teams);
+    const h = names.find(n => sameClub(n, f.home)), a = names.find(n => sameClub(n, f.away));
+    if (h || a) return { home: h ? x.teams[h] : [], away: a ? x.teams[a] : [] };
+  }
+  return null;
+}
+function renderInjuries(L, f) {
+  const inj = injuriesFor(L, f);
+  if (!inj) return '';
+  const col = (list, team) => `<div class="card"><b class="small">${esc(short(team))}</b>${list.length ? list.map(x => `<div class="row small" style="padding:4px 0;gap:6px"><span>${x.t === 'Q' ? '❓' : '🚑'}</span><span class="grow ellipsis">${esc(x.n)}</span><span class="muted ellipsis" style="max-width:45%">${esc(x.r || (x.t === 'Q' ? 'incertain' : 'absent'))}</span></div>`).join('') : '<p class="small muted">Aucun absent signalé</p>'}</div>`;
+  return `<h3>🚑 Blessés et suspendus</h3><div class="grid2">${col(inj.home, f.home)}${col(inj.away, f.away)}</div>
+    <p class="small muted">🚑 absent · ❓ incertain. Source : API-Football, mise à jour toutes les 3 h. Pour l'instant affiché pour information : l'IA ne s'en servira dans ses calculs que si le test sur les matchs passés montre que ça améliore les pronostics.</p>`;
 }
 
 function renderLineup(L, f) {
@@ -570,7 +591,7 @@ function renderDetail(L, f) {
 
   ${values.length ? `<h3>💰 Value bets détectés</h3><div class="card">${values.map(m => mkRow(m, inCoupon)).join('')}</div>` : ''}
 
-  <div class="lineup-done" hidden></div>${renderLineup(L, f)}
+  <div class="lineup-done" hidden></div>${renderInjuries(L, f)}${renderLineup(L, f)}
   ${renderCombi(L, f, p)}
 
   <h3>Probabilités par source</h3>
@@ -2111,6 +2132,11 @@ function chatMatch(e) {
     const b = bttsRule(p); if (b?.ok) html += `<div class="small" style="color:var(--accent)">💡 BTTS Oui (${pct(b.pB)}) plus sûr que la victoire de ${esc(short(b.fav))} (${pct(b.pFav)}).</div>`;
   }
   if (e.trap) html += `<div class="small" style="color:var(--red)">⚠️ ${esc(e.trap.reasons[0])}</div>`;
+  const inj = injuriesFor(L, f);
+  if (inj && (inj.home.length || inj.away.length)) {
+    const ls = (list) => list.length ? list.slice(0, 5).map(x => esc(x.n) + (x.t === 'Q' ? ' (incertain)' : '')).join(', ') + (list.length > 5 ? '…' : '') : 'aucun';
+    html += `<div class="small">🚑 Absents ${esc(short(f.home))} : ${ls(inj.home)}. ${esc(short(f.away))} : ${ls(inj.away)}.</div>`;
+  }
   html += best.length ? `<div style="margin-top:6px">Paris les plus sûrs sur ce match :</div>${chatPicksHtml(best, 'Ajouter ces paris au coupon')}` : '';
   html += `<button class="btn sm secondary block" data-open="${esc(e.league + '§' + e.key)}" style="margin-top:6px">Voir la fiche complète</button>`;
   return html;

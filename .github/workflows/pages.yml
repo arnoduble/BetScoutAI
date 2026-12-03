@@ -38,6 +38,11 @@ jobs:
           node scripts/mirror-possession.mjs site/data/fd site/data/poss.json
           node scripts/mirror-odds-open.mjs site/data/fd site/data/odds-open.json
 
+      - name: Blesses et suspendus (API-Football, cle secrete)
+        env:
+          APISPORTS_KEY: ${{ secrets.APISPORTS_KEY }}
+        run: node scripts/mirror-apisports.mjs site/data/injuries.json
+
       - name: Copier la derniere APK sur le site (telechargement direct, plus simple sur telephone)
         run: |
           curl -fsSL --retry 3 -o site/IA-PronoBet.apk https://github.com/arnoduble/BetScoutAI/releases/download/apk-latest/IA-PronoBet.apk \
