@@ -1,7 +1,7 @@
 name: Test blesses (historique)
 
-# Telecharge les absences des saisons passees (API-Football) pour tester leur effet sur les pronostics.
-# Lance a la main seulement ; ~15 requetes sur le quota du jour. Fichier garde 1 jour.
+# Teste si les absences (API-Football) ameliorent les pronostics, sur les saisons 2022-23 a 2024-25.
+# Lance a la main seulement. Les absences sont gardees en cache : le quota (~15 requetes) n'est utilise qu'une fois.
 on:
   workflow_dispatch:
 
@@ -9,10 +9,20 @@ permissions:
   contents: read
 
 jobs:
-  fetch:
+  test:
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - id: cache
+        uses: actions/cache@v4
+        with:
+          path: inj
+          key: injuries-history-v1
       - name: Telecharger les absences 2022-2024 (5 grands championnats)
+        if: steps.cache.outputs.cache-hit != 'true'
         env:
           APISPORTS_KEY: ${{ secrets.APISPORTS_KEY }}
         run: |
@@ -20,12 +30,8 @@ jobs:
           for L in 39 140 135 78 61; do
             for S in 2022 2023 2024; do
               curl -fsS -H "x-apisports-key: $APISPORTS_KEY" "https://v3.football.api-sports.io/injuries?league=$L&season=$S" -o "inj/$L-$S.json" || echo "echec $L $S"
-              echo "$L $S : $(wc -c < inj/$L-$S.json) octets"
               sleep 7
             done
           done
-      - uses: actions/upload-artifact@v4
-        with:
-          name: injuries-history
-          path: inj
-          retention-days: 1
+      - name: Tester l'effet des absences sur les pronostics
+        run: node scripts/backtest-injuries.mjs inj
