@@ -37,17 +37,20 @@ async function main() {
   if (!KEY) return keep();
   const st = (await api('/status')).response;
   if (/free/i.test(st?.subscription?.plan || 'free') || (st?.requests?.limit_day ?? 0) < 1000) { console.log('Joueurs : plan gratuit, etape ignoree'); return keep(); }
-  if (prev && Date.now() - prev.t < 20 * 3600000) { console.log('Joueurs : deja a jour aujourd\'hui'); return keep(); }
   // championnats qui jouent dans les 4 prochains jours
   const soon = new Set();
   const read = (f) => { try { return parseCSV(fs.readFileSync(path.join(fdDir, f), 'utf8')); } catch { return []; } };
   const horizon = Date.now() + 4 * 86400000;
   read('fixtures.csv').forEach(r => { const m = normalizeRow(r); if (m?.div && m.date < horizon) soon.add(m.div); });
   read('new_league_fixtures.csv').forEach(r => { const m = normalizeRow(r); const c = extraCode(r.Country); if (m && c && m.date < horizon) soon.add(c); });
+  // deja recupere depuis moins de 20 h : on le garde ; on n'ajoute que les championnats nouveaux
+  const fresh = prev && Date.now() - prev.t < 20 * 3600000;
   const leagues = {};
+  for (const [c, v] of Object.entries(prev?.leagues || {})) if (fresh || soon.has(c)) leagues[c] = v;
   const now = new Date();
   for (const code of soon) {
     const lid = CODES[code]; if (!lid) continue;
+    if (fresh && leagues[code] && Object.keys(leagues[code].teams).length) continue;
     const season = CALENDAR_YEAR.has(code) ? now.getUTCFullYear() : (now.getUTCMonth() >= 6 ? now.getUTCFullYear() : now.getUTCFullYear() - 1);
     const teams = {};
     try {
@@ -68,7 +71,7 @@ async function main() {
     } catch (e) { console.log(`Joueurs ${code} : ${e.message}`); if (prev?.leagues?.[code]) leagues[code] = prev.leagues[code]; }
   }
   fs.mkdirSync(path.dirname(out), { recursive: true });
-  fs.writeFileSync(out, JSON.stringify({ t: Date.now(), leagues }));
+  fs.writeFileSync(out, JSON.stringify({ t: fresh ? prev.t : Date.now(), leagues }));
   console.log(`Joueurs : ${Object.keys(leagues).length} championnats, ${used} requetes, ${(fs.statSync(out).size / 1e6).toFixed(1)} Mo`);
 }
 main().catch(e => console.log('Joueurs : erreur', e.message));
