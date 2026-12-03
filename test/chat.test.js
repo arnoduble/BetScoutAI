@@ -79,3 +79,16 @@ test('assistant : cote visee en grands nombres', () => {
   assert.equal(parseQuery('combiné cote 1500 en 12 matchs').n, 12);
   assert.equal(parseQuery('c est quoi une cote').intent, 'glossary');
 });
+
+import { parseAnswer } from '../www/js/chat.js';
+test('assistant : nombre n importe ou, questions, reponses courtes', () => {
+  const m = parseQuery('coupon mixte de 30'); assert.equal(m.n, 30);
+  assert.equal(parseQuery('coupon 12 hockey').n, 12);
+  assert.equal(parseQuery('coupon cote 2,5').n, null);
+  assert.equal(parseQuery('fais moi un coupon').ask, true);
+  assert.equal(parseQuery('je veux un combiné').ask, true);
+  assert.equal(parseQuery('aide-moi à faire un coupon').ask, true);
+  assert.equal(parseQuery('combiné de 5').ask, false);
+  assert.equal(parseAnswer('Oui').yes, true); assert.equal(parseAnswer('non merci').no, true);
+  assert.equal(parseAnswer('30 000').num, 30000); assert.equal(parseAnswer('15').num, 15); assert.equal(parseAnswer('2,5').num, 2.5);
+});

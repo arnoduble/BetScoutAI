@@ -41,7 +41,7 @@ export const GLOSSARY = [
   [/piege|truque/, 'Match piège', 'Un match où la cote du favori monte avant le coup d\'envoi : le marché doute (blessure, rotation, information). Testé : ces favoris gagnent 57,8 % du temps au lieu de 66,7 %. Une hausse de 15 % ou plus est un mouvement anormal. Liste : Top IA → ⚠️ Pièges.'],
   [/c10/, 'Coupon C10', '10 matchs de football qui mélangent résultat ou double chance à cote ~1,40, « plus de 1,5 buts » et « moins de 4,5 buts ». Testé sur 28 semaines : la répartition Sécurité a gagné 7 semaines sur 28.'],
   [/tipster/, 'Tipster IA', 'Il ne garde que les pronostics où la proba IA, l\'indice de confiance et les cotes sont d\'accord. Testé : 82 % de réussite (86 % pour les 3 étoiles).'],
-  [/synthese/, 'Coupon synthèse', 'De 3 à 20 sélections parmi les plus sûres, avec la vraie chance de gagner, en combiné ou en système.'],
+  [/synthese/, 'Coupon synthèse', 'De 3 à 30 sélections parmi les plus sûres, avec la vraie chance de gagner, en combiné ou en système.'],
   [/confiance/, 'Indice de confiance', 'Une note de 0 à 100 : netteté du favori, quantité de données et accord entre l\'IA et les bookmakers.'],
   [/cote/, 'Cote', 'Ce que rapporte 1 franc misé. Cote 1,50 : 1 000 F misés rapportent 1 500 F. La chance « juste » d\'une cote est environ 1 ÷ cote (1,50 → 67 %), un peu moins à cause de la marge du bookmaker.'],
   [/elo/, 'Elo', 'Une note de niveau des équipes qui monte quand elles gagnent et baisse quand elles perdent, plus vite si l\'adversaire était fort.'],
@@ -112,7 +112,29 @@ export function parseQuery(text) {
   else if (has(q, /\bsurs?\b|\bsures?\b|fiable|safe|meilleur|conseil|prono|jouer|parier|miser|gagner|quoi prendre|\btop\b|favori|banker|securi/)) out.intent = 'safe';
   else if (has(q, /aide|help|que (peux|sais)|quoi faire|menu/)) out.intent = 'help';
   else out.intent = 'unknown';
+  if (out.intent === 'coupon' && !out.n) {
+    // « coupon mixte de 30 », « 12 hockey » : un nombre de 1 a 30 qui n'est pas une cote
+    const rest = q.replace(/cotes? [^ ]*(?: [^ ]*)?|\d+[.,]\d+/g, ' ');
+    const m = rest.match(/(?:^| )(\d{1,2})(?= |$)/);
+    if (m && +m[1] >= 1) { out.nAsked = +m[1]; out.n = Math.min(30, +m[1]); }
+  }
+  // coupon sans aucune precision (ou demande explicite) : Dublé pose ses questions
+  out.ask = out.intent === 'coupon' && !out.n && !out.target && !out.markets && !out.minOdds
+    || has(q, /pose.?moi (des|tes) questions|aide.?moi a (faire|creer|construire)|guide.?moi/);
+  if (out.ask) out.intent = 'coupon';
   return out;
+}
+
+/** Reponses courtes de l'assistant guide : oui / non / nombre / cote */
+export function parseAnswer(text) {
+  const q = norm(text);
+  const yes = /^(oui|ouais|yes|ok|d accord|ouii|bien sur|carrement|vas.?y|exact)\b/.test(q);
+  const no = /^(non|nan|no|pas besoin|peu importe|comme tu veux|je sais pas|aucune?)\b/.test(q);
+  let num = null;
+  const m = q.match(/(\d{1,3}(?:[ .]\d{3})+|\d+)(?:,(\d{1,2}))?(?: ?(k|mille|millions?))?/);
+  if (m) { num = parseFloat(m[1].replace(/[ .]/g, '') + (m[2] ? '.' + m[2] : '')); if (m[3]) num *= /^million/.test(m[3]) ? 1e6 : 1000; }
+  const skip = /^(fais.?le|choisis|a toi de voir|surprends.?moi|peu importe|comme tu veux|par defaut)/.test(q);
+  return { q, yes, no, num, skip };
 }
 
 /** Explication demandee : guide de l'appli d'abord, puis definitions (ou null) */

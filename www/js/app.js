@@ -9,7 +9,7 @@ import { predictHockey, calibrateTies, buildHockeyEngine, hockeyStandings, hocke
 import { fitBasket, predictBasket, buildBasketEngine, basketStandings, basketMarketName, backtestBasket } from './basket.js';
 import { fitTennis, predictTennis, buildTennisEngine, tennisRanking, tennisMarketName, backtestTennis } from './tennis.js';
 import { systemStats, systemReturn, montanteCoupon, montantePlan } from './systems.js';
-import { parseQuery, parseSport, periodRange, glossaryFor, findFixture, GLOSSARY, GUIDE } from './chat.js';
+import { parseQuery, parseSport, periodRange, glossaryFor, findFixture, GLOSSARY, GUIDE, parseAnswer } from './chat.js';
 import { cardModel, expectedCards, cornerModel, expectedCorners, buildEngine, jointProb, legProbs, autoCombi, COMBI_PROFILES, COMBI_MARGIN, settleCombi, legLabel } from './mycombi.js';
 
 const DAY = 86400000;
@@ -777,7 +777,16 @@ function bindDetail(root = $view) {
 
 // ---------- TOP IA ----------
 /** Analyse les matchs a venir de tous les championnats suivis (resultat garde 30 min). */
-async function ensureTop(onProgress, ts = topSport()) {
+function ensureTop(onProgress, ts = topSport()) {
+  const pend = state.topPending ||= {};
+  if (onProgress) ((state.topProg ||= {})[ts] ||= new Set()).add(onProgress);
+  if (!pend[ts]) {
+    pend[ts] = ensureTopNow((d) => state.topProg?.[ts]?.forEach(f => { try { f(d); } catch { /* */ } }), ts)
+      .finally(() => { delete pend[ts]; state.topProg && (state.topProg[ts] = new Set()); });
+  }
+  return pend[ts];
+}
+async function ensureTopNow(onProgress, ts) {
   if (state.top && state.top.sport === ts && Date.now() - state.top.t < 30 * 60000) return state.top;
   // autre sport deja calcule (par l'assistant par exemple)
   const other = state.topBySport?.[ts];
@@ -1269,7 +1278,7 @@ function renderTipster(cands) {
 function renderSynthese(cands) {
   const box = document.getElementById('syn');
   if (!box) return;
-  const all = safest(cands, 0.5, 20);
+  const all = safest(cands, 0.5, MAX_SEL);
   const syn = state.syn ||= { n: 6, errors: 0 };
   if (all.length < 3) { box.innerHTML = '<div class="empty">Pas assez de sélections fiables sur cette période.</div>'; return; }
   syn.n = Math.min(Math.max(3, syn.n), all.length);
@@ -1465,7 +1474,7 @@ function selRow(c, showEv = false) {
 }
 
 // ---------- ASSISTANT IA (gratuit, sans Internet ni cle) ----------
-const CHAT_SUGGEST = ['Les paris les plus sûrs aujourd\'hui', 'Crée-moi un coupon de 20 matchs en 1N2', 'Coupon cote 3 demain', 'Matchs pièges', 'Comment utiliser l\'appli ?', 'Les nuls probables', 'Le tipster du jour', 'BTTS ce week-end'];
+const CHAT_SUGGEST = ['Fais-moi un coupon', 'Les paris les plus sûrs aujourd\'hui', 'Crée-moi un coupon de 20 matchs en 1N2', 'Combiné de 10 en mixte', 'Coupon cote 3 demain', 'Matchs pièges', 'Comment utiliser l\'appli ?', 'Les nuls probables', 'Le tipster du jour', 'BTTS ce week-end'];
 const SPORT_NAME = { foot: 'football', hockey: 'hockey', basket: 'basket', tennis: 'tennis', mixte: 'tous les sports' };
 // ---- synthese vocale : module natif sur Android (la WebView ne parle pas), voix du navigateur sur iPhone / web
 const voiceOn = () => { try { return localStorage.getItem('bs_voice') !== '0'; } catch { return true; } };
@@ -1644,7 +1653,7 @@ function viewChat() {
   const send = async (text) => {
     text = text.trim(); if (!text) return;
     state.chat.push({ who: 'me', text });
-    const wait = { who: 'bot', html: '<span class="typing"><i></i><i></i><i></i></span>' };
+    const wait = { who: 'bot', html: '<span class="typing"><i></i><i></i><i></i></span> <span class="small muted prog"></span>' };
     state.chat.push(wait);
     log.innerHTML = state.chat.map(chatBubble).join(''); scrollEnd();
     let html;
@@ -1764,7 +1773,8 @@ function welcomeDuble() {
 function chatHelp() {
   return `Voici tout ce que je peux faire pour toi${userName() ? ', ' + esc(userName()) : ''} :
     <ul class="small"><li>les <b>paris les plus sûrs</b> (aujourd'hui, demain, ce week-end…)</li>
-    <li>un <b>coupon sur mesure</b> : « coupon de 20 matchs en 1N2 cote minimum 1,6 avec sous-coupons », « coupon cote 3 demain » (30 sélections au plus)</li>
+    <li>un <b>coupon sur mesure</b> : « coupon de 20 matchs en 1N2 cote minimum 1,6 avec sous-coupons », « coupon cote 3 demain », « combiné de 10 en hockey » (1 à 30 sélections, foot, hockey, basket, tennis ou mixte)</li>
+    <li>ou simplement « <b>fais-moi un coupon</b> » : je te pose quelques questions (sport, nombre, cote…) et je le construis avec toi</li>
     <li>l'<b>analyse d'un match</b> : « analyse Chelsea Arsenal », « pronostic du Barça »</li>
     <li>les <b>matchs pièges</b>, les <b>nuls probables</b>, le <b>BTTS</b>, le <b>tipster</b>, les <b>+1,5 buts</b>, les <b>-4,5 buts</b>, les <b>value bets</b></li>
     <li>un autre sport : « hockey », « basket », « tennis » ou « mixte »</li>
@@ -1784,8 +1794,83 @@ function chatPicksHtml(list, label = 'Tout ajouter au coupon') {
   return `<div class="card chat-card">${list.map(c => selRow(c)).join('')}</div><button class="btn sm block" data-chatadd="${id}">＋ ${label}</button>`;
 }
 
+function chatProgress(done) {
+  const el = document.querySelector('#chat-log .prog');
+  if (el) el.textContent = `J'analyse les matchs… ${done} championnat${done > 1 ? 's' : ''} étudié${done > 1 ? 's' : ''}`;
+}
+
+// ---- questions guidees : Dublé construit le coupon avec toi (oui / non / nombre / cote)
+const WZ_SPORTS = [['Football', 'foot'], ['Hockey', 'hockey'], ['Basket', 'basket'], ['Tennis', 'tennis'], ['Mixte', 'mixte']];
+function wizardAsk() {
+  const w = state.wiz, name = userName() ? ' ' + esc(userName()) : '';
+  const q = (txt, chips) => `${txt}${chipsHtml(chips)}<div class="small muted no-say">Touche un bouton ou réponds par écrit. « Fais-le pour moi » pour mon choix, « annuler » pour arrêter.</div>`;
+  switch (w.step) {
+    case 'sport': return q(`Avec plaisir${name} ! On le construit ensemble 🛠️<br><b>Quel sport ?</b>`, WZ_SPORTS.map(x => x[0]));
+    case 'n': return q(`<b>Combien de sélections veux-tu ?</b> (de 1 à ${MAX_SEL})`, ['1', '3', '5', '10', '20', '30']);
+    case 'wantCote': return q('<b>Tu veux viser une cote totale précise ?</b>', ['Oui', 'Non']);
+    case 'cote': return q('<b>Quelle cote totale veux-tu environ ?</b>', ['5', '10', '50', '100', '1000', '30 000']);
+    case 'res': return q('<b>Uniquement des résultats 1N2</b> (victoire du favori, cote 1,60 ou plus, sans les matchs à risque de nul) ?', ['Oui', 'Non']);
+    case 'period': return q('<b>Pour quand ?</b>', ['Aujourd\'hui', 'Demain', 'Dans les 48 h', 'Cette semaine']);
+  }
+  return '';
+}
+function wizardStart(Q) {
+  const sp = parseSport(Q.q);
+  state.wiz = { step: sp ? 'n' : 'sport', sport: sp, n: Q.n || null };
+  if (sp) ensureTop(null, sp).catch(() => {}); // on prepare les matchs pendant les questions
+  if (state.wiz.n) state.wiz.step = 'wantCote';
+  return wizardAsk();
+}
+async function wizardStep(text) {
+  const w = state.wiz, A = parseAnswer(text);
+  if (/^(annule|stop|arrete|laisse tomber|quitter)/.test(A.q)) { state.wiz = null; return 'D\'accord, on arrête là 👍 Je reste disponible quand tu veux.'; }
+  const again = (hint) => `${hint}<br>` + wizardAsk();
+  switch (w.step) {
+    case 'sport': {
+      const sp = A.skip ? 'foot' : parseSport(A.q) || (/foot|soccer|ballon/.test(A.q) ? 'foot' : null);
+      if (!sp) return null; // autre question : on y repond normalement
+      w.sport = sp; ensureTop(null, sp).catch(() => {});
+      w.step = w.n ? 'wantCote' : 'n'; return wizardAsk();
+    }
+    case 'n': {
+      if (A.skip) { w.n = 5; w.step = 'wantCote'; return wizardAsk(); }
+      if (!(A.num >= 1)) return /\d|coupon|combine|selection/.test(A.q) ? again('Donne-moi juste un nombre, par exemple 5 ou 20 🙂') : null;
+      w.nAsked = Math.round(A.num); w.n = Math.min(MAX_SEL, w.nAsked);
+      w.step = 'wantCote';
+      return (w.nAsked > MAX_SEL ? `Je vais jusqu'à ${MAX_SEL} sélections au plus : je note ${MAX_SEL}.<br>` : '') + wizardAsk();
+    }
+    case 'wantCote': {
+      if (A.num >= 1.2) { w.target = A.num; w.step = 'period'; return wizardAsk(); }
+      if (A.yes) { w.step = 'cote'; return wizardAsk(); }
+      if (A.no || A.skip) { w.step = ['foot', 'hockey', 'mixte'].includes(w.sport) && w.n > 1 ? 'res' : 'period'; return wizardAsk(); }
+      return again('Réponds simplement par oui ou non 🙂');
+    }
+    case 'cote': {
+      if (A.num >= 1.2) { w.target = A.num; w.step = 'period'; return wizardAsk(); }
+      if (A.no || A.skip) { w.step = 'period'; return wizardAsk(); }
+      return again('Donne-moi une cote, par exemple 10 ou 1 000 🙂');
+    }
+    case 'res': {
+      if (A.yes) w.oneN2 = true; else if (!A.no && !A.skip) return again('Réponds par oui ou non 🙂');
+      w.step = 'period'; return wizardAsk();
+    }
+    case 'period': {
+      const per = periodRange(A.q);
+      if (!per && !A.skip && !/48|deux jours|2 jours|peu importe|n importe|toujours|tout/.test(A.q)) return again('Choisis une période : aujourd\'hui, demain, 48 h ou cette semaine 🙂');
+      state.wiz = null;
+      const Q = { q: A.q, intent: 'coupon', n: w.n, nAsked: w.nAsked || w.n, target: w.target || null, markets: w.oneN2 ? '1n2' : null, minOdds: null };
+      const sp = w.sport || 'foot', top = await ensureTop(chatProgress, sp), now = Date.now() + 5 * 60000;
+      const recap = `C'est parti ! ${SPORT_NAME[sp] === 'tous les sports' ? 'Mixte (tous les sports)' : SPORT_NAME[sp][0].toUpperCase() + SPORT_NAME[sp].slice(1)} · ${w.n} sélection${w.n > 1 ? 's' : ''}${w.target ? ` · cote visée ~${w.target.toLocaleString('fr-FR')}` : ''}${w.oneN2 ? ' · 1N2' : ''} · ${per ? per.label : 'dans les 48 h'} :<br>`;
+      return recap + chatCoupon(Q, top.entries.filter(e => e.fixture.date > now), per, sp, now);
+    }
+  }
+  state.wiz = null; return null;
+}
+
 async function chatAnswer(text) {
+  if (state.wiz) { const r = await wizardStep(text); if (r != null) return r; state.wiz = null; }
   const Q = parseQuery(text), q = Q.q;
+  if (Q.intent === 'coupon' && Q.ask) return wizardStart(Q);
   if (Q.intent !== 'unknown') state.chatMiss = 0;
   if (Q.intent === 'name') { try { localStorage.setItem('bs_name', Q.name); } catch { /* */ } return `Enchanté ${esc(Q.name)} ! 🤝 Je retiens ton prénom. Je suis là pour t'aider à parier plus malin : dis-moi ce qui te ferait plaisir aujourd'hui.` + chipsHtml(['Les paris les plus sûrs aujourd\'hui', 'Crée-moi un coupon de 20 matchs en 1N2', 'Les matchs pièges']); }
   if (Q.intent === 'guide') return chatGuide();
@@ -1799,7 +1884,7 @@ async function chatAnswer(text) {
   }
   const sp = parseSport(q) || 'foot';
   const per = periodRange(q);
-  const top = await ensureTop(null, sp);
+  const top = await ensureTop(chatProgress, sp);
   const now = Date.now() + 5 * 60000;
   const all = top.entries.filter(e => e.fixture.date > now);
   // analyse d'un match cite
@@ -1844,7 +1929,7 @@ function listAnswer(Q, entries, cands, where, sp) {
   switch (Q.intent) {
     case 'safe': {
       const list = safest(cands, 0.75).slice(0, Q.n || 5);
-      if (list.length) return `Voici les ${list.length} paris les plus sûrs ${esc(where)} selon l'IA (une sélection par match) :${chatPicksHtml(list)}<div class="small muted">Plus la proba est haute, plus la cote est basse : combine-les avec modération.</div>`;
+      if (list.length) return `${list.length > 1 ? `Voici les ${list.length} paris les plus sûrs` : 'Voici le pari le plus sûr'} ${esc(where)} selon l'IA${list.length > 1 ? ' (une sélection par match)' : ''} :${chatPicksHtml(list)}<div class="small muted">Plus la proba est haute, plus la cote est basse : combine-les avec modération.</div>`;
       const alt = safest(cands, 0.6).slice(0, Q.n || 5);
       return cantDo(`te trouver de pari à 75 % de chances ou plus ${esc(where)}.`, alt.length ? `les ${alt.length} meilleurs paris disponibles (60 à 75 % de chances) :${chatPicksHtml(alt)}` : 'de regarder « cette semaine » : il y aura plus de matchs.');
     }
@@ -2551,3 +2636,5 @@ try {
 } catch { /* */ }
 
 route();
+// des l'ouverture, Dublé prepare les matchs de football en arriere-plan : ses reponses arrivent tout de suite
+setTimeout(() => { ensureTop(null, 'foot').catch(() => {}); }, 1200);
