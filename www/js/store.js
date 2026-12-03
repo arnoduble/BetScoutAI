@@ -6,7 +6,7 @@ export const DEFAULT_SETTINGS = {
   kellyFraction: 0.25,
   halfLife: 180,
   eloWeight: 0.2,
-  marketWeight: 0.3,
+  marketWeight: 0.9, // teste sur 2025-26 (jamais vue) : Brier 1X2 0,5931 a 30 % -> 0,5892 a 90 %
   valueEdge: 0.05,
   favorites: ['UCL', 'UEL', 'UECL', 'F1', 'E0', 'SP1', 'I1', 'D1', 'F2', 'N1', 'P1', 'B1', 'T1', 'E1'],
   currency: '€',
@@ -26,6 +26,12 @@ export const store = {
     if (!s.cupsAdded) {
       s.favorites = ['UCL', 'UEL', 'UECL', ...s.favorites.filter(c => !['UCL', 'UEL', 'UECL'].includes(c))];
       s.cupsAdded = true;
+      write(K.settings, s);
+    }
+    // migration : l'ancien reglage par defaut (30 % de cotes) passe a 90 % (une seule fois, si l'utilisateur ne l'avait pas change)
+    if (!s.mw90) {
+      if (s.marketWeight === 0.3) s.marketWeight = 0.9;
+      s.mw90 = true;
       write(K.settings, s);
     }
     return s;

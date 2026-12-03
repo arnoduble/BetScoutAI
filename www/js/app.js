@@ -166,9 +166,11 @@ async function domesticModels() {
 
 function predictFixture(L, f) {
   const s = store.settings;
-  if (isHockey(L)) return predictHockey(L.model, f.home, f.away, { eloWeight: s.eloWeight, marketWeight: s.marketWeight, odds: f.odds });
-  if (sportOf(L) === 'basket') return predictBasket(L.model, f.home, f.away, { eloWeight: s.eloWeight, marketWeight: s.marketWeight, odds: f.odds });
-  if (sportOf(L) === 'tennis') return predictTennis(L.model, f.home, f.away, { marketWeight: s.marketWeight, odds: f.odds, bestOf: f.bestOf });
+  // 90 % de cotes teste pour le football seulement : les autres sports gardent 30 % tant qu'ils n'ont pas ete testes
+  const mwOther = s.marketWeight === 0.9 ? 0.3 : s.marketWeight;
+  if (isHockey(L)) return predictHockey(L.model, f.home, f.away, { eloWeight: s.eloWeight, marketWeight: mwOther, odds: f.odds });
+  if (sportOf(L) === 'basket') return predictBasket(L.model, f.home, f.away, { eloWeight: s.eloWeight, marketWeight: mwOther, odds: f.odds });
+  if (sportOf(L) === 'tennis') return predictTennis(L.model, f.home, f.away, { marketWeight: mwOther, odds: f.odds, bestOf: f.bestOf });
   const odds = f.odds && f.odds.h ? f.odds : null;
   // football : la possession moyenne ajuste les forces d'attaque / defense avant le calcul
   let model = L.poss ? possAdjust(L.model, f.home, f.away, L.poss) : L.model;
@@ -2733,7 +2735,8 @@ function openSettings() {
     <h3>Modèle IA</h3>
     ${slider('halfLife', 'Mémoire (demi-vie des matchs)', 60, 365, 15, s.halfLife, fmts.halfLife)}
     ${slider('eloWeight', 'Poids du classement Elo', 0, 0.6, 0.05, s.eloWeight, fmts.eloWeight)}
-    ${slider('marketWeight', 'Poids des cotes du marché', 0, 0.7, 0.05, s.marketWeight, fmts.marketWeight)}
+    ${slider('marketWeight', 'Poids des cotes du marché', 0, 1, 0.05, s.marketWeight, fmts.marketWeight)}
+    <p class="small muted" style="margin-top:-6px">Conseillé : 90 %. Testé sur la saison 2025-26 : plus on suit les cotes des bookmakers, plus les pronostics 1N2 sont justes (30 % → 0,5931 ; 90 % → 0,5892, score de Brier).</p>
     ${slider('valueEdge', 'Seuil value bet (avantage minimum)', 0.02, 0.2, 0.01, s.valueEdge, fmts.valueEdge)}
     <h3>Dublé, ton assistant</h3>
     <div class="field"><label>Ton prénom (Dublé t'appelle par ton nom)</label><input id="s-name" maxlength="20" value="${esc(userName())}" placeholder="Ton prénom"></div>
