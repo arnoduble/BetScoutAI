@@ -49,3 +49,12 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
         run: printf '%s' "$ANTHROPIC_API_KEY" | npx wrangler secret put ANTHROPIC_API_KEY
+      - name: Tester le relais (une vraie question a Claude)
+        if: steps.check.outputs.ok == 'true'
+        run: |
+          sleep 5
+          U=https://duble-relais.bleehuiarnaud.workers.dev
+          echo "Etat : $(curl -s $U/health)"
+          curl -s -X POST $U/chat -H 'content-type: application/json' -H 'x-app: ia-pronobet' \
+            -d '{"messages":[{"role":"user","content":"Est-ce que je peux miser 50 000 F sur un seul match ?"}],"context":"Prénom du parieur : Arnaud.\nParis les plus sûrs : Tottenham - Fulham (Premier League, ce soir 20:00) : Tottenham ou nul, 80 % de chances, cote 1,25."}' \
+            | python3 -c "import json,sys; j=json.load(sys.stdin); print('Modele :', j.get('model')); print('Jetons :', j.get('usage')); print('Reponse de Dublé :', j.get('text') or j)"
