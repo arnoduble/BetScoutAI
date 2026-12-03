@@ -14,6 +14,7 @@ const has = (q, re) => re.test(q);
 // destination : 'top:<onglet>' ou une page ('matchs', 'analyse', 'coupon', 'suivi', 'reglages')
 export const GUIDE = [
   [/sous.?coupon|creer (mon|un) coupon|generateur|createur|dose de hasard|nouveau tirage|cote minimum|cote mini/, '🛠️ Créer mon coupon', 'Dans Top IA → « 🛠️ Créer mon coupon » : choisis le type de paris (1N2, 1N2 + double chance ou tous), le nombre d\'équipes (jusqu\'à 30), la cote minimum par match (1,60 par défaut) et, si tu veux, la cote recherchée. Les matchs à fort risque de nul sont écartés. L\'IA fait le coupon principal puis 10 sous-coupons qui gardent 60 % ou 50 % des matchs : chaque match est retiré d\'au moins un sous-coupon, pour qu\'une erreur ne fasse pas tout tomber. La « dose de hasard » mélange les matchs gardés (0 % conseillé, c\'est ce qui a le mieux marché au test) et 🎲 refait un tirage. Le bouton « Utiliser » envoie le coupon dans ton Coupon.', ['Ouvrir Créer mon coupon', 'top:createur']],
+  [/buteur|qui marque/, '⚽ Buteurs', 'Dans chaque fiche de match (« Buteurs probables ») et dans Top IA → « ⚽ Buteurs » : la chance de chaque titulaire probable de marquer, calculée avec les buts attendus de son équipe, sa part des buts, son poste et ses minutes (blessés exclus, composition officielle quand elle est publiée). Testé sur 142 472 titularisations : bien calibré. Demande-moi « qui va marquer ce week-end ? ». Les paris buteurs se vérifient à la main dans le Suivi.', ['Voir les buteurs', 'top:buteurs']],
   [/\b1n2\b|1 n 2|tous les championnats/, '1N2 de tous les championnats', 'Dans Top IA → « 1N2 » : chaque match de tes championnats avec les chances 1 (domicile), N (nul) et 2 (extérieur), la cote du bookmaker et le pronostic de l\'IA surligné en jaune (double chance si aucun résultat ne dépasse 50 %). Filtres : « Favori à 60 %+ » et « 🟰 Nul probable ». Le + ajoute le pronostic au coupon.', ['Ouvrir 1N2', 'top:1n2']],
   [/bless|suspen|absent|infirmerie|api.?football/, '🚑 Blessés et suspendus', 'Chaque fiche de match montre les joueurs blessés (🚑) ou incertains (❓) de chaque équipe, mis à jour toutes les 3 h grâce à API-Football. Les cartes de match signalent les équipes avec 2 absents ou plus, et je les cite quand tu me demandes l\'analyse d\'un match. Testé sur 5 029 matchs : les NOUVEAUX absents (absents ce match-ci mais pas au précédent) rendent les pronostics 1X2 plus justes, donc l\'IA en tient compte (chaque nouvel absent retire 5 % à l\'attaque de son équipe).', ['Voir les matchs', 'matchs']],
   [/nul probable|risque de nul|fort indice de nul|🟰/, 'Risque de match nul 🟰', 'Le badge « 🟰 Nul probable » apparaît quand l\'IA donne 28 % ou plus au nul. Testé sur 5 675 matchs : ces matchs finissent en nul 29 % du temps, contre 25,5 % en moyenne. Le générateur de coupon les écarte par défaut, et l\'onglet 1N2 a un filtre pour les voir.', ['Voir les nuls probables', 'top:1n2']],
@@ -102,6 +103,7 @@ export function parseQuery(text) {
   else if (has(q, /^(bonjour|salut|bonsoir|hello|coucou|yo|cc|slt)\b/) && q.split(' ').length <= 3) out.intent = 'hello';
   else if (has(q, /^(merci|super|top|cool|ok|d accord|parfait)\b/) && q.split(' ').length <= 4) out.intent = 'thanks';
   else if (has(q, /c est quoi|qu est ce|que (veut dire|signifie)|explique|definition|comment (ca )?marche|ca veut dire|comment (on |je )?(fai[st]|utilise|partage|cree|installe|active)|^ou (est|sont|trouver|voir)|ou (je )?(trouve|vois)|a quoi sert/) && !has(q, /fais.?moi|donne.?moi|propose/)) out.intent = 'glossary';
+  else if (has(q, /buteur|qui (va )?marque|marquera|scorer|goal ?scorer|qui va scorer/)) out.intent = 'buteurs';
   else if (has(q, /piege|truque|suspect|arrange|mouvement de cote/)) out.intent = 'traps';
   else if (has(q, /btts|deux equipes marquent|2 equipes marquent|les deux marquent/)) out.intent = 'btts';
   else if (has(q, /value/)) out.intent = 'value';
@@ -113,7 +115,7 @@ export function parseQuery(text) {
   else if (has(q, /\bsurs?\b|\bsures?\b|fiable|safe|meilleur|conseil|prono|jouer|parier|miser|gagner|quoi prendre|\btop\b|favori|banker|securi/)) out.intent = 'safe';
   else if (has(q, /aide|help|que (peux|sais)|quoi faire|menu/)) out.intent = 'help';
   else out.intent = 'unknown';
-  if (out.intent === 'coupon' && !out.n) {
+  if ((out.intent === 'coupon' || out.intent === 'buteurs') && !out.n) {
     // « coupon mixte de 30 », « 12 hockey » : un nombre de 1 a 30 qui n'est pas une cote
     const rest = q.replace(/cotes? [^ ]*(?: [^ ]*)?|\d+[.,]\d+/g, ' ');
     const m = rest.match(/(?:^| )(\d{1,2})(?= |$)/);

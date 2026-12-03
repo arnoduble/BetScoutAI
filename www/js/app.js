@@ -1,4 +1,4 @@
-import { LEAGUES, leagueByCode, loadLeague, loadFixtures, clearCache, diagnose, netLog, espnResults, loadPossession, espnLineup, loadOddsOpen, loadInjuries } from './data.js';
+import { LEAGUES, leagueByCode, loadLeague, loadFixtures, clearCache, diagnose, netLog, espnResults, loadPossession, espnLineup, loadOddsOpen, loadInjuries, loadPlayers } from './data.js';
 import { fitModel, fitModelShots, predict, possAdjust, lineupAdjust } from './model.js';
 import { computeMarkets, topScores, confidence, mainTip, kelly, settle, fairOdds, marketDefs } from './markets.js';
 import { standings, seasonStart, teamForm, teamTrends, headToHead, backtest } from './stats.js';
@@ -140,6 +140,7 @@ async function getLeague(code, force = false) {
   if (sp === 'foot' && !data.league.cup) { try { L.poss = (await loadPossession())?.leagues?.[code] || null; } catch { L.poss = null; } }
   if (sp === 'foot') { try { L.oddsOpen = await loadOddsOpen(); } catch { L.oddsOpen = {}; } recordOpenOdds(code, data.fixtures); }
   if (sp === 'foot') { try { L.inj = await loadInjuries(); } catch { L.inj = {}; } }
+  if (sp === 'foot' && !data.league.cup) { try { L.players = (await loadPlayers())?.[code]?.teams || null; } catch { L.players = null; } }
   if (data.league.sport === 'hockey') calibrateTies(L.model, data.results);
   state.leagues[code] = L;
   return L;
@@ -401,7 +402,7 @@ async function loadLineup(L, f) {
     });
     // meme regle que le test : buteurs a 3 buts ou plus, equipe a 8 buts ou plus
     const miss = info.published && tg >= 8 ? rows.filter(r => r.status === 'out' && r.goals >= 3).reduce((s, r) => s + r.share, 0) : 0;
-    return { rows, miss: Math.min(0.8, miss) };
+    return { rows, miss: Math.min(0.8, miss), starters: info.published ? x.starters : null };
   };
   const res = { t: Date.now(), published: info.published, home: side(info.home, f.home), away: side(info.away, f.away) };
   state.lineups[key] = res;
@@ -611,7 +612,7 @@ function renderDetail(L, f) {
 
   ${values.length ? `<h3>💰 Value bets détectés</h3><div class="card">${values.map(m => mkRow(m, inCoupon)).join('')}</div>` : ''}
 
-  <div class="lineup-done" hidden></div>${renderInjuries(L, f)}${renderLineup(L, f)}
+  <div class="lineup-done" hidden></div>${renderInjuries(L, f)}${renderScorers(L, f, p)}${renderLineup(L, f)}
   ${renderCombi(L, f, p)}
 
   <h3>Probabilités par source</h3>
@@ -814,6 +815,11 @@ function bindDetail(root = $view) {
     });
     updateBadge();
   });
+  root.querySelectorAll('[data-sc]').forEach(b => b.onclick = (e) => {
+    e.preventDefault();
+    const sel = state.scSel?.[+b.dataset.sc]; if (!sel) return;
+    store.addToCoupon(sel); updateBadge(); b.textContent = '✓'; b.classList.add('on'); toast('Buteur ajouté au coupon ✓');
+  });
 }
 
 // ---------- TOP IA ----------
@@ -860,7 +866,7 @@ async function viewTop() {
   const ranges = [[1, "Aujourd'hui"], [2, '48 h'], [3, '3 jours'], [7, '7 jours']];
   $view.innerHTML = `<h2 class="row" style="gap:8px"><span class="robot-big">${ROBOT}</span> Sélections de l'IA</h2>
     <div class="chips">${ranges.map(([d, l]) => `<button class="chip ${state.topRange === d ? 'on' : ''}" data-range="${d}">${l}</button>`).join('')}</div>
-    <div class="seg scroll">${[['createur', '🛠️ Créer mon coupon'], ['1n2', '1N2'], ['tipster', `${ROBOT} Tipster IA`], ['c10', 'C10'], ['btts', 'BTTS'], ['pieges', '⚠️ Pièges'], ['coupons', 'Coupons IA'], ['synthese', 'Synthèse'], ['montante', 'Montante'], ['mycombi', 'MyCombi'], ['safe', 'Plus sûrs'], ['value', 'Value']].map(([k, l]) => `<button data-tt="${k}" class="${state.topTab === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+    <div class="seg scroll">${[['createur', '🛠️ Créer mon coupon'], ['1n2', '1N2'], ['buteurs', '⚽ Buteurs'], ['tipster', `${ROBOT} Tipster IA`], ['c10', 'C10'], ['btts', 'BTTS'], ['pieges', '⚠️ Pièges'], ['coupons', 'Coupons IA'], ['synthese', 'Synthèse'], ['montante', 'Montante'], ['mycombi', 'MyCombi'], ['safe', 'Plus sûrs'], ['value', 'Value']].map(([k, l]) => `<button data-tt="${k}" class="${state.topTab === k ? 'on' : ''}">${l}</button>`).join('')}</div>
     <div id="topc">${loader('Analyse de tous les championnats...')}</div>`;
   $view.querySelectorAll('[data-range]').forEach(b => b.onclick = () => { state.topRange = +b.dataset.range; viewTop(); });
   $view.querySelectorAll('[data-tt]').forEach(b => b.onclick = () => { state.topTab = b.dataset.tt; viewTop(); });
@@ -916,6 +922,14 @@ async function viewTop() {
     html += '<div id="creator"></div>';
   } else if (state.topTab === '1n2') {
     html += '<div id="p1n2"></div>';
+  } else if (state.topTab === 'buteurs') {
+    const list = topScorers(entries, 30);
+    state.scTop = list.map(x => scorerSel(x.league, x.f, x));
+    html += `<div class="card"><b>⚽ Buteurs les plus probables</b><p class="small muted" style="margin:6px 0 0">Chance de marquer au moins un but. Modèle testé sur 142 472 titularisations (5 grands championnats) : bien calibré, le buteur le plus probable de chaque match marque environ 31 % du temps. Même les meilleurs dépassent rarement 50 % : un coupon de plusieurs buteurs passe rarement.</p></div>`;
+    html += list.length ? `<div class="card">${list.map((x, i) => `<div class="sel"><div class="grow" style="min-width:0" data-open="${esc(x.league + '§' + matchKey(x.league, x.f))}"><div class="small muted ellipsis">${leagueByCode(x.league).flag} ${esc(short(x.f.home))} - ${esc(short(x.f.away))} · ${esc(dayLabel(x.f.date))} ${tFmt.format(new Date(x.f.date))}</div>
+      <b>${esc(x.name)}</b> <span class="small muted">(${esc(short(x.team))}, ${x.goals} but${x.goals > 1 ? 's' : ''})</span></div>
+      <div style="text-align:right;flex:none"><span class="odd">~${fmtOdds(scorerOdds(x.p))}</span><div class="small" style="color:var(--accent)">${pct(x.p)}</div></div><button class="add" data-sctop="${i}">+</button></div>`).join('')}</div>`
+      : '<div class="empty">Pas encore de données joueurs pour ces matchs (elles arrivent une fois par jour avec API-Football Pro, pour les championnats nationaux).</div>';
   } else if (state.topTab === 'pieges') {
     const list = entries.filter(e => e.trap).sort((a, b) => b.trap.level - a.trap.level || b.trap.drift - a.trap.drift || a.fixture.date - b.fixture.date);
     html += `<div class="card"><b>⚠️ Matchs pièges</b><p class="small muted" style="margin:6px 0 0">Testé sur 2 006 favoris : quand la cote du favori monte de 5 % ou plus avant le match, il ne gagne que <b>57,8 %</b> du temps (50,7 % si elle monte de 8 % ou plus) contre <b>66,7 %</b> sinon. Les paris sur la victoire de ces favoris sont retirés des coupons IA. Une hausse de 15 % ou plus est un mouvement anormal : évite le match.</p></div>`;
@@ -975,6 +989,7 @@ async function viewTop() {
   if (state.topTab === '1n2') render1N2(entries, cands);
   if (state.topTab === 'synthese') renderSynthese(cands);
   if (state.topTab === 'montante') renderMontante();
+  box.querySelectorAll('[data-sctop]').forEach(b => b.onclick = () => { store.addToCoupon(state.scTop[+b.dataset.sctop]); updateBadge(); b.textContent = '✓'; b.classList.add('on'); toast('Buteur ajouté au coupon ✓'); });
   box.querySelectorAll('[data-btts]').forEach(b => b.onclick = () => { store.addToCoupon(toSelection(state.bttsList[+b.dataset.btts])); updateBadge(); b.textContent = '✓'; b.classList.add('on'); toast('Ajouté au coupon ✓'); });
   box.querySelectorAll('[data-mcp]').forEach(b => b.onclick = () => { state.mcProfile = b.dataset.mcp; viewTop(); });
   box.querySelectorAll('[data-mcadd]').forEach(b => b.onclick = () => {
@@ -1142,6 +1157,62 @@ function render1N2(entries, cands) {
     const idx = state.leagues[code]?.data.fixtures.findIndex(f => matchKey(code, f) === k);
     if (idx >= 0) location.hash = `#/match/${code}/${idx}`;
   });
+}
+
+// ---------- BUTEURS (modele teste sur 142 472 titularisations, 5 grands championnats 2022-23 a 2025-26) ----------
+// chance de marquer = 1 - exp(-(base du poste + 1,1 x buts attendus de l'equipe x part du joueur x minutes/90))
+// part = (buts du joueur + 10 x part moyenne du poste) / (buts de l'equipe + 10). Saison 2025-26 jamais vue :
+// le joueur le plus probable de chaque match annonce 31,1 %, a marque 30,9 % ; calibration juste de 2 % a 57 %.
+const SC_BASE = { F: 0.06, M: 0.04, D: 0.015, G: 0 }, SC_PRIOR = { F: 0.2, M: 0.07, D: 0.025, G: 0 };
+const lastName = (n) => String(n).split(/[ .]+/).filter(Boolean).pop()?.toLowerCase() || '';
+function scorers(L, f, pred) {
+  if (!L?.players || !pred?.lh) return null;
+  const names = Object.keys(L.players);
+  const inj = injuriesFor(L, f);
+  const lu = state.lineups?.[matchKey(L.code, f)];
+  const side = (team, lam, injList, luSide) => {
+    const key = names.find(n => sameClub(n, team));
+    if (!key) return [];
+    const list = L.players[key];
+    const G = list.reduce((a, p) => a + p.g, 0), games = Math.max(1, ...list.map(p => p.ap));
+    const out = new Set((injList || []).filter(x => x.t === 'A').map(x => lastName(x.n)));
+    const xi = luSide?.starters ? new Set(luSide.starters.map(lastName)) : null;
+    return list.filter(p => p.pos !== 'G' && !out.has(lastName(p.n)) && (xi ? xi.has(lastName(p.n)) || xi.has(lastName(p.l)) : p.st / games >= 0.5))
+      .map(p => {
+        const share = (p.g + 10 * (SC_PRIOR[p.pos] ?? 0.07)) / (G + 10);
+        const mins = p.st ? Math.max(45, Math.min(90, (p.min - 20 * Math.max(0, p.ap - p.st)) / p.st)) : 60;
+        const prob = 1 - Math.exp(-((SC_BASE[p.pos] ?? 0.04) + 1.1 * lam * share * mins / 90));
+        return { name: p.n, team, pos: p.pos, goals: p.g, p: prob, sure: !!xi };
+      }).sort((a, b) => b.p - a.p);
+  };
+  const home = side(f.home, pred.lh, inj?.home, lu?.home), away = side(f.away, pred.la, inj?.away, lu?.away);
+  return home.length || away.length ? { home, away, confirmed: !!lu?.published } : null;
+}
+const scorerOdds = (p) => Math.max(1.05, (1 / p) * 0.85); // marge des bookmakers plus forte sur les buteurs
+function scorerSel(code, f, s) {
+  return { matchKey: matchKey(code, f) + '|sc|' + s.name, league: code, home: f.home, away: f.away, date: f.date, marketId: 'SC:' + s.name, label: `${s.name} marque`, p: s.p, odds: scorerOdds(s.p), estimated: true };
+}
+function renderScorers(L, f, pred) {
+  const sc = scorers(L, f, pred);
+  if (!sc) return '';
+  state.scSel = [];
+  const col = (list, team) => `<div class="card"><b class="small">${esc(short(team))}</b>${list.slice(0, 5).map(s => { const i = state.scSel.push(scorerSel(L.code, f, s)) - 1;
+    return `<div class="row small" style="padding:4px 0;gap:6px"><span class="grow ellipsis">${esc(s.name)} <span class="muted">${s.goals} but${s.goals > 1 ? 's' : ''}</span></span><b>${pct(s.p)}</b><button class="add" data-sc="${i}" style="width:28px;height:28px">+</button></div>`; }).join('') || '<p class="small muted">Pas de données joueurs</p>'}</div>`;
+  return `<h3>⚽ Buteurs probables</h3><div class="grid2">${col(sc.home, f.home)}${col(sc.away, f.away)}</div>
+    <p class="small muted">Chance de marquer au moins un but (hors contre son camp), ${sc.confirmed ? 'selon la composition officielle' : 'titulaires probables (composition pas encore publiée), blessés exclus'}. Modèle testé sur 142 472 titularisations : quand il annonce 40-50 %, le joueur a marqué 44 % du temps. Cote affichée estimée : vérifie la vraie cote ; les paris buteurs se vérifient à la main dans le Suivi.</p>`;
+}
+
+/** Buteurs les plus probables sur une liste de matchs (football) */
+function topScorers(entries, n = 20) {
+  const all = [];
+  for (const e of entries) {
+    if ((e.pred.sport || 'foot') !== 'foot') continue;
+    const L = state.leagues[e.league];
+    const sc = scorers(L, e.fixture, e.pred);
+    if (!sc) continue;
+    for (const s of [...sc.home.slice(0, 3), ...sc.away.slice(0, 3)]) all.push({ ...s, league: e.league, f: e.fixture });
+  }
+  return all.sort((a, b) => b.p - a.p).slice(0, n);
 }
 
 // ---------- MATCHS PIEGES ----------
@@ -1751,7 +1822,7 @@ function bindChat(log) {
   log.querySelectorAll('[data-chatadd]').forEach(b => b.onclick = () => {
     const list = state.chatPicks?.[b.dataset.chatadd];
     if (!list) { toast('Repose la question pour retrouver ces paris'); return; }
-    list.forEach(c => store.addToCoupon(toSelection(c))); updateBadge();
+    list.forEach(c => store.addToCoupon(c._sel || toSelection(c))); updateBadge();
     b.textContent = '✓ Ajouté au coupon'; b.disabled = true; toast(`${list.length} pari${list.length > 1 ? 's' : ''} ajouté${list.length > 1 ? 's' : ''} au coupon`);
   });
   log.querySelectorAll('[data-goto]').forEach(b => b.onclick = () => {
@@ -1942,6 +2013,18 @@ async function chatAnswer(text) {
     return chatFallback(all);
   }
   if (Q.intent === 'help') return chatHelp();
+  if (Q.intent === 'buteurs') {
+    const range = per || { from: now, to: now + 2 * DAY, label: 'dans les 48 h' };
+    const ents = all.filter(e => e.fixture.date >= range.from && e.fixture.date < range.to);
+    const list = topScorers(ents, Q.n || 8);
+    if (!list.length) return cantDo(`te donner de buteurs ${esc(range.label)} : je n'ai pas encore les statistiques des joueurs pour ces matchs (elles arrivent une fois par jour, championnats nationaux de football).`, 'les paris les plus sûrs :' + chipsHtml(['Les paris les plus sûrs aujourd\'hui']));
+    const sels = list.map(x => scorerSel(x.league, x.f, x));
+    const id = 'p' + Date.now();
+    (state.chatPicks ||= {})[id] = sels.map(x => ({ key: x.matchKey, league: x.league, fixture: { home: x.home, away: x.away, date: x.date }, market: { id: x.marketId, label: x.label, p: x.p }, odds: x.odds, estimated: true, _sel: x }));
+    const both = list.slice(0, Q.n || 3).reduce((a, x) => a * x.p, 1);
+    return `⚽ <b>Les buteurs les plus probables</b> ${esc(range.label)} (modèle testé : bien calibré) :` + list.map(x => `<div class="card chat-card" data-open="${esc(x.league + '§' + matchKey(x.league, x.f))}"><b>${esc(x.name)}</b> <span class="small muted">(${esc(short(x.team))}) ${esc(short(x.f.home))} - ${esc(short(x.f.away))}, ${esc(dayLabel(x.f.date))}</span><div class="small">${pct(x.p)} de chances de marquer · cote estimée ~${fmtOdds(scorerOdds(x.p))} · ${x.goals} but${x.goals > 1 ? 's' : ''} cette saison</div></div>`).join('')
+      + `<button class="btn sm block" data-chatadd="${id}">＋ Ajouter ces buteurs au coupon</button><div class="small muted">Un coupon des ${Math.min(list.length, Q.n || 3)} premiers aurait ${pct(both, 1)} de chances de passer : les buteurs, c'est risqué.</div>`;
+  }
   if (Q.intent === 'coupon') return chatCoupon(Q, all, per, sp, now);
   let range = per || { from: now, to: now + 2 * DAY, label: 'dans les 48 h' };
   let entries = all.filter(e => e.fixture.date >= range.from && e.fixture.date < range.to);
@@ -2152,6 +2235,8 @@ function chatMatch(e) {
     const b = bttsRule(p); if (b?.ok) html += `<div class="small" style="color:var(--accent)">💡 BTTS Oui (${pct(b.pB)}) plus sûr que la victoire de ${esc(short(b.fav))} (${pct(b.pFav)}).</div>`;
   }
   if (e.trap) html += `<div class="small" style="color:var(--red)">⚠️ ${esc(e.trap.reasons[0])}</div>`;
+  const scs = scorers(L, f, p);
+  if (scs) { const top = [...scs.home, ...scs.away].sort((a, b) => b.p - a.p).slice(0, 3); if (top.length) html += `<div class="small">⚽ Buteurs probables : ${top.map(x => `${esc(x.name)} ${pct(x.p)}`).join(', ')}.</div>`; }
   const inj = injuriesFor(L, f);
   if (inj && (inj.home.length || inj.away.length)) {
     const ls = (list) => list.length ? list.slice(0, 5).map(x => esc(x.n) + (x.t === 'Q' ? ' (incertain)' : '')).join(', ') + (list.length > 5 ? '…' : '') : 'aucun';

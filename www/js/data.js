@@ -531,6 +531,22 @@ export async function loadPossession(force = false) {
   return c?.data || null;
 }
 
+// ---------- statistiques des joueurs (API-Football, plan payant, 1 fois par jour) : modele buteur ----------
+let plMemo = null;
+export async function loadPlayers(force = false) {
+  if (plMemo && !force && Date.now() - plMemo.t < 3600000) return plMemo.data;
+  const c = cacheGet('players');
+  if (c?.data && !force && Date.now() - c.t < 6 * 3600000) { plMemo = { t: Date.now(), data: c.data }; return c.data; }
+  const urls = isNative() ? ['https://arnoduble.github.io/BetScoutAI/data/players.json'] : ['data/players.json', 'https://arnoduble.github.io/BetScoutAI/data/players.json'];
+  for (const u of urls) {
+    try {
+      const j = JSON.parse(await fetchText(u, 20000));
+      if (j?.leagues) { try { localStorage.setItem(CACHE_PREFIX + 'players', JSON.stringify({ t: Date.now(), data: j.leagues })); } catch { /* trop gros : memoire seulement */ } plMemo = { t: Date.now(), data: j.leagues }; return j.leagues; }
+    } catch { /* source suivante */ }
+  }
+  return c?.data || {};
+}
+
 // ---------- blesses et suspendus (API-Football, recuperes toutes les 3 h par le site) ----------
 let injMemo = null;
 export async function loadInjuries(force = false) {

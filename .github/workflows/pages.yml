@@ -43,6 +43,11 @@ jobs:
           APISPORTS_KEY: ${{ secrets.APISPORTS_KEY }}
         run: node scripts/mirror-apisports.mjs site/data/injuries.json
 
+      - name: Statistiques des joueurs pour les buteurs (API-Football, plan payant, 1 fois par jour)
+        env:
+          APISPORTS_KEY: ${{ secrets.APISPORTS_KEY }}
+        run: node scripts/mirror-players.mjs site/data/fd site/data/players.json
+
       - name: Copier la derniere APK sur le site (telechargement direct, plus simple sur telephone)
         run: |
           curl -fsSL --retry 3 -o site/IA-PronoBet.apk https://github.com/arnoduble/BetScoutAI/releases/download/apk-latest/IA-PronoBet.apk \
