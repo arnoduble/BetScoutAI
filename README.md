@@ -54,6 +54,8 @@ Boutons **🏀 Basket** et **🎾 Tennis** à côté du football et du hockey.
 
 ## Le modèle
 
+**Blessés et suspendus (API-Football)** : récupérés toutes les 3 h par le site (`scripts/mirror-apisports.mjs`, clé dans le secret GitHub `APISPORTS_KEY`, jamais dans l'appli), historique de 3 semaines dans `data/injuries.json`. Les « nouveaux » absents (absents ce match-ci mais pas au précédent) retirent chacun 5 % à l'attaque de leur équipe, sans changer le total de buts, tant que la composition officielle n'est pas publiée. Test walk-forward sur 5 029 matchs des 5 grands championnats (`scripts/backtest-injuries.mjs`, workflow « Test blesses ») : réglage sur 2022-23 et 2023-24, Brier 1X2 sur 2024-25 jamais vue 0,5811 → 0,5804 (30 % de cotes), 0,5758 → 0,5752 (70 %), 0,5864 → 0,5857 (modèle seul).
+
 **Attaquants clés** : meilleurs buteurs de la saison de chaque équipe et composition officielle (ESPN, ~1 h avant le match). Si des buteurs (3 buts ou plus) ne sont pas titulaires, le rapport de force bouge de 50 % de leur part des buts de l'équipe, sans changer le total de buts attendu. Testé sur 1 489 matchs avec les feuilles de match ESPN : Brier 1X2 0,5884 → 0,5863 (avec 30 % de cotes).
 
 **Possession de balle** : possession moyenne récente de chaque équipe (ESPN, demi-vie 120 jours), calculée par le workflow `Site web (iPhone)` (`scripts/mirror-possession.mjs`, publiée dans `data/poss.json`, 30 championnats). L'équipe qui a le plus le ballon voit son attaque renforcée et la défense adverse affaiblie. Testé sur 1 411 matchs des 5 grands championnats : Brier 1X2 0,5932 → 0,5888 (modèle seul), 0,5881 → 0,5851 avec 30 % de cotes.

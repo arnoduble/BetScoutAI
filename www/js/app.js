@@ -173,6 +173,10 @@ function predictFixture(L, f) {
   let model = L.poss ? possAdjust(L.model, f.home, f.away, L.poss) : L.model;
   const lu = state.lineups?.[matchKey(L.code, f)];
   if (lu?.published) model = lineupAdjust(model, f.home, f.away, lu.home.miss, lu.away.miss);
+  else { // composition pas encore connue : nouveaux blesses / suspendus (API-Football)
+    const inj = injuriesFor(L, f);
+    if (inj && (inj.freshH || inj.freshA)) model = lineupAdjust(model, f.home, f.away, Math.min(0.6, INJ_EFFECT * inj.freshH), Math.min(0.6, INJ_EFFECT * inj.freshA), 1);
+  }
   return predict(model, f.home, f.away, { eloWeight: s.eloWeight, marketWeight: s.marketWeight, odds, neutral: f.neutral });
 }
 
@@ -404,23 +408,38 @@ async function loadLineup(L, f) {
   return !prev || prev.published !== res.published || prev.home?.miss !== res.home.miss || prev.away?.miss !== res.away.miss || !!prev.none;
 }
 
-/** Blesses / suspendus d'un match (API-Football) : { home: [...], away: [...] } ou null */
+/** Blesses / suspendus d'un match (API-Football) : { home, away, freshH, freshA } ou null.
+ *  « nouveaux » absents = absents de ce match qui ne l'etaient pas au match precedent de l'equipe (historique 3 semaines). */
 function injuriesFor(L, f) {
   if (!L?.inj) return null;
-  for (const x of Object.values(L.inj)) {
+  const all = Object.values(L.inj);
+  for (const x of all) {
     if (x.code !== L.code || Math.abs(x.ts - f.date) > 18 * 3600000) continue;
     const names = Object.keys(x.teams);
     const h = names.find(n => sameClub(n, f.home)), a = names.find(n => sameClub(n, f.away));
-    if (h || a) return { home: h ? x.teams[h] : [], away: a ? x.teams[a] : [] };
+    if (!h && !a) continue;
+    const fresh = (team) => {
+      if (!team) return 0;
+      const out = x.teams[team].filter(p => p.t === 'A');
+      const prev = all.filter(y => y !== x && y.ts < x.ts - 6 * 3600000 && x.ts - y.ts < 12 * 86400000 && y.teams[team]).sort((u, v) => v.ts - u.ts)[0];
+      // match precedent inconnu : on compte tous les absents avec l'effet teste pour « tous les absents » (0,02 au lieu de 0,05)
+      if (!prev) return out.length * 0.4;
+      const before = new Set(prev.teams[team].filter(p => p.t === 'A').map(p => p.n));
+      return out.filter(p => !before.has(p.n)).length;
+    };
+    return { home: h ? x.teams[h] : [], away: a ? x.teams[a] : [], freshH: fresh(h), freshA: fresh(a) };
   }
   return null;
 }
+// Teste sur 5 029 matchs (5 grands championnats, 2022-23 a 2024-25) : chaque nouvel absent retire 5 %
+// a la force offensive de son equipe (sans changer le total de buts). Brier 1X2 saison 2024-25 : 0,5811 -> 0,5804.
+const INJ_EFFECT = 0.05;
 function renderInjuries(L, f) {
   const inj = injuriesFor(L, f);
   if (!inj) return '';
   const col = (list, team) => `<div class="card"><b class="small">${esc(short(team))}</b>${list.length ? list.map(x => `<div class="row small" style="padding:4px 0;gap:6px"><span>${x.t === 'Q' ? '❓' : '🚑'}</span><span class="grow ellipsis">${esc(x.n)}</span><span class="muted ellipsis" style="max-width:45%">${esc(x.r || (x.t === 'Q' ? 'incertain' : 'absent'))}</span></div>`).join('') : '<p class="small muted">Aucun absent signalé</p>'}</div>`;
   return `<h3>🚑 Blessés et suspendus</h3><div class="grid2">${col(inj.home, f.home)}${col(inj.away, f.away)}</div>
-    <p class="small muted">🚑 absent · ❓ incertain. Source : API-Football, mise à jour toutes les 3 h. Pour l'instant affiché pour information : l'IA ne s'en servira dans ses calculs que si le test sur les matchs passés montre que ça améliore les pronostics.</p>`;
+    <p class="small muted">🚑 absent · ❓ incertain · source API-Football, mise à jour toutes les 3 h.${inj.freshH || inj.freshA ? ` <b>Nouveaux absents</b> (absents ce match-ci mais pas au précédent) : ${esc(short(f.home))} ${Math.round(inj.freshH)}, ${esc(short(f.away))} ${Math.round(inj.freshA)}.` : ''} L'IA en tient compte tant que la composition officielle n'est pas publiée : chaque nouvel absent retire 5 % à l'attaque de son équipe (testé sur 5 029 matchs : pronostics 1X2 plus justes).</p>`;
 }
 
 function renderLineup(L, f) {

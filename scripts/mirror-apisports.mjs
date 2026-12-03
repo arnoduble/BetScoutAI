@@ -40,9 +40,18 @@ async function main() {
     if (req.limit_day && req.current >= req.limit_day - 4) { console.log('API-Football : quota du jour presque atteint, on garde les donnees precedentes'); return keepPrevious(); }
   } catch (e) { console.log(`API-Football : statut indisponible (${e.message})`); }
 
-  // 2) blesses et suspendus : aujourd'hui et demain (2 requetes pour tous les championnats)
+  // historique de 3 semaines (deja publie) : l'appli compare avec les absents du match precedent
+  // de chaque equipe pour reperer les NOUVEAUX absents (ceux qui comptent, d'apres le test)
   const fixtures = {};
+  try {
+    const r = await fetch(PUBLISHED);
+    if (r.ok) for (const [id, f] of Object.entries((await r.json()).fixtures || {})) if (f.ts > Date.now() - 21 * 86400000) fixtures[id] = f;
+  } catch { /* premiere publication */ }
+  const kept = Object.keys(fixtures).length;
+
+  // 2) blesses et suspendus : aujourd'hui et demain (2 requetes pour tous les championnats)
   let n = 0;
+  const seen = new Set();
   for (let d = 0; d < 2; d++) {
     const day = new Date(Date.now() + d * 86400000).toISOString().slice(0, 10);
     try {
@@ -50,7 +59,8 @@ async function main() {
       for (const x of j.response || []) {
         const code = API_LEAGUES[x.league?.id];
         if (!code || !x.fixture?.id || !x.team?.name || !x.player?.name) continue;
-        const f = fixtures[x.fixture.id] ||= { code, ts: (x.fixture.timestamp || 0) * 1000, teams: {} };
+        if (!seen.has(x.fixture.id)) { seen.add(x.fixture.id); fixtures[x.fixture.id] = { code, ts: (x.fixture.timestamp || 0) * 1000, teams: {} }; } // donnees fraiches
+        const f = fixtures[x.fixture.id];
         (f.teams[x.team.name] ||= []).push({ n: x.player.name, t: /questionable/i.test(x.player.type || '') ? 'Q' : 'A', r: x.player.reason || '' });
         n++;
       }
@@ -68,10 +78,10 @@ async function main() {
     }
   }
 
-  if (!n) return keepPrevious();
+  if (!n && !kept) return keepPrevious();
   fs.mkdirSync(path.dirname(out), { recursive: true });
   fs.writeFileSync(out, JSON.stringify({ t: Date.now(), fixtures }));
-  console.log(`API-Football : ${n} absences sur ${Object.keys(fixtures).length} matchs publiees`);
+  console.log(`API-Football : ${n} absences recuperees, ${Object.keys(fixtures).length} matchs publies (historique de 3 semaines compris)`);
 }
 
 // garde la derniere version publiee si rien de neuf (quota atteint, panne)
