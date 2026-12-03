@@ -33,10 +33,12 @@ const pause = (ms) => new Promise(r => setTimeout(r, ms));
 async function main() {
   if (!KEY) { console.log('API-Football : pas de cle APISPORTS_KEY, etape ignoree'); return; }
   // 1) etat de l'abonnement (jamais la cle)
+  let pro = false;
   try {
     const st = (await api('/status')).response;
     const sub = st?.subscription || {}, req = st?.requests || {};
     console.log(`API-Football : plan ${sub.plan ?? '?'}, actif ${sub.active ?? '?'}, fin ${sub.end ?? '?'}, requetes aujourd'hui ${req.current ?? '?'} / ${req.limit_day ?? '?'}`);
+    pro = !!sub.plan && !/free/i.test(sub.plan) && (req.limit_day ?? 0) > 1000;
     if (req.limit_day && req.current >= req.limit_day - 4) { console.log('API-Football : quota du jour presque atteint, on garde les donnees precedentes'); return keepPrevious(); }
   } catch (e) { console.log(`API-Football : statut indisponible (${e.message})`); }
 
@@ -49,10 +51,10 @@ async function main() {
   } catch { /* premiere publication */ }
   const kept = Object.keys(fixtures).length;
 
-  // 2) blesses et suspendus : aujourd'hui et demain (2 requetes pour tous les championnats)
+  // 2) blesses et suspendus : aujourd'hui et demain en gratuit, 7 jours avec un plan payant (1 requete par jour)
   let n = 0;
   const seen = new Set();
-  for (let d = 0; d < 2; d++) {
+  for (let d = 0; d < (pro ? 7 : 2); d++) {
     const day = new Date(Date.now() + d * 86400000).toISOString().slice(0, 10);
     try {
       const j = await api(`/injuries?date=${day}`);
@@ -66,7 +68,7 @@ async function main() {
       }
       console.log(`API-Football : ${day} -> ${(j.response || []).length} absences`);
     } catch (e) { console.log(`API-Football : blesses du ${day} indisponibles (${e.message})`); }
-    await pause(7000); // plan gratuit : 10 requetes par minute
+    await pause(pro ? 400 : 7000); // plan gratuit : 10 requetes par minute
   }
 
   // 3) une seule fois sur demande : acces aux saisons passees (pour tester l'effet des absences sur les resultats)

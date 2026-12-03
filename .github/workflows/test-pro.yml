@@ -1,0 +1,41 @@
+name: Tests Pro (historique detaille)
+
+# Recupere l'historique detaille des matchs (plan API-Football payant) et lance les tests de l'IA.
+# Lance a la main seulement. L'historique est garde en cache (jamais publie) : le quota n'est utilise qu'une fois.
+on:
+  workflow_dispatch:
+    inputs:
+      test:
+        description: 'Test a lancer (vide = seulement recuperer les donnees)'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  pro:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/cache/restore@v4
+        with:
+          path: hist
+          key: hist-pro-v1-${{ github.run_id }}
+          restore-keys: hist-pro-v1-
+      - name: Recuperer l'historique detaille (5 grands championnats, 2022 a 2025)
+        env:
+          APISPORTS_KEY: ${{ secrets.APISPORTS_KEY }}
+        run: node scripts/fetch-history-pro.mjs hist
+      - uses: actions/cache/save@v4
+        if: always()
+        with:
+          path: hist
+          key: hist-pro-v1-${{ github.run_id }}
+      - name: Lancer le test
+        if: inputs.test != ''
+        run: node scripts/${{ inputs.test }} hist
