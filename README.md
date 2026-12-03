@@ -52,6 +52,12 @@ Boutons **🏀 Basket** et **🎾 Tennis** à côté du football et du hockey.
 - **Fiabilité IA** : backtest « walk-forward » par championnat (précision, score de Brier comparé au bookmaker, calibration, ROI simulé des value bets).
 - **Réglages** : bankroll, devise (€, FCFA, ...), fraction de Kelly, mémoire du modèle, poids Elo et marché, championnats favoris.
 
+## Dublé intelligent (API Claude)
+
+Les questions que Dublé ne sait pas traiter, et les questions de réflexion (« pourquoi… », « est-ce que je peux… », « que penses-tu de… »), sont confiées à Claude (Anthropic) avec un résumé des calculs de l'appli (paris sûrs, matchs, probabilités, cotes, absents, buteurs, pièges) ; Claude ne doit utiliser que ces chiffres. Les demandes de listes et de coupons restent traitées dans l'appli, instantanément et gratuitement.
+
+La clé Claude n'est jamais dans l'appli : elle est gardée par un relais Cloudflare Workers (`relay/`, SDK officiel `@anthropic-ai/sdk`) qui impose les instructions de Dublé, le modèle (`MODEL`, `claude-opus-5-5` par défaut, réflexion `EFFORT=low`, repli automatique en cas de refus), des limites de taille et 30 questions par heure et par adresse. Le workflow « Relais Dublé » l'installe chez Cloudflare (secrets GitHub `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `ANTHROPIC_API_KEY`). L'appli lit l'adresse du relais dans `relay.json` sur le site ; réglage « 🧠 Dublé intelligent » dans les Réglages.
+
 ## Le modèle
 
 **Buteurs (API-Football Pro)** : statistiques des joueurs récupérées une fois par jour (`scripts/mirror-players.mjs`, `data/players.json`). Chance de marquer = 1 - exp(-(base du poste + 1,1 × buts attendus de l'équipe × part lissée du joueur × minutes/90)), titulaires probables ou composition officielle, blessés exclus. Test sur 142 472 titularisations des 5 grands championnats (`scripts/test-pro-buteurs.mjs`, workflow « Tests Pro ») : log-loss 2025-26 0,2663 contre 0,2723 pour la moyenne par poste, calibration juste de 2 % à 57 %, buteur le plus probable de chaque match annoncé 31,1 % / réel 30,9 %. Tests négatifs (non retenus) : absences pondérées par minutes ou buts (moins bien que le simple comptage des nouveaux absents) et vrais xG à la place de la « pression offensive » (Brier 2025-26 0,5941 contre 0,5931).

@@ -1,0 +1,9 @@
+{
+  "name": "duble-relais",
+  "private": true,
+  "type": "module",
+  "description": "Relais securise entre Dublé (IA PronoBet) et l'API Claude : la cle reste secrete chez Cloudflare.",
+  "scripts": { "deploy": "wrangler deploy" },
+  "dependencies": { "@anthropic-ai/sdk": "1.10.0" },
+  "devDependencies": { "wrangler": "4.165.0" }
+}

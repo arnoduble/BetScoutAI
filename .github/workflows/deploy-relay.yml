@@ -1,0 +1,51 @@
+name: Relais Dublé (Cloudflare)
+
+# Installe le relais Dublé <-> Claude chez Cloudflare et y range la cle Claude en secret.
+# Secrets GitHub necessaires : CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID, ANTHROPIC_API_KEY.
+on:
+  push:
+    branches: [main]
+    paths: ['relay/**', '.github/workflows/deploy-relay.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: relay
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Verifier les secrets
+        id: check
+        env:
+          CF: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          ACC: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          ok=true
+          [ -n "$CF" ] || { echo "manque CLOUDFLARE_API_TOKEN"; ok=false; }
+          [ -n "$ACC" ] || { echo "manque CLOUDFLARE_ACCOUNT_ID"; ok=false; }
+          [ -n "$KEY" ] || { echo "manque ANTHROPIC_API_KEY"; ok=false; }
+          echo "ok=$ok" >> "$GITHUB_OUTPUT"
+      - run: npm ci
+        if: steps.check.outputs.ok == 'true'
+      - name: Installer le relais
+        if: steps.check.outputs.ok == 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx wrangler deploy
+      - name: Ranger la cle Claude en secret chez Cloudflare
+        if: steps.check.outputs.ok == 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: printf '%s' "$ANTHROPIC_API_KEY" | npx wrangler secret put ANTHROPIC_API_KEY

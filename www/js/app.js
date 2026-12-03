@@ -1911,6 +1911,63 @@ function chatProgress(done) {
   if (el) el.textContent = `J'analyse les matchs… ${done} championnat${done > 1 ? 's' : ''} étudié${done > 1 ? 's' : ''}`;
 }
 
+// ---- Dublé intelligent : les questions que Dublé ne sait pas traiter partent vers Claude (API Anthropic)
+// via le relais Cloudflare (la cle n'est jamais dans l'appli). Claude recoit les donnees calculees par l'appli
+// et ne doit utiliser qu'elles pour les chiffres.
+let relayUrl = null;
+const claudeOn = () => { try { return localStorage.getItem('bs_claude') !== '0'; } catch { return true; } };
+async function claudeReady() {
+  if (!claudeOn()) return false;
+  if (relayUrl === null) {
+    relayUrl = '';
+    const native = !!globalThis.Capacitor?.isNativePlatform?.();
+    for (const u of native ? ['https://arnoduble.github.io/BetScoutAI/relay.json'] : ['relay.json', 'https://arnoduble.github.io/BetScoutAI/relay.json']) {
+      try { const r = await fetch(u + '?t=' + Math.floor(Date.now() / 3600000), { cache: 'no-store' }); if (r.ok) { const j = await r.json(); if (j?.url) { relayUrl = j.url.replace(/\/$/, ''); break; } } } catch { /* suivant */ }
+    }
+  }
+  return !!relayUrl;
+}
+const plain = (html) => { const d = document.createElement('div'); d.innerHTML = html; d.querySelectorAll('button, .no-say, form').forEach(x => x.remove()); return (d.textContent || '').replace(/\s+/g, ' ').trim(); };
+function claudeContext(all) {
+  const now = Date.now(), soon = (all || state.topBySport?.foot?.entries || state.top?.entries || []).filter(e => e.fixture.date > now && e.fixture.date < now + 3 * DAY);
+  const when = (t) => `${dayLabel(t)} ${tFmt.format(new Date(t))}`;
+  const lg = (c) => leagueByCode(c)?.name || c;
+  const lines = [`Date et heure : ${new Date().toLocaleString('fr-FR')}.`];
+  if (userName()) lines.push(`Prénom du parieur : ${userName()}.`);
+  const pend = store.bets.filter(b => b.status === 'pending').length;
+  lines.push(`Paris en cours dans son Suivi : ${pend}. Sélections dans son coupon : ${store.coupon.length}.`);
+  const cands = candidates(soon);
+  const safe = safest(cands, 0.75).slice(0, 12);
+  if (safe.length) lines.push('Paris les plus sûrs (3 prochains jours) :\n' + safe.map(c => `- ${c.fixture.home} - ${c.fixture.away} (${lg(c.league)}, ${when(c.fixture.date)}) : ${c.market.label}, ${pct(c.market.p)} de chances, cote ${c.estimated ? 'estimée ~' : ''}${fmtOdds(c.odds)}`).join('\n'));
+  const m = soon.filter(e => e.pred.final?.d != null || e.pred.final).slice().sort((a, b) => a.fixture.date - b.fixture.date).slice(0, 45);
+  if (m.length) lines.push('Matchs à venir (probabilités IA 1 / N / 2, cotes bookmaker) :\n' + m.map(e => {
+    const f = e.fixture, p = e.pred.final || {}, o = f.odds || {}, L = state.leagues[e.league];
+    const inj = L ? injuriesFor(L, f) : null;
+    const abs = inj ? ` ; absents ${f.home} : ${inj.home.filter(x => x.t === 'A').map(x => x.n).slice(0, 4).join(', ') || 'aucun'}, ${f.away} : ${inj.away.filter(x => x.t === 'A').map(x => x.n).slice(0, 4).join(', ') || 'aucun'}` : '';
+    const probs = p.d != null ? `1 ${pct(p.h)} / N ${pct(p.d)} / 2 ${pct(p.a)}` : e.pred.ml ? `${pct(e.pred.ml.h)} / ${pct(e.pred.ml.a)}` : '';
+    return `- ${f.home} - ${f.away} (${lg(e.league)}, ${when(f.date)}) : ${probs}${o.h ? `, cotes ${fmtOdds(o.h)}${o.d ? ' / ' + fmtOdds(o.d) : ''} / ${fmtOdds(o.a)}` : ''}${p.d >= 0.28 ? ', nul probable' : ''}${e.trap ? ', MATCH PIÈGE : ' + e.trap.reasons[0] : ''}${abs}`;
+  }).join('\n'));
+  const sc = topScorers(soon, 10);
+  if (sc.length) lines.push('Buteurs les plus probables :\n' + sc.map(x => `- ${x.name} (${x.team}, ${x.f.home} - ${x.f.away}) : ${pct(x.p)} de marquer`).join('\n'));
+  lines.push("Rubriques de l'appli : Matchs (fiches détaillées), Top IA (Créer mon coupon avec sous-coupons, 1N2, Buteurs, Tipster, C10, BTTS, Pièges, Coupons IA, Synthèse, Montante, MyCombi, Plus sûrs, Value), Analyse, Coupon (copier pour Betclic), Suivi, Réglages. Dublé sait aussi faire : « fais-moi un coupon », « coupon cote 10 », « combiné de 20 en 1N2 », « qui va marquer ? », « matchs pièges ».");
+  return lines.join('\n\n').slice(0, 13500);
+}
+async function claudeAnswer(text, all, extra = '') {
+  const hist = (state.chat || []).filter(m => !/typing/.test(m.html || '')).slice(-9, -1)
+    .map(m => ({ role: m.who === 'me' ? 'user' : 'assistant', content: (m.who === 'me' ? m.text : plain(m.html || '')).slice(0, 1200) })).filter(m => m.content);
+  const messages = [...hist, { role: 'user', content: text.slice(0, 1200) }];
+  try {
+    const ctl = new AbortController(); const tm = setTimeout(() => ctl.abort(), 45000);
+    const r = await fetch(relayUrl + '/chat', { method: 'POST', headers: { 'content-type': 'application/json', 'x-app': 'ia-pronobet' }, body: JSON.stringify({ messages, context: (extra ? extra.slice(0, 2500) + '\n\n' : '') + claudeContext(all) }), signal: ctl.signal });
+    clearTimeout(tm);
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || !j.text) return (j.text ? esc(j.text) + ' ' : '') + chatFallback(all || []);
+    return esc(j.text).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\n+/g, '<br>') + '<div class="small muted no-say" style="margin-top:6px">🧠 Réponse de Dublé intelligent (Claude), à partir des calculs de l\'appli.</div>';
+  } catch {
+    return chatFallback(all || []);
+  }
+}
+
 // ---- questions guidees : Dublé construit le coupon avec toi (oui / non / nombre / cote)
 const WZ_SPORTS = [['Football', 'foot'], ['Hockey', 'hockey'], ['Basket', 'basket'], ['Tennis', 'tennis'], ['Mixte', 'mixte']];
 function wizardAsk() {
@@ -1992,11 +2049,21 @@ async function chatAnswer(text) {
   if (Q.intent === 'thanks') return `Avec plaisir${userName() ? ' ' + esc(userName()) : ''} ! 🍀 Je reste là si tu as besoin. Et n'oublie pas : mise seulement ce que tu peux te permettre de perdre.`;
   if (Q.intent === 'glossary') {
     const g = glossaryFor(q);
-    return g ? glossHtml(g) : chatGuide();
+    if (g) return glossHtml(g);
+    if (await claudeReady()) return claudeAnswer(text);
+    return chatGuide();
   }
   const sp = parseSport(q) || 'foot';
   const per = periodRange(q);
   const top = await ensureTop(chatProgress, sp);
+  // questions de reflexion (pourquoi, est-ce que je peux, que penses-tu, conseille-moi...) : Dublé intelligent
+  if (/\b(pourquoi|est.?ce que|que penses|qu en penses|tu penses|tu crois|dois.?je|je dois|je peux|puis.?je|peut.?on|conseille|explique|comment ca se fait|c est normal|tu ferais|tu me conseilles|vaut.?il|faut.?il|risque|strategie|gerer|bankroll|perdu|perdre)\b/.test(q)
+      && !Q.subs && !(Q.intent === 'coupon' && (Q.n || Q.target)) && await claudeReady()) {
+    const nowF = Date.now() + 5 * 60000, fx = top.entries.filter(e => e.fixture.date > nowF);
+    const f = findFixture(text, fx.map(e => e.fixture)) || findFixture(text, fx.map(e => e.fixture), { fuzzy: true });
+    const extra = f ? 'Match dont parle le parieur (analyse de l\'appli) : ' + plain(chatMatch(fx.find(e => e.fixture === f))) : '';
+    return claudeAnswer(text, fx, extra);
+  }
   const now = Date.now() + 5 * 60000;
   const all = top.entries.filter(e => e.fixture.date > now);
   // analyse d'un match cite
@@ -2010,6 +2077,7 @@ async function chatAnswer(text) {
     if (f) return chatMatch(all.find(e => e.fixture === f));
     const g = glossaryFor(q);
     if (g) return glossHtml(g);
+    if (await claudeReady()) return claudeAnswer(text, all);
     return chatFallback(all);
   }
   if (Q.intent === 'help') return chatHelp();
@@ -2653,6 +2721,7 @@ function openSettings() {
     <div class="field"><label>Voix de Dublé</label><select id="s-voice"><option value="">Chargement des voix…</option></select>
       <div class="small muted" style="margin-top:4px">« naturelle » = voix de haute qualité (souvent avec Internet). Essaie-les avec ▶ et garde celle que tu préfères.</div></div>
     ${slider('s-rate', 'Vitesse de la voix', 0.7, 1.3, 0.05, voiceRate(), v => `${Math.round(+v * 100)} %`)}
+    <label class="row small" style="gap:8px;font-weight:600;margin:4px 0 10px"><input type="checkbox" id="s-claude" ${claudeOn() ? 'checked' : ''}> 🧠 Dublé intelligent : les questions libres sont confiées à Claude (si le relais est branché)</label>
     <div class="grid2"><button class="btn secondary" id="s-vtest">▶ Tester la voix</button>${nativeTTS() ? '<button class="btn secondary" id="s-vinst">Installer des voix</button>' : ''}</div>
     <h3>Mes championnats</h3>
     <div class="chips" style="flex-wrap:wrap">${LEAGUES.filter(l => l.sport !== 'hockey').map(l => `<button class="chip ${s.favorites.includes(l.code) ? 'on' : ''}" data-fav="${l.code}">${l.flag} ${esc(l.name)}</button>`).join('')}</div>
@@ -2690,6 +2759,7 @@ function openSettings() {
     n.favorites = LEAGUES.map(l => l.code).filter(c => favs.has(c));
     if (!n.favorites.length) n.favorites = ['F1'];
     applyVoice();
+    try { localStorage.setItem('bs_claude', document.getElementById('s-claude').checked ? '1' : '0'); } catch { /* */ }
     const nm = document.getElementById('s-name').value.trim().replace(/[<>]/g, '').slice(0, 20);
     try { if (nm) localStorage.setItem('bs_name', nm.charAt(0).toUpperCase() + nm.slice(1)); else localStorage.removeItem('bs_name'); } catch { /* */ }
     const refit = n.halfLife !== s.halfLife;

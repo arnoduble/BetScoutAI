@@ -1,0 +1,10 @@
+# Relais Dublé <-> API Claude (Cloudflare Workers, offre gratuite).
+# La cle ANTHROPIC_API_KEY est un secret Cloudflare (pose par le workflow GitHub « Relais Dublé »), jamais dans le code.
+name = "duble-relais"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+
+[vars]
+# modele et niveau de reflexion (modifiables sans toucher au code)
+MODEL = "claude-opus-5-5"
+EFFORT = "low"
