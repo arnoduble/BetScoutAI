@@ -1987,13 +1987,21 @@ function bindChat(log) {
     e.preventDefault();
     const v = f.n.value.trim().replace(/[<>]/g, '').slice(0, 20);
     if (!v) return;
-    const name = v.charAt(0).toUpperCase() + v.slice(1);
-    try { localStorage.setItem('bs_name', name); } catch { /* */ }
-    f.parentElement.innerHTML = `<b>Enchanté ${esc(name)} ! 🤝</b>`;
-    state.chat.push({ who: 'bot', html: `Ravi de te connaître ${esc(name)} ! Je suis là pour toi, à chaque visite. Par quoi on commence ?` + chipsHtml(CHAT_SUGGEST.slice(0, 4)) });
-    chatSave(state.chat);
-    if (location.hash === '#/chat') viewChat();
-    if (voiceOn()) speak(`Ravi de te connaître ${name} ! Je suis là pour toi, à chaque visite. Par quoi on commence ?`);
+    setUserName(nameFromSpeech(v) || v.charAt(0).toUpperCase() + v.slice(1), log);
+  });
+  log.querySelectorAll('[data-name-voice]').forEach(b => b.onclick = async () => {
+    unlockSpeech(); stopSpeak();
+    let heard = '';
+    try { heard = await listenVoice((on) => { b.textContent = on ? '🎙️ Je t\'écoute…' : '🎤 Dis-moi ton prénom'; b.classList.toggle('on', on); }); }
+    catch (e) { toast(e.message); return; }
+    const name = nameFromSpeech(heard);
+    if (!name) { toast('Je n\'ai pas entendu : réessaie ou écris ton prénom'); return; }
+    setUserName(name, log);
+  });
+  log.querySelectorAll('[data-name-skip]').forEach(b => b.onclick = () => {
+    state.chat.forEach(m => { if (m.html?.includes(NAME_ASK)) m.html = m.html.replace(NAME_ASK, ''); });
+    state.chat.push({ who: 'bot', html: '<b>Pas de souci ! Comment puis-je t\'aider ?</b>' + helpChips() }); chatSave(state.chat);
+    viewChat(); if (voiceOn()) speak('Pas de souci ! Comment puis-je t\'aider ?');
   });
   log.querySelectorAll('.say').forEach(b => b.onclick = (e) => { e.stopPropagation(); unlockSpeech(); speak(speechFrom(b.parentElement)); });
   log.querySelectorAll('[data-open]').forEach(a => a.onclick = () => {
@@ -2016,17 +2024,36 @@ function bindChat(log) {
   log.querySelectorAll('[data-sug]').forEach(b => b.onclick = () => { const i = document.getElementById('chat-in'); i.value = b.dataset.sug; document.getElementById('chat-form').requestSubmit(); });
 }
 
-const NAME_ASK = `<div class="no-say" style="margin-top:8px">Pour mieux te connaître, quel est ton prénom ? 😉<form class="row name-form" style="gap:6px;margin-top:6px"><input class="grow" name="n" placeholder="Ton prénom" maxlength="20" autocomplete="given-name"><button class="btn sm">OK</button></form></div>`;
+const NAME_ASK = `<div class="no-say name-ask"><button class="btn block mic-big" data-name-voice="1">🎤 Dis-moi ton prénom</button>
+  <form class="row name-form" style="gap:6px;margin-top:8px"><input class="grow" name="n" placeholder="ou écris-le ici" maxlength="20" autocomplete="given-name"><button class="btn sm">OK</button></form>
+  <button class="link-btn" data-name-skip="1">Passer</button></div>`;
+const HELP_CHIPS = [['🎯', 'Les paris les plus sûrs aujourd\'hui'], ['🎫', 'Fais-moi un coupon'], ['⚠️', 'Les matchs pièges'], ['📖', 'Comment utiliser l\'appli ?']];
+const helpChips = () => `<div class="big-chips no-say">${HELP_CHIPS.map(([i, t]) => `<button data-sug="${esc(t)}"><span>${i}</span>${esc(t)}</button>`).join('')}</div>
+  <div class="small muted no-say" style="margin-top:6px">🎤 Pas envie d'écrire ? Touche le micro en bas et parle-moi.</div>`;
+/** « je m'appelle Arnaud », « moi c'est Arnaud », « Arnaud » -> « Arnaud » */
+function nameFromSpeech(t) {
+  const w = String(t || '').replace(/[.,!?;:]/g, ' ').replace(/\b(je m'?appelle|je m appelle|mon (pre)?nom (c'?est|est)|moi c'?est|c'?est|moi|je suis|appelle[- ]moi|bonjour|salut|bonsoir)\b/gi, ' ').trim().split(/\s+/).filter(Boolean);
+  const n = (w[0] || '').replace(/[^\p{L}'-]/gu, '').slice(0, 20);
+  return n ? n.charAt(0).toUpperCase() + n.slice(1).toLowerCase() : '';
+}
 const userName = () => { try { return localStorage.getItem('bs_name') || ''; } catch { return ''; } };
 const hello = () => { const h = new Date().getHours(); return h < 5 || h >= 18 ? 'Bonsoir' : 'Bonjour'; };
 function welcomeHtml() {
+  const name = userName();
   return `<div class="duble-hero"><span class="hero-glow"></span><img class="duble-big" src="img/duble.jpg?v=2" alt="${ASSISTANT_NAME}"></div>
-    <b>Salut${userName() ? ' ' + esc(userName()) : ''} ! Moi, c'est ${ASSISTANT_NAME}, ton assistant IA PronoBet.</b> ⚽<br>
-    J'analyse les matchs de football, de hockey, de basket et de tennis pour te trouver les paris les plus sûrs, te préparer des coupons et repérer les matchs pièges.<br>
-    Je suis là pour toi à chaque instant : un coupon sur mesure, l'analyse d'un match, les matchs pièges, ou simplement t'expliquer comment marche l'appli.<br>
-    <b>Comment puis-je t'aider ?</b>${userName() ? '' : NAME_ASK}
-    <a class="btn block wa" href="${WHATSAPP_URL}" target="_blank" rel="noopener">${WA_ICON} Rejoins ma chaîne WhatsApp</a>
-    <div class="chips no-say" style="flex-wrap:wrap;margin-top:8px">${['Les paris les plus sûrs aujourd\'hui', 'Crée-moi un coupon de 20 matchs en 1N2', 'Comment utiliser l\'appli ?'].map(t => `<button class="chip" data-sug="${esc(t)}">${esc(t)}</button>`).join('')}</div>`;
+    <div class="hello-big">Salut${name ? ' ' + esc(name) : ''} ! Moi, c'est ${ASSISTANT_NAME}, ton assistant IA PronoBet. ⚽</div>
+    ${name ? `<div class="hello-big">Comment puis-je t'aider ?</div>${helpChips()}` : `<div class="hello-big">Et toi, c'est ?</div>${NAME_ASK}`}
+    <a class="btn block wa no-say" href="${WHATSAPP_URL}" target="_blank" rel="noopener">${WA_ICON} Rejoins ma chaîne WhatsApp</a>`;
+}
+/** Le prenom est connu : Dublé le reprend et propose son aide. */
+function setUserName(name, log) {
+  try { localStorage.setItem('bs_name', name); } catch { /* */ }
+  state.chat.forEach(m => { if (m.html?.includes(NAME_ASK)) m.html = m.html.replace(NAME_ASK, `<div class="hello-big">👉 ${esc(name)}</div>`); });
+  const text = `Enchanté, ${name} ! 🤝 Comment puis-je t'aider ?`;
+  state.chat.push({ who: 'bot', html: `<b>${esc(text)}</b>` + helpChips() });
+  chatSave(state.chat);
+  if (location.hash === '#/chat') viewChat();
+  if (voiceOn()) speak(text.replace('🤝', ''));
 }
 const WA_ICON = '<svg viewBox="0 0 24 24" width="20" height="20" style="vertical-align:-4px"><path fill="#fff" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.2-.4.7-1.4.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.2.6.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.2-1.2-.1-.1-.3-.2-.5-.3z"/></svg>';
 /** Retour dans l'appli : Dublé accueille le parieur (au plus toutes les 4 h), avec ce qui le concerne */
@@ -2227,7 +2254,7 @@ async function chatAnswer(text) {
   const Q = parseQuery(text), q = Q.q;
   if (Q.intent === 'coupon' && Q.ask) return wizardStart(Q);
   if (Q.intent !== 'unknown') state.chatMiss = 0;
-  if (Q.intent === 'name') { try { localStorage.setItem('bs_name', Q.name); } catch { /* */ } return `Enchanté ${esc(Q.name)} ! 🤝 Je retiens ton prénom. Je suis là pour t'aider à parier plus malin : dis-moi ce qui te ferait plaisir aujourd'hui.` + chipsHtml(['Les paris les plus sûrs aujourd\'hui', 'Crée-moi un coupon de 20 matchs en 1N2', 'Les matchs pièges']); }
+  if (Q.intent === 'name') { try { localStorage.setItem('bs_name', Q.name); } catch { /* */ } return `<b>Enchanté, ${esc(Q.name)} ! 🤝 Comment puis-je t'aider ?</b>` + helpChips(); }
   if (Q.intent === 'guide') return chatGuide();
   if (Q.intent === 'hello') return userName() ? `${hello()} ${esc(userName())} ! 😊 Content de te retrouver. Qu'est-ce que je peux faire pour toi aujourd'hui ?` + chipsHtml(CHAT_SUGGEST.slice(0, 4)) : welcomeHtml();
   if (Q.intent === 'about') return welcomeHtml();

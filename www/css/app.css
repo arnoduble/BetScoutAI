@@ -482,3 +482,14 @@ body.on-chat .chat-fab, body.has-slip .chat-fab { display: none; }
 .prem-link { display: flex; justify-content: space-between; align-items: center; text-decoration: none; color: var(--text); margin: 12px 0 0; border: 2px solid #fde68a; background: #fffbeb; }
 .pbar.locked::after { display: none; }
 .pbar.locked > i { filter: none; width: 50% !important; background: #d1d5db !important; }
+
+/* Accueil de Dublé : grosses touches, la voix d'abord */
+.hello-big { font-size: 18px; font-weight: 800; line-height: 1.35; margin: 4px 0; }
+.mic-big { margin-top: 10px; font-size: 18px; padding: 15px; border-radius: 16px; }
+.mic-big.on { background: #0f172a; animation: mic-pulse 1.2s ease-in-out infinite; }
+@keyframes mic-pulse { 0%,100% { box-shadow: 0 0 0 0 rgba(59,130,246,.5); } 50% { box-shadow: 0 0 0 10px rgba(59,130,246,0); } }
+.link-btn { background: none; border: 0; color: var(--muted); font-weight: 700; padding: 8px 0 0; text-decoration: underline; }
+.big-chips { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+.big-chips button { display: flex; align-items: center; gap: 8px; text-align: left; padding: 13px 12px; border-radius: 14px; border: 1.5px solid var(--line); background: #fff; font: inherit; font-weight: 700; font-size: 14.5px; color: var(--text); line-height: 1.25; }
+.big-chips button span { font-size: 22px; flex: none; }
+.big-chips button:active { background: var(--card2); }
