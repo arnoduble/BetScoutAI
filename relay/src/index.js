@@ -19,11 +19,43 @@ Règles impératives :
 - Hors sujet (autre chose que le sport, les paris ou l'appli) : réponds brièvement et ramène gentiment la conversation vers l'appli.
 - Ta réponse est affichée et lue à voix haute : phrases simples, pas de tableau, pas de titre, pas de markdown, 120 mots maximum sauf si on te demande plus de détails.`;
 
+// ---------- scores en direct (API-Football, cle secrete env.APISPORTS_KEY) ----------
+// Une seule requete par minute et par instance, quel que soit le nombre d'utilisateurs.
+const LIVE_LEAGUES = {
+  39: 'E0', 40: 'E1', 41: 'E2', 42: 'E3', 140: 'SP1', 141: 'SP2', 135: 'I1', 136: 'I2', 78: 'D1', 79: 'D2', 61: 'F1', 62: 'F2', 88: 'N1', 144: 'B1', 94: 'P1',
+  203: 'T1', 197: 'G1', 179: 'SC0', 180: 'SC1', 2: 'UCL', 3: 'UEL', 848: 'UECL', 218: 'AUT', 207: 'SWZ', 119: 'DNK', 106: 'POL', 283: 'ROU', 103: 'NOR',
+  113: 'SWE', 71: 'BRA', 128: 'ARG', 262: 'MEX', 253: 'USA', 98: 'JPN',
+};
+const IN_PLAY = new Set(['1H', 'HT', '2H', 'ET', 'BT', 'P', 'LIVE', 'INT', 'SUSP']);
+let liveMemo = null;
+async function liveScores(env) {
+  if (liveMemo && Date.now() - liveMemo.t < 60000) return liveMemo.body;
+  const r = await fetch(`https://v3.football.api-sports.io/fixtures?live=${Object.keys(LIVE_LEAGUES).join('-')}`, { headers: { 'x-apisports-key': env.APISPORTS_KEY } });
+  if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  const j = await r.json();
+  const min = (t) => `${t?.elapsed ?? ''}${t?.extra ? `+${t.extra}` : ''}'`;
+  const matches = (j.response || []).filter(x => LIVE_LEAGUES[x.league?.id]).map(x => {
+    const hid = x.teams?.home?.id, st = x.fixture?.status || {};
+    const ev = x.events || [];
+    return {
+      code: LIVE_LEAGUES[x.league.id], date: (x.fixture?.timestamp || 0) * 1000, home: x.teams?.home?.name, away: x.teams?.away?.name,
+      state: IN_PLAY.has(st.short) ? 'in' : ['FT', 'AET', 'PEN'].includes(st.short) ? 'post' : 'pre',
+      clock: st.short === 'HT' ? 'MT' : st.elapsed != null ? `${st.elapsed}'` : '', detail: st.short === 'HT' ? 'Mi-temps' : st.long || '',
+      hg: x.goals?.home ?? 0, ag: x.goals?.away ?? 0,
+      goals: ev.filter(e => e.type === 'Goal' && !/missed/i.test(e.detail || '')).map(e => ({ min: min(e.time), name: e.player?.name || '', side: e.team?.id === hid ? 'h' : 'a', og: /own/i.test(e.detail || ''), pen: /penalty/i.test(e.detail || '') })),
+      reds: ev.filter(e => e.type === 'Card' && /red|second yellow/i.test(e.detail || '')).map(e => ({ min: min(e.time), name: e.player?.name || '', side: e.team?.id === hid ? 'h' : 'a' })),
+    };
+  });
+  const body = JSON.stringify({ t: Date.now(), matches });
+  liveMemo = { t: Date.now(), body };
+  return body;
+}
+
 const recent = new Map(); // ip -> horodatages (limite indicative par instance)
 
 function cors(origin) {
   const ok = !origin || ALLOWED_ORIGINS.some(o => origin === o || origin.startsWith(o + ':'));
-  return { 'access-control-allow-origin': ok && origin ? origin : ALLOWED_ORIGINS[0], 'access-control-allow-methods': 'POST, OPTIONS', 'access-control-allow-headers': 'content-type, x-app', 'vary': 'origin' };
+  return { 'access-control-allow-origin': ok && origin ? origin : ALLOWED_ORIGINS[0], 'access-control-allow-methods': 'GET, POST, OPTIONS', 'access-control-allow-headers': 'content-type, x-app', 'vary': 'origin' };
 }
 const json = (body, status, headers) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json; charset=utf-8', ...headers } });
 const clean = (s, max) => String(s ?? '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').slice(0, max);
@@ -34,7 +66,13 @@ export default {
     const h = cors(origin);
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: h });
     const url = new URL(request.url);
-    if (request.method === 'GET' && url.pathname === '/health') return json({ ok: true, ready: !!env.ANTHROPIC_API_KEY, model: env.MODEL }, 200, h);
+    if (request.method === 'GET' && url.pathname === '/health') return json({ ok: true, ready: !!env.ANTHROPIC_API_KEY, live: !!env.APISPORTS_KEY, model: env.MODEL }, 200, h);
+    if (request.method === 'GET' && url.pathname === '/live') {
+      if (origin && !ALLOWED_ORIGINS.some(o => origin === o || origin.startsWith(o + ':'))) return json({ error: 'origin' }, 403, h);
+      if (!env.APISPORTS_KEY) return json({ error: 'config', matches: [] }, 200, h);
+      try { return new Response(await liveScores(env), { status: 200, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'max-age=30', ...h } }); }
+      catch { return json({ error: 'live', matches: [] }, 200, h); }
+    }
     if (request.method !== 'POST' || url.pathname !== '/chat') return json({ error: 'not_found' }, 404, h);
     if (origin && !ALLOWED_ORIGINS.some(o => origin === o || origin.startsWith(o + ':'))) return json({ error: 'origin' }, 403, h);
     if (request.headers.get('x-app') !== 'ia-pronobet') return json({ error: 'app' }, 403, h);

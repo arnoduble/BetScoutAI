@@ -49,6 +49,19 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
         run: printf '%s' "$ANTHROPIC_API_KEY" | npx wrangler secret put ANTHROPIC_API_KEY
+      - name: Ranger la cle API-Football en secret chez Cloudflare (scores en direct)
+        if: steps.check.outputs.ok == 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          APISPORTS_KEY: ${{ secrets.APISPORTS_KEY }}
+        run: |
+          if [ -n "$APISPORTS_KEY" ]; then printf '%s' "$APISPORTS_KEY" | npx wrangler secret put APISPORTS_KEY; else echo "pas de cle API-Football"; fi
+      - name: Tester les scores en direct
+        if: steps.check.outputs.ok == 'true'
+        run: |
+          sleep 5
+          curl -s https://duble-relais.bleehuiarnaud.workers.dev/live | python3 -c "import json,sys; j=json.load(sys.stdin); m=j.get('matches',[]); print('Matchs en direct :', len(m), j.get('error','')); [print(' ', x['code'], x['home'], x['hg'], '-', x['ag'], x['away'], x['clock'], '| buts :', ', '.join(g['min']+' '+g['name'] for g in x['goals'])) for x in m[:8]]"
       - name: Tester le relais (une vraie question a Claude)
         if: steps.check.outputs.ok == 'true'
         run: |

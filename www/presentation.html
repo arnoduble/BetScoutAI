@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>IA PronoBet</title>
+<meta name="description" content="IA PronoBet : ton assistant de paris sportifs en français. Pronostics calculés et testés, coupons sur mesure, matchs pièges, scores en direct.">
+<meta property="og:title" content="IA PronoBet — parie plus malin">
+<meta property="og:description" content="Dublé, ton assistant IA de pronostics sportifs, en français et en FCFA.">
+<meta property="og:image" content="img/duble.jpg">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<style>
+:root {
+  --brand: #e5263a; --brand2: #b81d2e; --yellow: #ffd200; --ink: #0f172a; --text: #1f2937; --muted: #5b6474;
+  --bg: #ffffff; --soft: #f5f6f8; --line: #e6e8ec; --card: #ffffff; --blue: #3b82f6; --hero: #0b1224; --hero-text: #f8fafc;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { --ink: #f8fafc; --text: #e5e7eb; --muted: #a3acbb; --bg: #0b1020; --soft: #121a2e; --line: #243049; --card: #121a2e; }
+}
+:root[data-theme="dark"] { --ink: #f8fafc; --text: #e5e7eb; --muted: #a3acbb; --bg: #0b1020; --soft: #121a2e; --line: #243049; --card: #121a2e; }
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+img { max-width: 100%; display: block; }
+a { color: inherit; }
+.wrap { max-width: 1060px; margin: 0 auto; padding: 0 16px; }
+header.top { position: sticky; top: 0; z-index: 5; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
+header.top .wrap { display: flex; align-items: center; justify-content: space-between; height: 58px; gap: 12px; }
+.brand { font-weight: 900; font-style: italic; font-size: 20px; color: var(--ink); text-decoration: none; letter-spacing: -.3px; }
+.brand span { color: var(--brand); }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 13px 20px; border-radius: 14px; font-weight: 800; text-decoration: none; background: var(--brand); color: #fff; border: 0; }
+.btn:hover { background: var(--brand2); }
+.btn.ghost { background: transparent; color: var(--hero-text); border: 1.5px solid rgba(255,255,255,.35); }
+.btn.ghost:hover { background: rgba(255,255,255,.08); }
+.btn.sm { padding: 9px 14px; font-size: 14px; border-radius: 11px; }
+.hero { background: radial-gradient(1200px 500px at 70% 10%, #1d3a8a 0%, transparent 60%), var(--hero); color: var(--hero-text); overflow: hidden; }
+.hero .wrap { display: grid; grid-template-columns: 1.1fr .9fr; gap: 32px; align-items: center; padding-top: 56px; padding-bottom: 56px; }
+.hero h1 { font-size: clamp(32px, 6vw, 54px); line-height: 1.05; margin: 0 0 16px; font-weight: 900; font-style: italic; letter-spacing: -1px; }
+.hero h1 em { color: var(--yellow); font-style: italic; }
+.hero p.lead { font-size: 18px; color: #cbd5e1; margin: 0 0 24px; max-width: 34em; }
+.cta { display: flex; gap: 12px; flex-wrap: wrap; }
+.pills { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 22px; }
+.pill { font-size: 13px; padding: 6px 11px; border-radius: 999px; background: rgba(255,255,255,.08); color: #e2e8f0; }
+.robot { position: relative; justify-self: center; max-width: 380px; }
+.robot img { border-radius: 26px; box-shadow: 0 0 60px rgba(59,130,246,.45); animation: float 4s ease-in-out infinite; }
+@keyframes float { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
+@media (prefers-reduced-motion: reduce) { .robot img { animation: none; } }
+section { padding: 64px 0; }
+section.alt { background: var(--soft); }
+h2 { font-size: clamp(26px, 4vw, 36px); line-height: 1.15; margin: 0 0 10px; color: var(--ink); font-weight: 900; letter-spacing: -.5px; }
+.sub { color: var(--muted); margin: 0 0 32px; max-width: 40em; }
+.grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 20px; }
+.card h3 { margin: 6px 0 6px; font-size: 18px; color: var(--ink); }
+.card p { margin: 0; color: var(--muted); font-size: 15px; }
+.ico { font-size: 28px; }
+.shots { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+.shot { margin: 0; }
+.shot img { border-radius: 18px; border: 1px solid var(--line); box-shadow: 0 10px 30px rgba(15,23,42,.12); background: #fff; }
+.shot figcaption { font-size: 14px; color: var(--muted); margin-top: 10px; text-align: center; }
+.steps { counter-reset: s; display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+.step { position: relative; padding-top: 52px; }
+.step::before { counter-increment: s; content: counter(s); position: absolute; top: 18px; left: 20px; width: 28px; height: 28px; border-radius: 50%; background: var(--brand); color: #fff; font-weight: 900; display: grid; place-items: center; font-size: 15px; }
+.honest { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.honest .card ul { margin: 8px 0 0; padding-left: 20px; color: var(--muted); }
+.honest .card li { margin: 6px 0; }
+.yes h3::before { content: "✅ "; } .no h3::before { content: "🚫 "; }
+.final { text-align: center; }
+.final .cta { justify-content: center; }
+footer { border-top: 1px solid var(--line); padding: 28px 0 40px; color: var(--muted); font-size: 14px; }
+footer .wrap { display: grid; gap: 8px; }
+.age { display: inline-block; font-weight: 900; border: 2px solid var(--brand); color: var(--brand); border-radius: 8px; padding: 0 6px; margin-right: 6px; }
+@media (max-width: 860px) {
+  .hero .wrap { grid-template-columns: 1fr; padding-top: 36px; padding-bottom: 40px; }
+  .robot { max-width: 300px; order: -1; }
+  .grid3, .steps { grid-template-columns: 1fr; }
+  .shots { grid-template-columns: repeat(2, 1fr); }
+  .honest { grid-template-columns: 1fr; }
+  section { padding: 48px 0; }
+}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <a class="brand" href="#" aria-label="IA PronoBet"><span>IA</span> PRONOBET</a>
+  <a class="btn sm" href="telecharger.html">Télécharger</a>
+</div></header>
+
+<div class="hero"><div class="wrap">
+  <div>
+    <h1>Parie plus malin,<br><em>pas plus fort.</em></h1>
+    <p class="lead">Dublé, ton assistant IA de pronostics sportifs. Il analyse les matchs pour toi, te prépare des coupons sur mesure et te prévient des matchs pièges. En français, en FCFA, à la voix.</p>
+    <div class="cta"><a class="btn" href="telecharger.html">📲 Télécharger l'appli Android</a><a class="btn ghost" href="./">Essayer sur iPhone / le web</a></div>
+    <div class="pills"><span class="pill">⚽ 31 championnats</span><span class="pill">🏒 Hockey</span><span class="pill">🏀 Basket</span><span class="pill">🎾 Tennis</span><span class="pill">🔴 Scores en direct</span></div>
+  </div>
+  <div class="robot"><img src="img/duble.jpg" alt="Dublé, l'assistant IA de l'appli" width="520" height="604"></div>
+</div></div>
+
+<section><div class="wrap">
+  <h2>Ce que fait IA PronoBet</h2>
+  <p class="sub">Tout ce qu'un parieur fait en deux heures d'analyse, Dublé le fait en quelques secondes.</p>
+  <div class="grid3">
+    <div class="card"><div class="ico">🤖</div><h3>Un assistant qui te parle</h3><p>Demande à Dublé « fais-moi un coupon cote 30 » ou « qui va marquer ce soir ? », à l'écrit ou à la voix. Il retient ton prénom et te répond en français.</p></div>
+    <div class="card"><div class="ico">🛠️</div><h3>Ton coupon sur mesure</h3><p>Choisis la cote visée, le nombre de matchs, le type de pari (1N2, double chance) et la cote minimale. L'appli construit le coupon et ses sous-coupons de secours.</p></div>
+    <div class="card"><div class="ico">⚠️</div><h3>Les matchs pièges</h3><p>Favori dont la cote monte, risque de nul élevé, joueurs clés absents : l'appli te prévient avant que tu mises.</p></div>
+    <div class="card"><div class="ico">🎯</div><h3>Buteurs et passeurs</h3><p>Les joueurs les plus susceptibles de marquer ou de faire la passe décisive, à partir des compositions et des statistiques de la saison.</p></div>
+    <div class="card"><div class="ico">🔴</div><h3>Scores en direct</h3><p>Score, minute et buteurs de tes matchs, directement dans ton suivi de paris. Le match en cours s'allume en rouge.</p></div>
+    <div class="card"><div class="ico">📈</div><h3>Le suivi de tes paris</h3><p>Tes coupons, tes gains, ton profit et ton taux de réussite. Les résultats sont vérifiés automatiquement.</p></div>
+  </div>
+</div></section>
+
+<section class="alt"><div class="wrap">
+  <h2>Un coup d'œil dans l'appli</h2>
+  <p class="sub">De vraies captures de l'appli.</p>
+  <div class="shots">
+    <figure class="shot"><img src="img/promo/accueil.jpg" alt="Accueil avec Dublé" loading="lazy"><figcaption>Dublé t'accueille</figcaption></figure>
+    <figure class="shot"><img src="img/promo/direct.jpg" alt="Fiche d'un match en direct" loading="lazy"><figcaption>Le match en direct</figcaption></figure>
+    <figure class="shot"><img src="img/promo/valide.jpg" alt="Pari validé" loading="lazy"><figcaption>Ton pari validé</figcaption></figure>
+    <figure class="shot"><img src="img/promo/suivi.jpg" alt="Suivi d'un pari gagné" loading="lazy"><figcaption>Ton suivi</figcaption></figure>
+  </div>
+</div></section>
+
+<section><div class="wrap">
+  <h2>Comment ça marche</h2>
+  <p class="sub">Pas besoin d'être un expert.</p>
+  <div class="steps">
+    <div class="card step"><h3>Installe l'appli</h3><p>Sur Android en téléchargeant l'APK, ou sur iPhone depuis Safari en « Sur l'écran d'accueil ».</p></div>
+    <div class="card step"><h3>Parle à Dublé</h3><p>Dis-lui ce que tu cherches : un coupon, un match, une cote. Il te propose les sélections avec leurs chances.</p></div>
+    <div class="card step"><h3>Suis tes paris</h3><p>Valide ton coupon, place-le chez ton bookmaker et suis les scores et tes gains en direct.</p></div>
+  </div>
+</div></section>
+
+<section class="alt"><div class="wrap">
+  <h2>Ce qui nous rend différents : l'honnêteté</h2>
+  <p class="sub">Chaque réglage du calcul a été testé sur des milliers de matchs passés avant d'être ajouté. Ce qui n'améliorait pas les pronostics a été retiré.</p>
+  <div class="honest">
+    <div class="card yes"><h3>Ce que l'appli t'apporte</h3><ul>
+      <li>Du temps gagné : l'analyse est faite pour toi.</li>
+      <li>Des chances chiffrées et testées, pas des « sûrs à 100 % ».</li>
+      <li>Les pièges repérés avant de miser.</li>
+      <li>Une vraie gestion de ton argent : mise conseillée, profit, montante.</li>
+    </ul></div>
+    <div class="card no"><h3>Ce qu'on ne te promettra jamais</h3><ul>
+      <li>Des gains garantis : aucun pronostic n'est sûr.</li>
+      <li>Des « matchs truqués » à vendre.</li>
+      <li>Qu'un coupon de 30 matchs est une bonne idée : nos tests montrent que c'est presque toujours perdant.</li>
+    </ul></div>
+  </div>
+</div></section>
+
+<section class="final"><div class="wrap">
+  <h2>Prêt à parier plus malin ?</h2>
+  <p class="sub" style="margin-left:auto;margin-right:auto">Gratuit pour commencer. Rejoins aussi la chaîne WhatsApp pour les nouveautés.</p>
+  <div class="cta"><a class="btn" href="telecharger.html">📲 Télécharger IA PronoBet</a><a class="btn" style="background:#25d366" href="https://whatsapp.com/channel/0029VbEGS3r3bbV5nw9knb33" target="_blank" rel="noopener">💬 Chaîne WhatsApp</a></div>
+</div></section>
+
+<footer><div class="wrap">
+  <div><span class="age">18+</span>Les paris sportifs sont réservés aux majeurs. Ne mise que ce que tu peux te permettre de perdre. Les pronostics sont des probabilités, pas des certitudes.</div>
+  <div>IA PronoBet n'est pas un bookmaker : l'appli ne prend aucun pari et n'est liée à aucun opérateur de paris.</div>
+</div></footer>
+</body>
+</html>

@@ -1244,7 +1244,9 @@ async function updateLive() {
   const byCode = {};
   slots.forEach(el => { const [code] = el.dataset.live.split('|'); (byCode[code] ||= []).push(el); });
   for (const [code, els] of Object.entries(byCode)) {
-    let list = []; try { list = await espnLive(code); } catch { /* */ }
+    let list = [];
+    try { list = (await apiLive()).filter(x => x.code === code); } catch { /* */ }
+    try { list = [...list, ...(await espnLive(code))]; } catch { /* */ }
     for (const el of els) {
       const [, home, away, date] = el.dataset.live.split('|');
       const ev = list.find(x => Math.abs(x.date - +date) < 3 * 3600000 && sameClub(x.home, home) && sameClub(x.away, away));
@@ -1271,6 +1273,19 @@ async function updateLive() {
         : `<div class="live-mini ${live ? 'on' : ''}">${live ? '🔴' : '✅'} <b>${ev.hg} – ${ev.ag}</b> ${live ? esc(ev.clock || ev.detail) : 'terminé'}${goals ? `<div class="live-scorers">${goals}</div>` : ''}</div>`;
     }
   }
+}
+// scores en direct d'API-Football, via le relais (la cle reste chez Cloudflare) ; ESPN sert de secours
+let apiLiveMemo = null;
+async function apiLive() {
+  if (apiLiveMemo && Date.now() - apiLiveMemo.t < 45000) return apiLiveMemo.list;
+  apiLiveMemo = { t: Date.now(), list: apiLiveMemo?.list || [] };
+  if (!(await loadRelay())) return [];
+  try {
+    const r = await fetch(relayUrl + '/live', { cache: 'no-store' });
+    const j = await r.json();
+    apiLiveMemo.list = (j.matches || []).filter(x => x.home && x.away);
+  } catch { /* hors ligne : ESPN prend le relais */ }
+  return apiLiveMemo.list;
 }
 function keepGoals(home, away, date, goals) {
   const all = store.bets; let changed = false;
@@ -1986,6 +2001,10 @@ let relayUrl = null;
 const claudeOn = () => { try { return localStorage.getItem('bs_claude') !== '0'; } catch { return true; } };
 async function claudeReady() {
   if (!claudeOn()) return false;
+  return loadRelay();
+}
+/** Adresse du relais Cloudflare (Dublé intelligent + scores en direct). */
+async function loadRelay() {
   if (relayUrl === null) {
     relayUrl = '';
     const native = !!globalThis.Capacitor?.isNativePlatform?.();
