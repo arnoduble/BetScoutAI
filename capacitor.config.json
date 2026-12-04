@@ -1,6 +1,6 @@
 {
   "appId": "com.betscoutai.app",
-  "appName": "IA PronoBet",
+  "appName": "BetBot",
   "webDir": "www",
   "android": {
     "backgroundColor": "#f1f2f5"

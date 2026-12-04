@@ -1,4 +1,4 @@
-// IA PronoBet - moteur de prediction
+// BetBot - moteur de prediction
 // Modele : Poisson bivarie corrige Dixon-Coles, forces attaque/defense ponderees
 // dans le temps (demi-vie reglable), regularisation bayesienne, + classement Elo.
 

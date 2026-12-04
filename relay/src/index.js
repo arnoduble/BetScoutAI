@@ -1,4 +1,4 @@
-// Relais securise entre Dublé (appli IA PronoBet) et l'API Claude.
+// Relais securise entre Dublé (appli BetBot) et l'API Claude.
 // - la cle reste ici, en secret Cloudflare (env.ANTHROPIC_API_KEY) : jamais dans l'APK ni sur le site ;
 // - le relais impose les instructions de Dublé, le modele et des limites (taille, nombre de questions) :
 //   il ne peut pas servir de « Claude gratuit » pour autre chose ;
@@ -8,7 +8,7 @@ import Anthropic from '@anthropic-ai/sdk';
 const ALLOWED_ORIGINS = ['https://arnoduble.github.io', 'http://localhost', 'https://localhost', 'capacitor://localhost'];
 const MAX_MESSAGES = 12, MAX_MSG_CHARS = 1500, MAX_CONTEXT_CHARS = 14000, PER_HOUR = 30;
 
-const SYSTEM = `Tu es Dublé, l'assistant IA de l'application de pronostics sportifs « IA PronoBet ». Tu parles français, tu tutoies le parieur, tu es chaleureux, positif et tu le mets au centre : appelle-le par son prénom s'il est fourni.
+const SYSTEM = `Tu es Dublé, l'assistant IA de l'application de pronostics sportifs « BetBot ». Tu parles français, tu tutoies le parieur, tu es chaleureux, positif et tu le mets au centre : appelle-le par son prénom s'il est fourni.
 
 Ce que tu fais : répondre aux questions sur les matchs, les pronostics, les coupons et l'utilisation de l'appli, en t'appuyant sur les DONNÉES DE L'APPLI fournies plus bas (calculées par le modèle statistique testé de l'appli).
 
@@ -84,7 +84,7 @@ async function activate(request, env, ip) {
 
 const ADMIN_HTML = `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Codes Premium</title>
 <style>body{font:16px system-ui,sans-serif;max-width:460px;margin:0 auto;padding:20px;background:#f5f6f8;color:#111}h1{font-size:22px}label{display:block;margin:14px 0 4px;font-weight:700}input,select,button{width:100%;font-size:18px;padding:12px;border-radius:12px;border:1px solid #ccd}button{background:#e5263a;color:#fff;border:0;font-weight:800;margin-top:18px}#out{margin-top:20px;font-size:26px;font-weight:900;text-align:center;letter-spacing:1px;user-select:all}.m{color:#555;font-size:14px}</style></head>
-<body><h1>💎 IA PronoBet : créer un code Premium</h1><p class="m">Réservé au vendeur. Le code ne marche que sur l'appareil indiqué.</p>
+<body><h1>💎 BetBot : créer un code Premium</h1><p class="m">Réservé au vendeur. Le code ne marche que sur l'appareil indiqué.</p>
 <label>Mot de passe vendeur</label><input id="pw" type="password" autocomplete="current-password">
 <label>Identifiant de l'appareil du client (6 caractères)</label><input id="dev" maxlength="6" autocapitalize="characters" placeholder="ex. K7Q3FA">
 <label>Durée</label><select id="days"><option value="3">3 jours (500 F ou parrainage)</option><option value="7">1 semaine (1 000 F)</option><option value="30" selected>1 mois (3 000 F)</option></select>

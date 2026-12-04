@@ -98,7 +98,7 @@ export function parseQuery(text) {
   if (nm) out.name = nm[1].charAt(0).toUpperCase() + nm[1].slice(1);
   if (out.name) out.intent = 'name';
   else if (has(q, /qui es.?tu|ton (pre)?nom|tu t appelles|presente.?toi|t es qui/)) out.intent = 'about';
-  else if (has(q, /comment (utiliser|marche|fonctionne|ca marche).*(appli|application|pronobet)|(guide|tuto|mode d emploi|fonctionnalites|que (peux|sais).?tu faire|tu (peux|sais) faire quoi)|^aide$|^help$/)) out.intent = 'guide';
+  else if (has(q, /comment (utiliser|marche|fonctionne|ca marche).*(appli|application|pronobet|betbot)|(guide|tuto|mode d emploi|fonctionnalites|que (peux|sais).?tu faire|tu (peux|sais) faire quoi)|^aide$|^help$/)) out.intent = 'guide';
   else if (has(q, /whatsapp|chaine|groupe|communaute|rejoindre/)) out.intent = 'whatsapp';
   else if (has(q, /^(bonjour|salut|bonsoir|hello|coucou|yo|cc|slt)\b/) && q.split(' ').length <= 3) out.intent = 'hello';
   else if (has(q, /^(merci|super|top|cool|ok|d accord|parfait)\b/) && q.split(' ').length <= 4) out.intent = 'thanks';

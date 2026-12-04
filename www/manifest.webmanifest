@@ -1,6 +1,6 @@
 {
-  "name": "IA PronoBet",
-  "short_name": "IA PronoBet",
+  "name": "BetBot",
+  "short_name": "BetBot",
   "description": "Pronostics football par IA : probabilités, coupons, MyCombi, montante et suivi des paris.",
   "lang": "fr",
   "start_url": "./index.html",

@@ -63,9 +63,9 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: apk-latest
-          name: IA PronoBet - derniere version (build ${{ github.run_number }})
+          name: BetBot - derniere version (build ${{ github.run_number }})
           body: |
-            APK Android de IA PronoBet, compile automatiquement depuis la branche `${{ github.ref_name }}` (commit ${{ github.sha }}).
+            APK Android de BetBot, compile automatiquement depuis la branche `${{ github.ref_name }}` (commit ${{ github.sha }}).
             Telecharge `IA-PronoBet.apk` depuis ton telephone, puis autorise l'installation depuis des sources inconnues.
           files: IA-PronoBet.apk
           make_latest: true

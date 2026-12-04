@@ -1,4 +1,4 @@
-# IA PronoBet ⚽
+# BetBot ⚽
 
 Application Android de pronostics football. Elle calcule la probabilité de chaque issue d'un match à partir de données réelles (résultats et cotes) sur plus de 30 championnats et les 3 coupes d'Europe (Ligue des Champions, Ligue Europa, Conference League).
 

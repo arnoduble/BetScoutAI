@@ -1237,9 +1237,9 @@ async function viewPremium() {
   const plan = PREM.PLANS.find(p => p.id === state.premPlan) || PREM.PLANS.find(p => p.best);
   const pay = PREM.PAY_METHODS.find(m => m.id === state.premPay) || PREM.PAY_METHODS[0];
   const until = (t) => new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }).format(new Date(t));
-  const msg = `Bonjour, je veux IA PronoBet Premium ${plan.label} (${money(plan.price)}). J'ai payé par ${pay.name}. Mon identifiant d'appareil : ${dev}`;
+  const msg = `Bonjour, je veux BetBot Premium ${plan.label} (${money(plan.price)}). J'ai payé par ${pay.name}. Mon identifiant d'appareil : ${dev}`;
   const num = cfg[pay.id];
-  $view.innerHTML = `<div class="prem-hero"><img src="img/duble-avatar.jpg" alt=""><div><h2>💎 IA PronoBet Premium</h2>
+  $view.innerHTML = `<div class="prem-hero"><img src="img/duble-avatar.jpg" alt=""><div><h2>💎 BetBot Premium</h2>
       <div class="small">${st.kind === 'paid' ? `✅ Premium actif jusqu'au <b>${until(st.until)}</b>` : st.kind === 'trial' ? `🎁 Essai gratuit : tout est débloqué jusqu'au <b>${until(st.until)}</b>` : 'Version gratuite'}</div></div></div>
     <div class="card"><b>Ce que débloque le Premium</b>
       <ul class="prem-list"><li>🎯 <b>Tous les pronostics</b> (gratuit : ${PREM.FREE.pronos} par jour)</li><li>🤖 <b>Dublé sans limite</b> (gratuit : ${PREM.FREE.duble} questions par jour)</li>
@@ -1912,7 +1912,7 @@ function setAvatar(mode) {
   const el = document.getElementById('bot-av'); if (!el) return;
   el.className = 'bot-av ' + mode;
   const st = document.getElementById('bot-status');
-  if (st) st.textContent = { idle: 'Ton assistant IA PronoBet', listening: 'Je t\'écoute…', thinking: 'Je réfléchis…', speaking: 'Je te réponds…' }[mode] || '';
+  if (st) st.textContent = { idle: 'Ton assistant BetBot', listening: 'Je t\'écoute…', thinking: 'Je réfléchis…', speaking: 'Je te réponds…' }[mode] || '';
 }
 
 async function stopSpeak() {
@@ -1962,7 +1962,7 @@ async function listenVoice(onState) {
     r.lang = 'fr-FR'; r.interimResults = false; r.maxAlternatives = 1; r.continuous = false;
     let text = '';
     r.onresult = (e) => { text = [...e.results].map(x => x[0].transcript).join(' '); };
-    r.onerror = (e) => { onState(false); state.recog = null; if (e.error === 'no-speech' || e.error === 'aborted') resolve(''); else reject(new Error(e.error === 'not-allowed' ? 'Autorise le micro pour IA PronoBet dans les réglages' : 'Dictée impossible : utilise le micro 🎤 de ton clavier')); };
+    r.onerror = (e) => { onState(false); state.recog = null; if (e.error === 'no-speech' || e.error === 'aborted') resolve(''); else reject(new Error(e.error === 'not-allowed' ? 'Autorise le micro pour BetBot dans les réglages' : 'Dictée impossible : utilise le micro 🎤 de ton clavier')); };
     r.onend = () => { onState(false); state.recog = null; resolve(text.trim()); };
     onState(true); r.start();
   });
@@ -1984,7 +1984,7 @@ function viewChat() {
     }
   }
   try { localStorage.setItem('bs_chat_seen', String(Date.now())); } catch { /* */ }
-  $view.innerHTML = `<div class="chat-head row" style="gap:10px">${BOT_AVATAR}<div class="grow" style="min-width:0"><b>${ASSISTANT_NAME}</b><div class="small muted" id="bot-status">Ton assistant IA PronoBet</div></div><button class="btn sm secondary" id="chat-voice" aria-label="Voix">${voiceOn() ? '🔊 Voix' : '🔇 Muet'}</button><button class="btn sm secondary" id="chat-clear">Effacer</button></div>
+  $view.innerHTML = `<div class="chat-head row" style="gap:10px">${BOT_AVATAR}<div class="grow" style="min-width:0"><b>${ASSISTANT_NAME}</b><div class="small muted" id="bot-status">Ton assistant BetBot</div></div><button class="btn sm secondary" id="chat-voice" aria-label="Voix">${voiceOn() ? '🔊 Voix' : '🔇 Muet'}</button><button class="btn sm secondary" id="chat-clear">Effacer</button></div>
     <div id="chat-log" class="chat-log">${state.chat.map(chatBubble).join('')}</div>
     <div class="chat-bar"><div class="chips scroll" id="chat-sug">${CHAT_SUGGEST.map(t => `<button class="chip" data-sug="${esc(t)}">${esc(t)}</button>`).join('')}</div>
       <form id="chat-form" class="row" style="gap:8px"><button type="button" class="btn secondary" id="chat-mic" aria-label="Parler">🎤</button><input id="chat-in" class="grow" placeholder="Écris ou touche 🎤 pour parler" autocomplete="off" enterkeyhint="send"><button class="btn" id="chat-send" aria-label="Envoyer">➤</button></form></div>`;
@@ -2090,7 +2090,7 @@ const hello = () => { const h = new Date().getHours(); return h < 5 || h >= 18 ?
 function welcomeHtml() {
   const name = userName();
   return `<div class="duble-hero"><span class="hero-glow"></span><img class="duble-big" src="img/duble.jpg?v=3" alt="${ASSISTANT_NAME}"></div>
-    <div class="hello-big">Salut${name ? ' ' + esc(name) : ''} ! Moi, c'est ${ASSISTANT_NAME}, ton assistant IA PronoBet. ⚽</div>
+    <div class="hello-big">Salut${name ? ' ' + esc(name) : ''} ! Moi, c'est ${ASSISTANT_NAME}, ton assistant BetBot. ⚽</div>
     ${name ? `<div class="hello-big">Comment puis-je t'aider ?</div>${helpChips()}` : `<div class="hello-big">Et toi, c'est ?</div>${NAME_ASK}`}
     <a class="btn block wa no-say" href="${WHATSAPP_URL}" target="_blank" rel="noopener">${WA_ICON} Rejoins ma chaîne WhatsApp</a>`;
 }
@@ -2796,7 +2796,7 @@ function shareText(sels, { odds, system, stake, link } = {}) {
   const kind = system ? `Système ${system}/${n}` : n === 1 ? 'Simple' : `Combiné (${n})`;
   return `${names}${odds ? ` @${fmtOdds(odds)}` : ''} : Copie mon pari !${link ? `\n${link}` : ''}\n\n${kind} :\n`
     + list.map((x, i) => { const L = betLine(x); return `${i + 1}. ${x.home} - ${x.away} (${kickoff(x.date)})\n   ${L.market} : ${L.pick} @ ${fmtOdds(x.odds)}`; }).join('\n')
-    + (stake ? `\n\nMise ${money(stake)} · gains possibles ${money(stake * odds)}` : '') + '\n— IA PronoBet';
+    + (stake ? `\n\nMise ${money(stake)} · gains possibles ${money(stake * odds)}` : '') + '\n— BetBot';
 }
 async function shareOrCopy(text) {
   try { if (navigator.share) { await navigator.share({ text }); return; } } catch { return; /* annule */ }
@@ -3041,7 +3041,7 @@ function openSettings() {
     <h3>Diagnostic</h3>
     <button class="btn secondary block" id="s-diag">🩺 Tester la connexion aux données</button>
     <h3>À propos</h3>
-    <p class="small muted">IA PronoBet combine un modèle de Poisson corrigé (Dixon-Coles) entraîné sur 2 saisons avec pondération temporelle, un classement Elo et les cotes du marché. Données : football-data.co.uk, ESPN (coupes d'Europe) et openfootball. Les pronostics sont des probabilités, jamais des certitudes. Interdit aux mineurs. Joue de manière responsable.</p>`;
+    <p class="small muted">BetBot combine un modèle de Poisson corrigé (Dixon-Coles) entraîné sur 2 saisons avec pondération temporelle, un classement Elo et les cotes du marché. Données : football-data.co.uk, ESPN (coupes d'Europe) et openfootball. Les pronostics sont des probabilités, jamais des certitudes. Interdit aux mineurs. Joue de manière responsable.</p>`;
   document.getElementById('sheet').hidden = false;
   const favs = new Set(s.favorites);
   fmts['s-rate'] = v => `${Math.round(+v * 100)} %`;
@@ -3117,7 +3117,7 @@ if (!/^#\/match\//.test(location.hash) && location.hash !== '#/chat') history.re
 // premier lancement : avertissement
 try {
   if (!localStorage.getItem('bs_ok')) {
-    document.getElementById('sheet-body').innerHTML = `<h2>⚽ Bienvenue sur IA PronoBet</h2>
+    document.getElementById('sheet-body').innerHTML = `<h2>⚽ Bienvenue sur BetBot</h2>
       <p>L'application analyse plus de 30 championnats et les 3 coupes d'Europe avec un modèle statistique (Poisson Dixon-Coles + Elo + cotes du marche) pour calculer la probabilite de chaque issue.</p>
       <ul class="small muted"><li>Matchs : pronostics de chaque rencontre</li><li>Top IA : coupons automatiques, MyCombi, paris les plus sûrs et value bets</li><li>Analyse : n'importe quelle affiche</li><li>Suivi : bankroll et vérification auto des résultats</li></ul>
       <div class="warn">Aucun pronostic n'est garanti. Réservé aux majeurs. Ne mise que ce que tu peux te permettre de perdre.</div>
@@ -3141,7 +3141,7 @@ try {
   if (ios && !standalone && !native && Date.now() - last > 3 * 86400000) {
     const d = document.createElement('div');
     d.className = 'ios-hint';
-    d.innerHTML = `<div class="grow"><b>Installe IA PronoBet sur ton iPhone</b><div class="small">Touche <b>Partager</b> <svg viewBox="0 0 24 24" width="16" height="16" style="vertical-align:-3px"><path d="M12 3v12M8 7l4-4 4 4M5 11v9h14v-9" stroke="#e5263a" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg> en bas de Safari, puis <b>« Sur l'écran d'accueil »</b>.</div></div><button aria-label="Fermer">✕</button>`;
+    d.innerHTML = `<div class="grow"><b>Installe BetBot sur ton iPhone</b><div class="small">Touche <b>Partager</b> <svg viewBox="0 0 24 24" width="16" height="16" style="vertical-align:-3px"><path d="M12 3v12M8 7l4-4 4 4M5 11v9h14v-9" stroke="#e5263a" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg> en bas de Safari, puis <b>« Sur l'écran d'accueil »</b>.</div></div><button aria-label="Fermer">✕</button>`;
     d.querySelector('button').onclick = () => { d.remove(); try { localStorage.setItem('bs_ios_hint', String(Date.now())); } catch { /* */ } };
     document.body.appendChild(d);
   }
