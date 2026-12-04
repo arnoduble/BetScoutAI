@@ -28,7 +28,7 @@
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
 body { min-height: 100vh; overscroll-behavior-y: contain; }
-button, input, select { font: inherit; color: inherit; }
+button, input, select, textarea { font: inherit; color: inherit; }
 a { color: inherit; text-decoration: none; }
 [hidden] { display: none !important; }
 
@@ -159,6 +159,8 @@ tr.hl td { background: #fff8d6; }
 .field label { font-size: 13px; color: var(--muted); font-weight: 600; }
 input, select { width: 100%; background: var(--card2); border: 1px solid transparent; border-radius: 12px; padding: 12px; outline: none; }
 input:focus, select:focus { border-color: var(--navy); background: #fff; }
+#chat-in { background: var(--card2); border: 1px solid transparent; border-radius: 12px; padding: 12px; outline: none; resize: none; line-height: 1.3; max-height: 160px; overflow-y: auto; }
+#chat-in:focus { border-color: var(--navy); background: #fff; }
 input[type=range] { padding: 0; accent-color: var(--brand); background: none; }
 .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }

@@ -10,6 +10,7 @@ import { fitBasket, predictBasket, buildBasketEngine, basketStandings, basketMar
 import { fitTennis, predictTennis, buildTennisEngine, tennisRanking, tennisMarketName, backtestTennis } from './tennis.js';
 import { systemStats, systemReturn, montanteCoupon, montantePlan } from './systems.js';
 import { parseQuery, parseSport, periodRange, glossaryFor, findFixture, GLOSSARY, GUIDE, parseAnswer } from './chat.js';
+import { parseCouponText, rebuildCoupon, RECOUPON_MIN_ODDS } from './recoupon.js';
 import * as PREM from './premium.js';
 import { cardModel, expectedCards, cornerModel, expectedCorners, buildEngine, jointProb, legProbs, autoCombi, COMBI_PROFILES, COMBI_MARGIN, settleCombi, legLabel } from './mycombi.js';
 
@@ -1987,7 +1988,7 @@ function viewChat() {
   $view.innerHTML = `<div class="chat-head row" style="gap:10px">${BOT_AVATAR}<div class="grow" style="min-width:0"><b>${ASSISTANT_NAME}</b><div class="small muted" id="bot-status">Ton assistant BetBot</div></div><button class="btn sm secondary" id="chat-voice" aria-label="Voix">${voiceOn() ? '🔊 Voix' : '🔇 Muet'}</button><button class="btn sm secondary" id="chat-clear">Effacer</button></div>
     <div id="chat-log" class="chat-log">${state.chat.map(chatBubble).join('')}</div>
     <div class="chat-bar"><div class="chips scroll" id="chat-sug">${CHAT_SUGGEST.map(t => `<button class="chip" data-sug="${esc(t)}">${esc(t)}</button>`).join('')}</div>
-      <form id="chat-form" class="row" style="gap:8px"><button type="button" class="btn secondary" id="chat-mic" aria-label="Parler">🎤</button><input id="chat-in" class="grow" placeholder="Écris ou touche 🎤 pour parler" autocomplete="off" enterkeyhint="send"><button class="btn" id="chat-send" aria-label="Envoyer">➤</button></form></div>`;
+      <form id="chat-form" class="row" style="gap:8px"><button type="button" class="btn secondary" id="chat-mic" aria-label="Parler">🎤</button><textarea id="chat-in" class="grow" rows="1" placeholder="Écris, colle un coupon ou touche 🎤" autocomplete="off" enterkeyhint="send"></textarea><button class="btn" id="chat-send" aria-label="Envoyer">➤</button></form></div>`;
   const log = document.getElementById('chat-log');
   const scrollEnd = () => { window.scrollTo(0, document.body.scrollHeight); };
   bindChat(log); scrollEnd();
@@ -2025,7 +2026,10 @@ function viewChat() {
     e.currentTarget.textContent = on ? '🔊 Voix' : '🔇 Muet';
     if (on) { unlockSpeech(); speak('Lecture vocale activée.'); } else stopSpeak();
   };
-  document.getElementById('chat-form').onsubmit = (e) => { e.preventDefault(); if (voiceOn()) unlockSpeech(); const i = document.getElementById('chat-in'); const t = i.value; i.value = ''; send(t); };
+  { const ci = document.getElementById('chat-in'); const fit = () => { ci.style.height = 'auto'; ci.style.height = Math.min(ci.scrollHeight, 160) + 'px'; };
+    ci.addEventListener('input', fit);
+    ci.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); document.getElementById('chat-form').requestSubmit(); } }); }
+  document.getElementById('chat-form').onsubmit = (e) => { e.preventDefault(); if (voiceOn()) unlockSpeech(); const i = document.getElementById('chat-in'); const t = i.value; i.value = ''; i.style.height = 'auto'; send(t); };
   document.querySelectorAll('[data-sug]').forEach(b => b.onclick = () => { if (voiceOn()) unlockSpeech(); send(b.dataset.sug); });
   document.getElementById('chat-clear').onclick = () => { state.chat = []; chatSave([]); viewChat(); };
 }
@@ -2298,7 +2302,28 @@ async function wizardStep(text) {
   state.wiz = null; return null;
 }
 
+// ---- coupon colle dans le chat : on le refait en double chance / BTTS / plus-moins de buts
+async function chatRecoupon(legs) {
+  const top = await ensureTop(chatProgress, 'foot'), now = Date.now() + 5 * 60000;
+  const all = top.entries.filter(e => e.fixture.date > now && !e.pred.sport);
+  const r = rebuildCoupon(legs, all);
+  const name = (l) => `${esc(l.home)} - ${esc(l.away)}`;
+  let h = `🔁 <b>J'ai analysé ton coupon de ${legs.length} match${legs.length > 1 ? 's' : ''}.</b> Pour chaque match, je garde le pari le plus probable entre double chance, les deux marquent et plus/moins de buts, avec une cote d'au moins ${fmtOdds(RECOUPON_MIN_ODDS)}.`;
+  if (r.kept.length) {
+    h += `<div class="card chat-card">` + r.kept.map(k => `<div class="small" style="margin:4px 0"><b>${name(k.leg)}</b><br>${k.leg.pick ? `Ton choix : ${esc(k.leg.pick)}${k.origP != null ? ` (${pct(k.origP)})` : ''} → ` : ''}<b>${esc(k.cand.market.label)}</b> · ${pct(k.cand.market.p)} · cote ${k.cand.estimated ? '~' : ''}${fmtOdds(k.cand.odds)}</div>`).join('') + `</div>`;
+    h += `🎫 <b>Nouveau combiné de ${r.kept.length} sélection${r.kept.length > 1 ? 's' : ''}</b> · cote ${r.kept.some(k => k.cand.estimated) ? '~' : ''}<b>${fmtOdds(r.odds)}</b> · chance de passer <b>${r.p >= 0.001 ? pct(r.p, 1) : '1 sur ' + Math.round(1 / r.p).toLocaleString('fr-FR')}</b>`
+      + (r.origOdds > 1 ? ` (ton coupon d'origine : cote ${fmtOdds(r.origOdds)}).` : '.');
+    h += chatPicksHtml(r.kept.map(k => k.cand), 'Mettre ce nouveau coupon dans mon coupon');
+    if (r.kept.some(k => k.cand.estimated)) h += `<div class="small muted">~ = cote estimée par l'IA : vérifie la vraie cote chez ton bookmaker.</div>`;
+  } else h += `<br><br>Aucun match de ton coupon ne passe mes critères : je ne peux pas te proposer de nouveau coupon.`;
+  if (r.dropped.length) h += `<div class="small" style="margin-top:6px">❌ <b>Retiré${r.dropped.length > 1 ? 's' : ''}, trop incertain${r.dropped.length > 1 ? 's' : ''}</b> (aucun pari à ${pct(0.65)} ou plus avec une cote ≥ ${fmtOdds(RECOUPON_MIN_ODDS)}) : ${r.dropped.map(d => name(d.leg)).join(', ')}.</div>`;
+  if (r.missing.length) h += `<div class="small" style="margin-top:6px">🔍 <b>Introuvable${r.missing.length > 1 ? 's' : ''}, retiré${r.missing.length > 1 ? 's' : ''}</b> (championnat non suivi, match déjà commencé ou nom inconnu) : ${r.missing.map(name).join(', ')}.</div>`;
+  return h + `<div class="small muted" style="margin-top:6px">Les probabilités sont calculées match par match : aucun coupon n'est sûr à 100 %. Mise seulement ce que tu peux perdre.</div>`;
+}
+
 async function chatAnswer(text) {
+  const legs = parseCouponText(text);
+  if (legs) { state.wiz = null; return chatRecoupon(legs); }
   if (state.wiz) { const r = await wizardStep(text); if (r != null) return r; state.wiz = null; }
   const Q = parseQuery(text), q = Q.q;
   if (Q.intent === 'coupon' && Q.ask) return wizardStart(Q);
