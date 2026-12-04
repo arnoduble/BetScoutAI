@@ -61,7 +61,7 @@ const API_ALIAS = {
   'Wolverhampton Wanderers': 'Wolves', 'Bayern München': 'Bayern Munich', 'Bayern Munchen': 'Bayern Munich', 'Borussia Mönchengladbach': "M'gladbach",
   'Borussia Monchengladbach': "M'gladbach", '1. FC Köln': 'FC Koln', '1.FC Köln': 'FC Koln', 'Eintracht Frankfurt': 'Ein Frankfurt', 'Bayer Leverkusen': 'Leverkusen',
   'FSV Mainz 05': 'Mainz', 'AS Roma': 'Roma', 'AC Milan': 'Milan', 'Hellas Verona': 'Verona', 'Sheffield Utd': 'Sheffield United', 'Sheffield Wednesday': 'Sheffield Weds',
-  'Queens Park Rangers': 'QPR', 'West Bromwich Albion': 'West Brom', 'Paris Saint Germain': 'Paris SG', 'Athletic Club': 'Ath Bilbao', 'Atletico Madrid': 'Ath Madrid', 'Vitória SC': 'Guimaraes', 'Vitoria SC': 'Guimaraes', 'Universitatea Cluj': 'U. Cluj', 'CFR 1907 Cluj': 'CFR Cluj', 'Austria Lustenau': 'A. Lustenau', 'WSG Wattens': 'Tirol', 'WSG Tirol': 'Tirol', 'Austria Klagenfurt': 'A. Klagenfurt',
+  'Queens Park Rangers': 'QPR', 'West Bromwich Albion': 'West Brom', 'Paris Saint Germain': 'Paris SG', 'Athletic Club': 'Ath Bilbao', 'Atletico Madrid': 'Ath Madrid', 'Vitória SC': 'Guimaraes', 'Vitoria SC': 'Guimaraes', 'Universitatea Cluj': 'U. Cluj', 'CFR 1907 Cluj': 'CFR Cluj', 'Austria Lustenau': 'A. Lustenau', 'WSG Wattens': 'Tirol', 'Ham-Kam': 'Ham-Kam', 'HamKam': 'Ham-Kam', 'WSG Tirol': 'Tirol', 'Austria Klagenfurt': 'A. Klagenfurt',
 };
 /** Nom API -> nom football-data (meilleure ressemblance, un seul nom API par club). */
 function mapper(teams) {
@@ -75,7 +75,7 @@ function mapper(teams) {
     if (/\b(II|B)$/.test(apiName.trim())) {
       // equipe reserve (Real Sociedad II -> Sociedad B) : on cherche parmi les equipes « B »
       const base = mapper(teams.filter(t => / B$/.test(t)).map(t => t.replace(/ B$/, '')))(plain);
-      return (memo[apiName] = base ? `${base} B` : null);
+      if (base) return (memo[apiName] = `${base} B`);
     }
     const c = canon(plain);
     let best = null;
