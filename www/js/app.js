@@ -1,4 +1,4 @@
-import { LEAGUES, leagueByCode, loadLeague, loadFixtures, clearCache, diagnose, netLog, espnResults, loadPossession, espnLineup, loadOddsOpen, loadInjuries, loadPlayers } from './data.js';
+import { LEAGUES, leagueByCode, loadLeague, loadFixtures, clearCache, diagnose, netLog, espnResults, loadPossession, espnLineup, loadOddsOpen, loadInjuries, loadPlayers, espnLive } from './data.js';
 import { fitModel, fitModelShots, predict, possAdjust, lineupAdjust } from './model.js';
 import { computeMarkets, topScores, confidence, mainTip, kelly, settle, fairOdds, marketDefs } from './markets.js';
 import { standings, seasonStart, teamForm, teamTrends, headToHead, backtest } from './stats.js';
@@ -202,7 +202,7 @@ async function route() {
   document.body.classList.remove('has-slip');
   document.body.classList.toggle('on-chat', name === 'chat');
   if (name !== 'chat') stopSpeak();
-  try { await routes[name](...parts.slice(1)); }
+  try { await routes[name](...parts.slice(1)); setTimeout(() => updateLive().catch(() => {}), 50); }
   catch (e) { console.error(e); $view.innerHTML = errorBox(e); }
   updateBadge();
 }
@@ -238,7 +238,7 @@ async function viewMatchs() {
   const info = `<div class="row between small muted" style="margin-bottom:6px"><span>${L.data.results.length} matchs analysés · ${esc(L.data.source)}</span><button class="btn sm secondary" id="refresh">↻ Actualiser</button></div>`
     + (L.data.stale ? '<div class="warn">Hors ligne : données en cache affichées.</div>' : '');
   if (state.sub === 'matchs') {
-    sub.innerHTML = info + renderFixtures(L); bindOddsButtons(sub, L);
+    sub.innerHTML = info + renderFixtures(L); bindOddsButtons(sub, L); updateLive().catch(() => {});
     // compositions des matchs qui commencent dans les 2 heures
     if (sportOf(L) === 'foot') {
       const soon = L.data.fixtures.filter(x => x.date - Date.now() < 2 * 3600000 && x.date - Date.now() > -30 * 60000).slice(0, 8);
@@ -286,7 +286,7 @@ function renderFixtures(L) {
     };
     return `<div class="ev">
       <div class="ev-top"><span class="ev-lg">${sp === 'foot' ? BALL : ''}<span>${lg.flag}</span> ${esc(sp === 'tennis' ? `${f.tournament || lg.name}${f.round ? ' • ' + f.round : ''}` : lg.name)}</span><a class="ev-ia" href="#/match/${L.code}/${idx}">${ROBOT} Analyse IA ›</a></div>
-      <a class="ev-teams" href="#/match/${L.code}/${idx}"><span class="h">${esc(f.home)}</span><span class="t">${f.date <= Date.now() ? '<span class="live">En cours</span>' : tFmt.format(new Date(f.date))}</span><span class="a">${esc(f.away)}</span></a>
+      <a class="ev-teams" href="#/match/${L.code}/${idx}"><span class="h">${esc(f.home)}</span><span class="t">${f.date <= Date.now() ? '<span class="live">En cours</span>' : tFmt.format(new Date(f.date))}</span><span class="a">${esc(f.away)}</span></a>${liveSlot(L.code, f)}
       <div class="ev-odds ${two ? 'two' : ''}">${btn(ids[0], short(f.home), 0)}${two ? '' : btn(ids[1], 'Nul', 1)}${btn(ids[2], short(f.away), 2)}</div>${hk ? '<div class="small muted center" style="margin-top:4px">Temps réglementaire (60 min)</div>' : ''}
       ${(() => { const lu = state.lineups[key]; if (!lu?.published) return ''; const out = [...lu.home.rows.filter(r => r.status === 'out' && r.goals >= 3).map(r => `${r.name} (${esc(short(f.home))})`), ...lu.away.rows.filter(r => r.status === 'out' && r.goals >= 3).map(r => `${r.name} (${esc(short(f.away))})`)];
         return out.length ? `<div class="small center" style="margin-top:6px;color:var(--red)">⚠️ Buteur absent du onze : ${esc(out.join(', '))}</div>` : '<div class="small center muted" style="margin-top:6px">✅ Compositions publiées : meilleurs buteurs titulaires</div>'; })()}
@@ -594,6 +594,7 @@ function renderDetail(L, f) {
   return `
   <div class="hero">
     <div class="small muted center">${lg.flag} ${esc(lg.name)} · ${esc(dayLabel(f.date))} ${tFmt.format(new Date(f.date))}</div>
+    ${liveSlot(L.code, f, true)}
     <div class="vs mt">
       <div><div class="tname">${esc(f.home)}</div><div class="small muted">${pos(f.home)} · Elo ${Math.round(p.eloHome)}</div><div class="xg">${p.lh.toFixed(2)}</div><div class="small muted">buts attendus</div></div>
       <div class="muted">VS</div>
@@ -1233,6 +1234,34 @@ function topScorers(entries, n = 20, mode = 'g') {
   return all.sort((a, b) => b[k] - a[k]).slice(0, n);
 }
 
+// ---------- SCORES EN DIRECT (ESPN) ----------
+// Tout element <div data-live="code|domicile|exterieur|date"> est rempli avec le score en direct, et mis a jour chaque minute.
+const liveSlot = (code, f, big = false) => leagueByCode(code) && !leagueByCode(code).sport && Date.now() > f.date - 15 * 60000 && Date.now() < f.date + 4 * 3600000
+  ? `<div class="live-slot${big ? ' big' : ''}" data-live="${esc([code, f.home, f.away, f.date].join('|'))}"></div>` : '';
+async function updateLive() {
+  const slots = [...document.querySelectorAll('[data-live]')];
+  if (!slots.length) return;
+  const byCode = {};
+  slots.forEach(el => { const [code] = el.dataset.live.split('|'); (byCode[code] ||= []).push(el); });
+  for (const [code, els] of Object.entries(byCode)) {
+    let list = []; try { list = await espnLive(code); } catch { /* */ }
+    for (const el of els) {
+      const [, home, away, date] = el.dataset.live.split('|');
+      const ev = list.find(x => Math.abs(x.date - +date) < 3 * 3600000 && sameClub(x.home, home) && sameClub(x.away, away));
+      if (!ev || ev.state === 'pre') { el.innerHTML = ''; continue; }
+      const live = ev.state === 'in';
+      const goals = ev.goals.map(g => `<span class="${g.side}">${esc(g.min)} ${esc(g.name.split(' ').pop())}${g.pen ? ' (pen.)' : g.og ? ' (csc)' : ''}</span>`).join('');
+      el.innerHTML = el.classList.contains('big')
+        ? `<div class="live-box ${live ? 'on' : ''}"><div class="live-tag">${live ? '🔴 EN DIRECT' : '✅ TERMINÉ'}</div><div class="live-score">${ev.hg} – ${ev.ag}</div><div class="live-clock">${live ? esc(ev.clock || ev.detail) : esc(ev.detail)}</div>
+          <div class="live-goals"><div>${ev.goals.filter(g => g.side === 'h').map(g => `${esc(g.min)} ⚽ ${esc(g.name)}${g.pen ? ' (pen.)' : g.og ? ' (csc)' : ''}`).join('<br>') || '&nbsp;'}</div><div>${ev.goals.filter(g => g.side === 'a').map(g => `⚽ ${esc(g.name)}${g.pen ? ' (pen.)' : g.og ? ' (csc)' : ''} ${esc(g.min)}`).join('<br>') || '&nbsp;'}</div></div>
+          ${ev.reds.length ? `<div class="small" style="color:var(--red)">🟥 ${ev.reds.map(r => `${esc(r.min)} ${esc(r.name)}`).join(', ')}</div>` : ''}</div>`
+        : `<div class="live-mini ${live ? 'on' : ''}">${live ? '🔴' : '✅'} <b>${ev.hg} – ${ev.ag}</b> ${live ? esc(ev.clock || ev.detail) : 'terminé'}${goals ? `<div class="live-scorers">${goals}</div>` : ''}</div>`;
+    }
+  }
+}
+setInterval(() => { if (!document.hidden) updateLive().catch(() => {}); }, 60000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) updateLive().catch(() => {}); });
+
 // ---------- MATCHS PIEGES ----------
 // Premiere cote vue par l'appli (en plus du releve du site toutes les 3 h)
 function recordOpenOdds(code, fixtures) {
@@ -1694,7 +1723,7 @@ async function nativeMaleVoice() {
 // Dublé : image fournie par le proprietaire de l'appli ; paupieres et bouche animees par-dessus
 const ASSISTANT_NAME = 'Dublé';
 const WHATSAPP_URL = 'https://whatsapp.com/channel/0029VbEGS3r3bbV5nw9knb33';
-const BOT_AVATAR = `<div class="bot-av idle" id="bot-av" aria-hidden="true"><div class="av-face"><img src="img/duble-avatar.jpg" alt=""><i class="lid l"></i><i class="lid r"></i><i class="mouth"></i></div><span class="av-ring"></span><span class="av-dots"><i></i><i></i><i></i></span></div>`;
+const BOT_AVATAR = `<div class="bot-av idle" id="bot-av" aria-hidden="true"><span class="av-glow"></span><div class="av-face"><img src="img/duble-avatar.jpg" alt=""></div><span class="av-ring"></span><span class="av-dots"><i></i><i></i><i></i></span></div>`;
 let avatarTok = 0;
 function setAvatar(mode) {
   const el = document.getElementById('bot-av'); if (!el) return;
@@ -1856,7 +1885,7 @@ const NAME_ASK = `<div class="no-say" style="margin-top:8px">Pour mieux te conna
 const userName = () => { try { return localStorage.getItem('bs_name') || ''; } catch { return ''; } };
 const hello = () => { const h = new Date().getHours(); return h < 5 || h >= 18 ? 'Bonsoir' : 'Bonjour'; };
 function welcomeHtml() {
-  return `<img class="duble-big" src="img/duble.jpg" alt="${ASSISTANT_NAME}">
+  return `<div class="duble-hero"><span class="hero-glow"></span><img class="duble-big" src="img/duble.jpg" alt="${ASSISTANT_NAME}"></div>
     <b>Salut${userName() ? ' ' + esc(userName()) : ''} ! Moi, c'est ${ASSISTANT_NAME}, ton assistant IA PronoBet.</b> ⚽<br>
     J'analyse les matchs de football, de hockey, de basket et de tennis pour te trouver les paris les plus sûrs, te préparer des coupons et repérer les matchs pièges.<br>
     Je suis là pour toi à chaque instant : un coupon sur mesure, l'analyse d'un match, les matchs pièges, ou simplement t'expliquer comment marche l'appli.<br>
@@ -2633,7 +2662,7 @@ function betCard(b) {
     const hw = sc && sc[0] > sc[1], aw = sc && sc[1] > sc[0];
     return `<div class="bsel"><div class="row between" style="align-items:flex-start">${BALL}<div class="grow" style="min-width:0">
         <div class="pick ${x.status || ''}">${esc(L.pick)}</div><div class="mkt">${esc(L.market)}</div></div><b class="o">${fmtOdds(x.odds)}</b></div>
-      <div class="mbox"><div class="mdate">${esc(kickoff(x.date))}</div>
+      ${!x.status && x.league ? liveSlot(x.league, x) : ''}<div class="mbox"><div class="mdate">${esc(kickoff(x.date))}</div>
         <div class="mscore"><span class="t ${sc && !hw ? 'dim' : ''}">${esc(x.home)}</span><span class="sc">${sc ? `${sc[0]} - ${sc[1]}${x.ot ? ` <small>${x.ot === 'SO' ? 'TAB' : 'Prol.'}</small>` : ''}` : '-'}</span><span class="t r ${sc && !aw ? 'dim' : ''}">${esc(x.away)}</span></div></div></div>`;
   }).join('');
   return `<div class="bet">

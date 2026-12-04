@@ -52,6 +52,13 @@ Boutons **🏀 Basket** et **🎾 Tennis** à côté du football et du hockey.
 - **Fiabilité IA** : backtest « walk-forward » par championnat (précision, score de Brier comparé au bookmaker, calibration, ROI simulé des value bets).
 - **Réglages** : bankroll, devise (€, FCFA, ...), fraction de Kelly, mémoire du modèle, poids Elo et marché, championnats favoris.
 
+## Scores en direct
+
+- Football : score, minute, buteurs (avec la minute) et cartons rouges, mis à jour toutes les 60 secondes.
+- Où les voir : sur les cartes des matchs, en grand sur la fiche du match (🔴 EN DIRECT / ✅ TERMINÉ) et dans le Suivi des coupons.
+- Source : tableau des scores public d'ESPN, gratuit et sans clé.
+- Ces scores ne changent pas les pronostics : ils servent seulement à suivre les matchs.
+
 ## Dublé intelligent (API Claude)
 
 Les questions que Dublé ne sait pas traiter, et les questions de réflexion (« pourquoi… », « est-ce que je peux… », « que penses-tu de… »), sont confiées à Claude (Anthropic) avec un résumé des calculs de l'appli (paris sûrs, matchs, probabilités, cotes, absents, buteurs, pièges) ; Claude ne doit utiliser que ces chiffres. Les demandes de listes et de coupons restent traitées dans l'appli, instantanément et gratuitement.

@@ -462,6 +462,38 @@ export const ESPN_SLUG = {
   AUT: 'aut.1', SWZ: 'sui.1', DNK: 'den.1', ROU: 'rou.1', NOR: 'nor.1', SWE: 'swe.1', BRA: 'bra.1', ARG: 'arg.1', MEX: 'mex.1',
   USA: 'usa.1', JPN: 'jpn.1', UCL: 'uefa.champions', UEL: 'uefa.europa', UECL: 'uefa.europa.conf',
 };
+// ---------- scores en direct (football, ESPN, gratuit) ----------
+const liveMemo = new Map();
+/** Matchs du jour d'un championnat avec etat (avant / en cours / termine), score, minute et buteurs. */
+export async function espnLive(code) {
+  const slug = ESPN_SLUG[code];
+  if (!slug) return [];
+  const m = liveMemo.get(code);
+  if (m && Date.now() - m.t < 45000) return m.list;
+  const list = [];
+  const day = (t) => { const d = new Date(t); return `${d.getUTCFullYear()}${String(d.getUTCMonth() + 1).padStart(2, '0')}${String(d.getUTCDate()).padStart(2, '0')}`; };
+  for (const ymd of [...new Set([day(Date.now() - 6 * 3600000), day(Date.now())])]) {
+    try {
+      const j = JSON.parse(await fetchText(`https://site.api.espn.com/apis/site/v2/sports/soccer/${slug}/scoreboard?dates=${ymd}`, 12000));
+      for (const e of j.events || []) {
+        const c = e.competitions?.[0]; if (!c) continue;
+        const H = c.competitors?.find(x => x.homeAway === 'home'), A = c.competitors?.find(x => x.homeAway === 'away');
+        if (!H || !A) continue;
+        const st = c.status || e.status || {};
+        const goals = (c.details || []).filter(d => d.scoringPlay || /goal/i.test(d.type?.text || '')).map(d => ({
+          min: d.clock?.displayValue || '', name: d.athletesInvolved?.[0]?.displayName || '', side: d.team?.id === H.team?.id ? 'h' : 'a',
+          og: /own/i.test(d.type?.text || ''), pen: /penalty/i.test(d.type?.text || ''),
+        }));
+        const reds = (c.details || []).filter(d => d.redCard).map(d => ({ min: d.clock?.displayValue || '', name: d.athletesInvolved?.[0]?.displayName || '', side: d.team?.id === H.team?.id ? 'h' : 'a' }));
+        list.push({ id: e.id, date: Date.parse(e.date), home: H.team?.displayName || H.team?.name, away: A.team?.displayName || A.team?.name,
+          state: st.type?.state || 'pre', clock: st.displayClock || '', detail: st.type?.shortDetail || '', hg: +H.score || 0, ag: +A.score || 0, goals, reds });
+      }
+    } catch { /* hors ligne */ }
+  }
+  liveMemo.set(code, { t: Date.now(), list });
+  return list;
+}
+
 const espnDayMemo = new Map();
 /** Matchs termines d'un championnat pour un jour donne (score + corners). */
 export async function espnResults(code, date) {
