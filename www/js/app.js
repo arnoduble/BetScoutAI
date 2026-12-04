@@ -2089,7 +2089,7 @@ const userName = () => { try { return localStorage.getItem('bs_name') || ''; } c
 const hello = () => { const h = new Date().getHours(); return h < 5 || h >= 18 ? 'Bonsoir' : 'Bonjour'; };
 function welcomeHtml() {
   const name = userName();
-  return `<div class="duble-hero"><span class="hero-glow"></span><img class="duble-big" src="img/duble.jpg?v=2" alt="${ASSISTANT_NAME}"></div>
+  return `<div class="duble-hero"><span class="hero-glow"></span><img class="duble-big" src="img/duble.jpg?v=3" alt="${ASSISTANT_NAME}"></div>
     <div class="hello-big">Salut${name ? ' ' + esc(name) : ''} ! Moi, c'est ${ASSISTANT_NAME}, ton assistant IA PronoBet. ⚽</div>
     ${name ? `<div class="hello-big">Comment puis-je t'aider ?</div>${helpChips()}` : `<div class="hello-big">Et toi, c'est ?</div>${NAME_ASK}`}
     <a class="btn block wa no-say" href="${WHATSAPP_URL}" target="_blank" rel="noopener">${WA_ICON} Rejoins ma chaîne WhatsApp</a>`;
