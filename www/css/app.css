@@ -502,3 +502,5 @@ body.on-chat .chat-fab, body.has-slip .chat-fab { display: none; }
 .arow:last-child { border-bottom: 0; }
 .arow .fav { font-weight: 800; }
 .afav { flex: none; display: grid; justify-items: end; gap: 3px; max-width: 38%; }
+
+.pdf-banner { display: block; text-decoration: none; color: inherit; margin: 6px 0 10px; border: 1px solid var(--brand); }

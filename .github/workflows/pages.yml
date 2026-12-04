@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write   # historique du coupon du pere de famille (branche pdf-history)
   pages: write
   id-token: write
 
@@ -52,6 +52,25 @@ jobs:
         env:
           APISPORTS_KEY: ${{ secrets.APISPORTS_KEY }}
         run: node scripts/mirror-players.mjs site/data/fd site/data/players.json
+
+      # Coupon du pere de famille : historique public dans la branche pdf-history (chaque version est datee par Git)
+      - uses: actions/checkout@v4
+        with:
+          ref: pdf-history
+          path: pdfh
+
+      - name: Coupon du pere de famille (publication a 9 h + reglement des resultats)
+        run: |
+          npm i --no-save --no-package-lock playwright-core@1 >/dev/null 2>&1 || true
+          node scripts/pdf-coupon.mjs site pdfh/pdf-history.json || echo "Coupon du pere de famille : echec, nouvel essai au prochain passage"
+          cp pdfh/pdf-history.json site/data/pdf-history.json
+          cd pdfh
+          if ! git diff --quiet; then
+            git config user.name "BetBot"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit -qam "Coupon du pere de famille $(date -u '+%F %H:%M') UTC [skip ci]"
+            git push -q origin HEAD:pdf-history
+          fi
 
       - name: Copier la derniere APK sur le site (telechargement direct, plus simple sur telephone)
         run: |

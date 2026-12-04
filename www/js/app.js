@@ -11,6 +11,7 @@ import { fitTennis, predictTennis, buildTennisEngine, tennisRanking, tennisMarke
 import { systemStats, systemReturn, montanteCoupon, montantePlan } from './systems.js';
 import { parseQuery, parseSport, periodRange, glossaryFor, findFixture, GLOSSARY, GUIDE, parseAnswer } from './chat.js';
 import { parseCouponText, rebuildCoupon, RECOUPON_MIN_ODDS } from './recoupon.js';
+import { buildPdfCoupon, pdfStats, couponStatus, paidOdds, PDF_STAKE, PDF_LEGS, PDF_MIN_P, PDF_MIN_ODDS } from './pdf.js';
 import * as PREM from './premium.js';
 import { cardModel, expectedCards, cornerModel, expectedCorners, buildEngine, jointProb, legProbs, autoCombi, COMBI_PROFILES, COMBI_MARGIN, settleCombi, legLabel } from './mycombi.js';
 
@@ -192,11 +193,11 @@ function refitAll() {
 }
 
 // ---------- routeur ----------
-const routes = { premium: viewPremium, matchs: viewMatchs, match: viewMatch, top: viewTop, analyse: viewAnalyse, coupon: viewCoupon, suivi: viewSuivi, chat: viewChat };
+const routes = { premium: viewPremium, matchs: viewMatchs, match: viewMatch, top: viewTop, analyse: viewAnalyse, coupon: viewCoupon, suivi: viewSuivi, chat: viewChat, pdf: viewPdf };
 async function route() {
   const parts = (location.hash.replace(/^#\/?/, '') || 'chat').split('/').map(decodeURIComponent);
   const name = routes[parts[0]] ? parts[0] : 'chat'; // Dublé est la page d'accueil
-  const tab = name === 'match' ? 'matchs' : name;
+  const tab = name === 'match' ? 'matchs' : name === 'pdf' ? 'top' : name;
   renderSportBar(['matchs', 'top', 'analyse'].includes(name), name === 'top');
   document.querySelectorAll('.tabbar a').forEach(a => a.classList.toggle('active', a.dataset.tab === tab));
   window.scrollTo(0, 0);
@@ -922,6 +923,7 @@ async function ensureTopNow(onProgress, ts) {
 async function viewTop() {
   const ranges = [[1, "Aujourd'hui"], [2, '48 h'], [3, '3 jours'], [7, '7 jours']];
   $view.innerHTML = `<h2 class="row" style="gap:8px"><span class="robot-big">${ROBOT}</span> Sélections de l'IA</h2>
+    <a href="#/pdf" class="card pdf-banner">👨‍👧 <b>Coupon du père de famille</b><span class="small muted"> · le coupon du jour pour tous, avec l'historique des résultats</span> ›</a>
     <div class="chips">${ranges.map(([d, l]) => `<button class="chip ${state.topRange === d ? 'on' : ''}" data-range="${d}">${l}</button>`).join('')}</div>
     <div class="seg scroll">${[['createur', '🛠️ Créer mon coupon'], ['1n2', '1N2'], ['buteurs', '⚽ Buteurs & passeurs'], ['tipster', `${ROBOT} Tipster IA`], ['c10', 'C10'], ['btts', 'BTTS'], ['pieges', '⚠️ Pièges'], ['coupons', 'Coupons IA'], ['synthese', 'Synthèse'], ['montante', 'Montante'], ['mycombi', 'MyCombi'], ['safe', 'Plus sûrs'], ['value', 'Value']].map(([k, l]) => `<button data-tt="${k}" class="${state.topTab === k ? 'on' : ''}">${l}${PREMIUM_TABS.has(k) && !PREM.isPremium() ? ' 🔒' : ''}</button>`).join('')}</div>
     <div id="topc">${loader('Analyse de tous les championnats...')}</div>`;
@@ -2322,6 +2324,7 @@ async function chatRecoupon(legs) {
 }
 
 async function chatAnswer(text) {
+  if (/p[eè]re de famille|coupon du jour/i.test(text)) return chatPdf();
   const legs = parseCouponText(text);
   if (legs) { state.wiz = null; return chatRecoupon(legs); }
   if (state.wiz) { const r = await wizardStep(text); if (r != null) return r; state.wiz = null; }
@@ -2836,6 +2839,79 @@ function newRef() {
   const r = () => Math.floor(Math.random() * 0x10000).toString(16).padStart(4, '0');
   return Date.now().toString(16).slice(-8) + r() + r() + r();
 }
+
+// ---------- COUPON DU PERE DE FAMILLE (meme coupon pour tous, calcule chaque matin par le site) ----------
+const PDF_URL = 'https://arnoduble.github.io/BetScoutAI/data/pdf-history.json';
+const PDF_PROOF = 'https://github.com/arnoduble/BetScoutAI/commits/pdf-history';
+async function loadPdfHistory() {
+  const urls = isNativeApp() ? [PDF_URL] : ['data/pdf-history.json', PDF_URL];
+  for (const u of urls) {
+    try { const r = await fetch(u + '?t=' + Math.floor(Date.now() / 300000), { cache: 'no-store' }); if (r.ok) return await r.json(); } catch { /* source suivante */ }
+  }
+  throw new Error('historique indisponible');
+}
+const isNativeApp = () => !!window.Capacitor?.isNativePlatform?.();
+const PDF_ST = { won: ['✅', 'Gagné'], lost: ['❌', 'Perdu'], void: ['↩️', 'Remboursé'], pending: ['⏳', 'En cours'] };
+const pdfLegRow = (l) => {
+  const lg = leagueByCode(l.league) || { flag: '⚽' };
+  const st = l.status ? PDF_ST[l.status][0] + ' ' : '';
+  return `<div class="sel"><div class="grow" style="min-width:0"><div class="small muted ellipsis">${lg.flag} ${esc(short(l.home))} - ${esc(short(l.away))} · ${esc(dayLabel(l.date))} ${tFmt.format(new Date(l.date))}${l.score ? ` · <b>${l.score[0]}-${l.score[1]}</b>` : ''}</div>
+    <div class="ellipsis">${st}<b>${esc(l.label)}</b></div></div>
+    <div style="text-align:right;flex:none"><span class="odd">${l.estimated ? '~' : ''}${fmtOdds(l.odds)}</span><div class="small muted">${pct(l.p)}</div></div></div>`;
+};
+function pdfCouponCard(c, today) {
+  const st = c.status || couponStatus(c), [ico, lab] = PDF_ST[st] || PDF_ST.pending;
+  const when = new Date(c.createdAt);
+  return `<div class="card"><div class="row" style="justify-content:space-between"><b>${today ? "Coupon d'aujourd'hui" : esc(dayLabel(Date.parse(c.day + 'T12:00:00Z')))}</b><span>${ico} ${lab}</span></div>
+    ${c.legs.map(pdfLegRow).join('')}
+    <div class="row" style="justify-content:space-between;margin-top:6px"><span>Cote <b>${fmtOdds(c.odds)}</b> · chance ${pct(c.p)}</span>${st === 'won' ? `<span>+${Math.round(PDF_STAKE * (paidOdds(c) - 1)).toLocaleString('fr-FR')} F</span>` : st === 'lost' ? `<span>-${PDF_STAKE.toLocaleString('fr-FR')} F</span>` : ''}</div>
+    <div class="small muted">Publié le ${esc(when.toLocaleDateString('fr-FR'))} à ${tFmt.format(when)}, avant le premier match. Jamais modifié ensuite.</div></div>`;
+}
+async function viewPdf() {
+  $view.innerHTML = `<h2>👨‍👧 Coupon du père de famille</h2><div id="pdfc">${loader('Chargement du coupon du jour...')}</div>`;
+  let hist;
+  try { hist = await loadPdfHistory(); } catch { const el = document.getElementById('pdfc'); if (el) el.innerHTML = `<div class="card">Impossible de charger le coupon. Vérifie ta connexion et réessaie.</div>`; return; }
+  const el = document.getElementById('pdfc'); if (!el) return;
+  const today = new Date().toISOString().slice(0, 10);
+  const list = [...hist].sort((a, b) => b.day.localeCompare(a.day));
+  const cur = list.find(c => c.day === today);
+  const s = pdfStats(hist);
+  let h = `<div class="small muted" style="margin-bottom:8px">Chaque matin vers 9 h, l'IA choisit les ${PDF_LEGS} paris les plus sûrs du jour (double chance, les deux marquent, plus/moins de buts), avec au moins ${pct(PDF_MIN_P)} de chances et une cote d'au moins ${fmtOdds(PDF_MIN_ODDS)} chacun. Le même coupon pour tout le monde.</div>`;
+  if (!cur) h += `<div class="card">⏳ Le coupon d'aujourd'hui sera publié vers 9 h.</div>`;
+  else if (cur.none) h += `<div class="card">🚫 <b>Pas de coupon aujourd'hui.</b> Aucun match du jour n'était assez sûr. Mieux vaut ne pas jouer que jouer un mauvais coupon.</div>`;
+  else {
+    h += pdfCouponCard(cur, true);
+    const future = cur.legs.filter(l => l.date > Date.now());
+    if (future.length) h += `<button class="btn block" id="pdf-add">＋ Mettre ${future.length === cur.legs.length ? 'ce coupon' : 'les matchs pas encore commencés'} dans mon coupon</button>`;
+  }
+  h += `<h3 style="margin-top:16px">📊 Historique</h3>`;
+  if (!s.played) h += `<div class="card small">Les résultats s'afficheront ici dès les premiers coupons terminés.</div>`;
+  else h += `<div class="card"><div>${s.won} gagné${s.won > 1 ? 's' : ''} · ${s.lost} perdu${s.lost > 1 ? 's' : ''}${s.rate != null ? ` · <b>${pct(s.rate)}</b> de réussite` : ''}</div>
+    <div>Avec ${PDF_STAKE.toLocaleString('fr-FR')} F misés sur chaque coupon : <b style="color:${s.profit >= 0 ? 'var(--accent)' : 'var(--danger, #c0392b)'}">${s.profit >= 0 ? '+' : ''}${s.profit.toLocaleString('fr-FR')} F</b></div>
+    <div class="small muted">Historique public et daté : <a href="${PDF_PROOF}" target="_blank" rel="noopener">voir chaque enregistrement</a>.</div></div>`;
+  h += list.filter(c => c !== cur && !c.none).slice(0, 30).map(c => pdfCouponCard(c, false)).join('');
+  const skipped = list.filter(c => c !== cur && c.none).length;
+  if (skipped) h += `<div class="small muted">${skipped} jour${skipped > 1 ? 's' : ''} sans coupon (aucun match assez sûr).</div>`;
+  h += `<div class="small muted" style="margin-top:8px">Aucun coupon n'est sûr à 100 %. Mise seulement ce que tu peux perdre.</div>`;
+  el.innerHTML = h;
+  document.getElementById('pdf-add')?.addEventListener('click', () => {
+    const sels = cur.legs.filter(l => l.date > Date.now()).map(l => toSelection({ key: l.key, league: l.league, fixture: { home: l.home, away: l.away, date: l.date }, market: { id: l.marketId, label: l.label, p: l.p }, odds: l.odds, estimated: l.estimated }));
+    store.saveCoupon(sels); updateBadge(); location.hash = '#/coupon';
+  });
+}
+async function chatPdf() {
+  try {
+    const hist = await loadPdfHistory(), today = new Date().toISOString().slice(0, 10);
+    const cur = hist.find(c => c.day === today), s = pdfStats(hist);
+    const bilan = s.played ? `<br>Bilan : ${s.won} gagné${s.won > 1 ? 's' : ''} sur ${s.won + s.lost}${s.rate != null ? ` (${pct(s.rate)})` : ''}.` : '';
+    if (!cur) return `👨‍👧 Le coupon du père de famille d'aujourd'hui sera publié vers 9 h.${bilan}<br><a href="#/pdf">Voir l'historique</a>`;
+    if (cur.none) return `👨‍👧 Pas de coupon du père de famille aujourd'hui : aucun match n'était assez sûr.${bilan}<br><a href="#/pdf">Voir l'historique</a>`;
+    return `👨‍👧 <b>Coupon du père de famille</b>${pdfCouponCard(cur, true)}${bilan}<br><a href="#/pdf">Ouvrir la rubrique et l'historique</a>`;
+  } catch { return `Je n'arrive pas à charger le coupon du jour. Vérifie ta connexion. <a href="#/pdf">Réessayer</a>`; }
+}
+// Appels de la tache automatique du site (scripts/pdf-coupon.mjs, navigateur sans ecran)
+window.__pdfBuild = async (now) => { const top = await ensureTop(null, 'foot'); return buildPdfCoupon(top.entries, now ?? Date.now()); };
+window.__pdfSettle = async (sels) => { await settleSels(sels); return sels; };
 
 // ---------- SUIVI ----------
 function betStatus(b) {
