@@ -21,8 +21,8 @@ export function bookOdds(mk) {
  * entries = [{ league, fixture, pred, key }]
  * Renvoie les candidats (1 ligne par marche) enrichis de la cote et de l'EV.
  */
-const FAV_H = new Set(['1', '1X', '12', 'DNB1', '1_O15', '1X_U35', '1X_O15', 'AH1-1', 'AH1+1', 'WTN_H', 'CS_H', 'HT1']);
-const FAV_A = new Set(['2', 'X2', '12', 'DNB2', '2_O15', 'X2_U35', 'X2_O15', 'AH2-1', 'AH2+1', 'WTN_A', 'CS_A', 'HT2']);
+const FAV_H = new Set(['W1_BTTS', '1', '1X', '12', 'DNB1', '1_O15', '1X_U35', '1X_O15', 'AH1-1', 'AH1+1', 'WTN_H', 'CS_H', 'HT1']);
+const FAV_A = new Set(['W2_BTTS', '2', 'X2', '12', 'DNB2', '2_O15', 'X2_U35', 'X2_O15', 'AH2-1', 'AH2+1', 'WTN_A', 'CS_A', 'HT2']);
 const favMarket = (id, favH) => (favH ? FAV_H : FAV_A).has(id);
 
 export function candidates(entries) {

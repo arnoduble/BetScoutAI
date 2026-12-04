@@ -10,7 +10,7 @@ import { fitBasket, predictBasket, buildBasketEngine, basketStandings, basketMar
 import { fitTennis, predictTennis, buildTennisEngine, tennisRanking, tennisMarketName, backtestTennis } from './tennis.js';
 import { systemStats, systemReturn, montanteCoupon, montantePlan } from './systems.js';
 import { parseQuery, parseSport, periodRange, glossaryFor, findFixture, GLOSSARY, GUIDE, parseAnswer } from './chat.js';
-import { parseCouponText, rebuildCoupon, RECOUPON_MIN_ODDS } from './recoupon.js';
+import { parseCouponText, rebuildCoupon, RECOUPON_MIN_ODDS, favSideOk } from './recoupon.js';
 import { buildPdfCoupon, pdfStats, couponStatus, paidOdds, PDF_STAKE, PDF_LEGS, PDF_MIN_P, PDF_MIN_ODDS } from './pdf.js';
 import * as PREM from './premium.js';
 import { cardModel, expectedCards, cornerModel, expectedCorners, buildEngine, jointProb, legProbs, autoCombi, COMBI_PROFILES, COMBI_MARGIN, settleCombi, legLabel } from './mycombi.js';
@@ -2357,7 +2357,11 @@ async function chatAnswer(text) {
   const now = Date.now() + 5 * 60000;
   const all = top.entries.filter(e => e.fixture.date > now);
   // analyse d'un match cite
-  if (!['traps', 'btts', 'value', 'tipster', 'coupon'].includes(Q.intent) || Q.intent === 'unknown') {
+  if (Q.intent === 'score') {
+    const fx = all.map(e => e.fixture), f = findFixture(text, fx) || findFixture(text, fx, { fuzzy: true });
+    if (f) return chatScores([all.find(e => e.fixture === f)], null);
+  }
+  if (!['traps', 'btts', 'value', 'tipster', 'coupon', 'bttsn', 'antinul', 'score'].includes(Q.intent) || Q.intent === 'unknown') {
     const fx = all.map(e => e.fixture);
     const f = findFixture(text, fx) || (/prono|analyse|match|contre|\bvs\b|joue|gagne/.test(q) ? findFixture(text, fx, { fuzzy: true }) : null);
     if (f) return chatMatch(all.find(e => e.fixture === f));
@@ -2404,6 +2408,51 @@ async function chatAnswer(text) {
   return pre + listAnswer(Q, entries, cands, where, sp);
 }
 
+// ---- BTTS oui / non a la demande : les matchs les plus probables (cote >= 1,25)
+function chatBttsList(cands, id, Q, where, strict) {
+  const yes = id === 'BTTS_Y', n = Q.n || 5;
+  strict = strict.filter(c => c.odds >= 1.25);
+  const seen = new Set(strict.map(c => c.key));
+  const more = cands.filter(c => c.market.id === id && c.odds >= 1.25 && c.market.p >= 0.55 && !seen.has(c.key)).sort((a, b) => b.market.p - a.market.p);
+  const list = [...strict, ...more].slice(0, n);
+  if (!list.length) return cantDo(`te trouver de « les deux équipes marquent : ${yes ? 'Oui' : 'Non'} » à 55 % ou plus ${esc(where)}.`, `de demander ${yes ? '« plus de 1,5 buts »' : '« moins de 2,5 buts »'} :` + chipsHtml([yes ? 'Plus de 1,5 buts ce week-end' : 'BTTS oui ce week-end']));
+  const both = list.reduce((a, c) => a * c.market.p, 1), odds = list.reduce((a, c) => a * c.odds, 1);
+  return `${yes ? '⚽⚽' : '🧱'} <b>Les deux équipes marquent : ${yes ? 'Oui' : 'Non'}</b> · les ${list.length} matchs les plus probables ${esc(where)} :${chatPicksHtml(list)}`
+    + `<div class="small muted">Coupon des ${list.length} : cote ${list.some(c => c.estimated) ? '~' : ''}${fmtOdds(odds)}, ${pct(both, 1)} de chances de passer.${yes ? '' : ' Un seul but du perdant suffit à faire tomber un BTTS Non.'}</div>`;
+}
+
+// ---- coupon anti-nul : pour chaque match, la protection la plus sure (victoire, double chance, pas de nul, victoire OU les 2 marquent)
+const mkCache = new WeakMap();
+const computeMarketsCached = (c) => { let m = mkCache.get(c.pred); if (!m) mkCache.set(c.pred, m = computeMarkets(c.pred, c.fixture.odds || {})); return m; };
+const ANTI_NUL = ['1', '2', '1X', 'X2', '12', 'W1_BTTS', 'W2_BTTS'];
+function chatAntiNul(cands, Q, where) {
+  const onlyWB = /(victoire|gagne|gagnant) ou (les )?(2|deux)/.test(Q.q);
+  const ids = onlyWB ? ['W1_BTTS', 'W2_BTTS'] : ANTI_NUL;
+  const best = new Map();
+  for (const c of cands) {
+    if (c.pred?.sport || !ids.includes(c.market.id) || c.odds < 1.25 || c.market.p < 0.65) continue;
+    if (!favSideOk(c.market.id, computeMarketsCached(c))) continue;
+    const b = best.get(c.key);
+    if (!b || c.market.p > b.market.p) best.set(c.key, c);
+  }
+  const list = [...best.values()].sort((a, b) => b.market.p - a.market.p).slice(0, Q.n || 5);
+  if (!list.length) return cantDo(`te composer de coupon anti-nul ${esc(where)} : aucun match n'a de protection à 65 % ou plus avec une cote d'au moins 1,25.`, safestChips());
+  const both = list.reduce((a, c) => a * c.market.p, 1), odds = list.reduce((a, c) => a * c.odds, 1);
+  const why = { '1': 'favori solide', '2': 'favori solide', '1X': 'protège d\'une surprise', 'X2': 'protège d\'une surprise', '12': 'le nul menace', W1_BTTS: 'passe aussi si le challenger marque et que ça finit en nul avec buts', W2_BTTS: 'passe aussi si le challenger marque et que ça finit en nul avec buts' };
+  return `🛡️ <b>Coupon ${onlyWB ? '« victoire ou les deux marquent »' : 'anti-nul'}</b> ${esc(where)} : pour chaque match, la protection la plus sûre selon l'analyse.${chatPicksHtml(list)}`
+    + `<div class="small" style="margin-top:4px">${list.map(c => `• ${esc(short(c.fixture.home))} - ${esc(short(c.fixture.away))} : ${why[c.market.id]}`).join('<br>')}</div>`
+    + `<div class="small muted">Coupon des ${list.length} : cote ${list.some(c => c.estimated) ? '~' : ''}${fmtOdds(odds)}, ${pct(both, 1)} de chances de passer.${list.some(c => /BTTS/.test(c.market.id)) ? ' « Victoire ou les 2 marquent » ne perd que sur 0-0 ou si le challenger gagne sans encaisser. Tous les bookmakers ne proposent pas ce pari : vérifie chez le tien.' : ''}</div>`;
+}
+const safestChips = () => 'de demander :' + chipsHtml(['Les paris les plus sûrs cette semaine', 'Coupon double chance de 4 matchs']);
+
+// ---- scores exacts : les 3 plus probables par match
+function chatScores(entries, where, n) {
+  const rows = entries.map(e => ({ e, s: topScores(e.pred, 3) })).filter(x => x.s.length).sort((a, b) => b.s[0].p - a.s[0].p).slice(0, where ? (n || 6) : 1);
+  if (!rows.length) return cantDo(`te donner de score exact${where ? ' ' + esc(where) : ''}.`, safestChips());
+  return `🎯 <b>Scores exacts les plus probables</b>${where ? ' ' + esc(where) : ''} :` + rows.map(({ e, s }) => `<div class="card chat-card" data-open="${esc(e.league + '§' + e.key)}"><div class="small muted">${(leagueByCode(e.league) || {}).flag || '⚽'} ${esc(short(e.fixture.home))} - ${esc(short(e.fixture.away))} · ${esc(dayLabel(e.fixture.date))} ${tFmt.format(new Date(e.fixture.date))}</div>${s.map((x, i) => `${i ? ' · ' : ''}<b>${x.score}</b> ${pct(x.p)} (~${fmtOdds(0.85 / x.p)})`).join('')}</div>`).join('')
+    + `<div class="small muted">⚠️ Même le score le plus probable passe rarement plus de 15 % du temps : c'est un pari risqué, à jouer en simple avec une petite mise.</div>`;
+}
+
 /** « Je ne peux pas … 👉 Je te propose plutôt … » : jamais de reponse vide */
 function cantDo(why, proposal) {
   return `<div>😕 <b>Je ne peux pas</b> ${why}</div><div style="margin-top:6px">👉 <b>Je te propose plutôt</b> ${proposal}</div>`;
@@ -2429,10 +2478,17 @@ function listAnswer(Q, entries, cands, where, sp) {
       const list = [];
       for (const e of entries) { const b = bttsRule(e.pred); if (b?.ok) { const c = cands.find(x => x.key === e.key && x.market.id === 'BTTS_Y'); if (c) list.push(c); } }
       list.sort((a, b) => b.market.p - a.market.p);
+      if (Q.n || /coupon|combin|ticket/.test(Q.q)) return chatBttsList(cands, 'BTTS_Y', Q, where, list);
       if (list.length) return `Matchs où « les 2 équipes marquent : Oui » est plus sûr que la victoire du favori ${esc(where)} (règle testée : 61,6 % de réussite) :${chatPicksHtml(list.slice(0, 8))}<div class="small muted">Cotes estimées (~) : un BTTS Oui sous 1,60 rapporte peu.</div>`;
       const o15 = cands.filter(c => c.market.id === 'O1.5' && (c.pred?.matrix?.[0]?.[0] ?? 1) < 0.04).sort((a, b) => b.market.p - a.market.p).slice(0, 5);
       return cantDo(`te trouver de BTTS fiable ${esc(where)} : aucun match ne remplit la règle testée (BTTS ≥ 60 % et favori < 50 %).`, o15.length ? `des matchs ouverts en « plus de 1,5 buts » (testé : ~85 % de réussite) :${chatPicksHtml(o15)}` : safeAlt('les paris les plus sûrs :'));
     }
+    case 'bttsn': {
+      if (sp !== 'foot' && sp !== 'mixte') return cantDo('te donner de BTTS dans ce sport : il ne concerne que le football.', `les BTTS du football :` + chipsHtml(['BTTS non ce week-end']));
+      return chatBttsList(cands, 'BTTS_N', Q, where, []);
+    }
+    case 'antinul': return chatAntiNul(cands, Q, where);
+    case 'score': return chatScores(entries.filter(e => e.pred.matrix), where, Q.n);
     case 'tipster': {
       const list = tipsterPicks(cands, Q.n || 5);
       if (list.length) return `🤖 Les tips du Tipster IA ${esc(where)} (testé : 82 % de réussite) :${chatPicksHtml(list)}`;

@@ -32,6 +32,9 @@ export function marketDefs(H, A) {
   add('BTTS_O25', 'Combinés', 'Les deux marquent + Plus de 2.5', (i, j) => i > 0 && j > 0 && i + j > 2);
   add('1_O15', 'Combinés', `${H} gagne + Plus de 1.5`, (i, j) => i > j && i + j > 1);
   add('2_O15', 'Combinés', `${A} gagne + Plus de 1.5`, (i, j) => i < j && i + j > 1);
+  // « victoire OU les deux marquent » : passe si le favori gagne, ou si le challenger marque et que le favori marque aussi
+  add('W1_BTTS', 'Combinés', `${H} gagne ou les 2 marquent`, (i, j) => i > j || (i > 0 && j > 0));
+  add('W2_BTTS', 'Combinés', `${A} gagne ou les 2 marquent`, (i, j) => i < j || (i > 0 && j > 0));
   add('1X_U35', 'Combinés', `${H} ou nul + Moins de 3.5`, (i, j) => i >= j && i + j < 4);
   add('X2_U35', 'Combinés', `${A} ou nul + Moins de 3.5`, (i, j) => i <= j && i + j < 4);
   add('1X_O15', 'Combinés', `${H} ou nul + Plus de 1.5`, (i, j) => i >= j && i + j > 1);

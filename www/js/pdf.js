@@ -3,7 +3,7 @@
 // enregistré avant le premier match dans un historique public, puis réglé avec les scores officiels.
 import { computeMarkets } from './markets.js';
 import { bookOdds } from './picks.js';
-import { RECOUPON_MARKETS } from './recoupon.js';
+import { RECOUPON_MARKETS, favSideOk } from './recoupon.js';
 
 export const PDF_LEGS = 3;
 export const PDF_MIN_ODDS = 1.25;
@@ -16,7 +16,8 @@ export const dayKey = (t) => new Date(t).toISOString().slice(0, 10);
 
 /** Meilleur pari d'un match : le plus probable parmi double chance, BTTS, plus/moins de buts, cote >= 1,25. */
 export function bestLeg(e) {
-  const opts = computeMarkets(e.pred, e.fixture.odds || {}).filter(m => RECOUPON_MARKETS.includes(m.id))
+  const all = computeMarkets(e.pred, e.fixture.odds || {});
+  const opts = all.filter(m => RECOUPON_MARKETS.includes(m.id) && favSideOk(m.id, all))
     .map(m => ({ m, ...bookOdds(m) })).filter(o => o.odds >= PDF_MIN_ODDS).sort((a, b) => b.m.p - a.m.p);
   const o = opts[0];
   if (!o) return null;

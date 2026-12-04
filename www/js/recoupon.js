@@ -9,6 +9,15 @@ export const RECOUPON_MARKETS = ['1X', 'X2', '12', 'BTTS_Y', 'BTTS_N', 'O1.5', '
 export const RECOUPON_MIN_ODDS = 1.25;
 export const RECOUPON_MIN_P = 0.65; // en dessous, le match est jugé trop incertain
 
+/** Paris « du côté du favori » seulement : double chance, victoire et « victoire ou les 2 marquent » de l'outsider sont écartés. */
+const SIDE = { '1': 'H', '1X': 'H', W1_BTTS: 'H', '2': 'A', 'X2': 'A', W2_BTTS: 'A' };
+export function favSideOk(id, all) {
+  const side = SIDE[id];
+  if (!side) return true;
+  const ph = all.find(m => m.id === '1')?.p ?? 0, pa = all.find(m => m.id === '2')?.p ?? 0;
+  return side === (ph >= pa ? 'H' : 'A');
+}
+
 const num = (s) => parseFloat(String(s).replace(',', '.'));
 
 /** Lit les lignes « 1. Equipe A - Equipe B (date) » puis « Marché : Choix @ cote ». Renvoie null si ce n'est pas un coupon. */
@@ -51,7 +60,7 @@ export function rebuildLeg(leg, entry, { minOdds = RECOUPON_MIN_ODDS, minP = REC
   const all = computeMarkets(entry.pred, entry.fixture.odds || {});
   const oid = originalId(leg);
   const origP = oid ? all.find(m => m.id === oid)?.p ?? null : null;
-  const options = all.filter(m => RECOUPON_MARKETS.includes(m.id)).map(m => ({ market: m, ...bookOdds(m) }))
+  const options = all.filter(m => RECOUPON_MARKETS.includes(m.id) && favSideOk(m.id, all)).map(m => ({ market: m, ...bookOdds(m) }))
     .filter(o => o.odds >= minOdds).sort((a, b) => b.market.p - a.market.p);
   const best = options[0];
   if (!best || best.market.p < minP) return { status: 'drop', origP, best: best || null };
