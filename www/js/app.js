@@ -2020,7 +2020,7 @@ const NAME_ASK = `<div class="no-say" style="margin-top:8px">Pour mieux te conna
 const userName = () => { try { return localStorage.getItem('bs_name') || ''; } catch { return ''; } };
 const hello = () => { const h = new Date().getHours(); return h < 5 || h >= 18 ? 'Bonsoir' : 'Bonjour'; };
 function welcomeHtml() {
-  return `<div class="duble-hero"><span class="hero-glow"></span><img class="duble-big" src="img/duble.jpg" alt="${ASSISTANT_NAME}"></div>
+  return `<div class="duble-hero"><span class="hero-glow"></span><img class="duble-big" src="img/duble.jpg?v=2" alt="${ASSISTANT_NAME}"></div>
     <b>Salut${userName() ? ' ' + esc(userName()) : ''} ! Moi, c'est ${ASSISTANT_NAME}, ton assistant IA PronoBet.</b> ⚽<br>
     J'analyse les matchs de football, de hockey, de basket et de tennis pour te trouver les paris les plus sûrs, te préparer des coupons et repérer les matchs pièges.<br>
     Je suis là pour toi à chaque instant : un coupon sur mesure, l'analyse d'un match, les matchs pièges, ou simplement t'expliquer comment marche l'appli.<br>
