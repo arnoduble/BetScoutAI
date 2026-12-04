@@ -10,6 +10,7 @@ import { fitBasket, predictBasket, buildBasketEngine, basketStandings, basketMar
 import { fitTennis, predictTennis, buildTennisEngine, tennisRanking, tennisMarketName, backtestTennis } from './tennis.js';
 import { systemStats, systemReturn, montanteCoupon, montantePlan } from './systems.js';
 import { parseQuery, parseSport, periodRange, glossaryFor, findFixture, GLOSSARY, GUIDE, parseAnswer } from './chat.js';
+import * as PREM from './premium.js';
 import { cardModel, expectedCards, cornerModel, expectedCorners, buildEngine, jointProb, legProbs, autoCombi, COMBI_PROFILES, COMBI_MARGIN, settleCombi, legLabel } from './mycombi.js';
 
 const DAY = 86400000;
@@ -190,7 +191,7 @@ function refitAll() {
 }
 
 // ---------- routeur ----------
-const routes = { matchs: viewMatchs, match: viewMatch, top: viewTop, analyse: viewAnalyse, coupon: viewCoupon, suivi: viewSuivi, chat: viewChat };
+const routes = { premium: viewPremium, matchs: viewMatchs, match: viewMatch, top: viewTop, analyse: viewAnalyse, coupon: viewCoupon, suivi: viewSuivi, chat: viewChat };
 async function route() {
   const parts = (location.hash.replace(/^#\/?/, '') || 'chat').split('/').map(decodeURIComponent);
   const name = routes[parts[0]] ? parts[0] : 'chat'; // Dublé est la page d'accueil
@@ -282,7 +283,7 @@ function renderFixtures(L) {
       const pr = probs[i], o = real[i] > 1 ? real[i] : Math.max(1.01, 0.93 / pr);
       const col = pr === top ? 'g' : pr >= 0.25 ? 'o' : 'r';
       return `<div class="obw"><button class="ob ${sel?.marketId === k ? 'on' : ''}" data-pick="${L.code}|${idx}|${k}"><span>${esc(label)}</span><b>${real[i] > 1 ? '' : '~'}${fmtOdds(o)}</b></button>
-        <div class="pbar" title="Probabilité IA ${pct(pr)}"><i class="${col}" style="width:${Math.max(3, pr * 100)}%"></i></div></div>`;
+        <div class="pbar" data-lock="${esc(key)}" title="Probabilité IA"><i class="${col}" style="width:${Math.max(3, pr * 100)}%"></i></div></div>`;
     };
     return `<div class="ev">
       <div class="ev-top"><span class="ev-lg">${sp === 'foot' ? BALL : ''}<span>${lg.flag}</span> ${esc(sp === 'tennis' ? `${f.tournament || lg.name}${f.round ? ' • ' + f.round : ''}` : lg.name)}</span><a class="ev-ia" href="#/match/${L.code}/${idx}">${ROBOT} Analyse IA ›</a></div>
@@ -295,7 +296,7 @@ function renderFixtures(L) {
       ${(() => { const inj = sp === 'foot' ? injuriesFor(L, f) : null; const nh = inj?.home.filter(x => x.t === 'A').length || 0, na = inj?.away.filter(x => x.t === 'A').length || 0; return nh + na >= 2 ? `<div class="small center" style="margin-top:6px;color:var(--amber)">🚑 Absents : ${esc(short(f.home))} ${nh} · ${esc(short(f.away))} ${na}</div>` : ''; })()}
       ${sp === 'foot' && p.final?.d >= 0.28 ? `<div class="small center" style="margin-top:6px"><span class="draw-flag">🟰 Fort risque de match nul : ${pct(p.final.d)}</span></div>` : ''}
       ${sp === 'foot' && p.matrix?.[0]?.[0] >= 0.1 ? `<div class="small center" style="margin-top:6px;color:var(--red)">⚠️ Match fermé : risque de 0-0 ${pct(p.matrix[0][0])}</div>` : ''}
-      <a class="ev-tip" href="#/match/${L.code}/${idx}"><span class="pill ${c >= 65 ? 'green' : c >= 45 ? 'amber' : 'red'}">${c}</span><span class="grow ellipsis">IA : <b>${esc(tip.text)}</b></span><b>${pct(tip.p)}</b></a>
+      <a class="ev-tip" data-lock="${esc(matchKey(L.code, f))}" href="#/match/${L.code}/${idx}"><span class="pill ${c >= 65 ? 'green' : c >= 45 ? 'amber' : 'red'}">${c}</span><span class="grow ellipsis">IA : <b>${esc(tip.text)}</b></span><b>${pct(tip.p)}</b></a>
     </div>`;
   }).join('')}</div>`).join('') + '<p class="small muted center">Barre sous chaque cote = probabilité calculée par l\'IA (vert : issue la plus probable, orange : possible, rouge : peu probable). ~ = cote estimée.</p>';
 }
@@ -465,6 +466,8 @@ async function viewMatch(code, idx) {
   const f = L.data.fixtures[+idx];
   if (!f) { location.hash = '#/matchs'; return; }
   $view.innerHTML = `<button class="back" onclick="history.back()">‹ Retour</button>` + renderDetail(L, f);
+  const mk = matchKey(code, f);
+  $view.querySelectorAll('.hero .bar, .hero .probs, .hero .verdict, .mk, .combi-card').forEach(el => { el.dataset.lock = mk; });
   bindDetail();
   // meilleurs buteurs / composition : chargement puis nouvel affichage si quelque chose a change
   const here = location.hash;
@@ -870,7 +873,7 @@ async function viewTop() {
   const ranges = [[1, "Aujourd'hui"], [2, '48 h'], [3, '3 jours'], [7, '7 jours']];
   $view.innerHTML = `<h2 class="row" style="gap:8px"><span class="robot-big">${ROBOT}</span> Sélections de l'IA</h2>
     <div class="chips">${ranges.map(([d, l]) => `<button class="chip ${state.topRange === d ? 'on' : ''}" data-range="${d}">${l}</button>`).join('')}</div>
-    <div class="seg scroll">${[['createur', '🛠️ Créer mon coupon'], ['1n2', '1N2'], ['buteurs', '⚽ Buteurs & passeurs'], ['tipster', `${ROBOT} Tipster IA`], ['c10', 'C10'], ['btts', 'BTTS'], ['pieges', '⚠️ Pièges'], ['coupons', 'Coupons IA'], ['synthese', 'Synthèse'], ['montante', 'Montante'], ['mycombi', 'MyCombi'], ['safe', 'Plus sûrs'], ['value', 'Value']].map(([k, l]) => `<button data-tt="${k}" class="${state.topTab === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+    <div class="seg scroll">${[['createur', '🛠️ Créer mon coupon'], ['1n2', '1N2'], ['buteurs', '⚽ Buteurs & passeurs'], ['tipster', `${ROBOT} Tipster IA`], ['c10', 'C10'], ['btts', 'BTTS'], ['pieges', '⚠️ Pièges'], ['coupons', 'Coupons IA'], ['synthese', 'Synthèse'], ['montante', 'Montante'], ['mycombi', 'MyCombi'], ['safe', 'Plus sûrs'], ['value', 'Value']].map(([k, l]) => `<button data-tt="${k}" class="${state.topTab === k ? 'on' : ''}">${l}${PREMIUM_TABS.has(k) && !PREM.isPremium() ? ' 🔒' : ''}</button>`).join('')}</div>
     <div id="topc">${loader('Analyse de tous les championnats...')}</div>`;
   $view.querySelectorAll('[data-range]').forEach(b => b.onclick = () => { state.topRange = +b.dataset.range; viewTop(); });
   $view.querySelectorAll('[data-tt]').forEach(b => b.onclick = () => { state.topTab = b.dataset.tt; viewTop(); });
@@ -897,6 +900,7 @@ async function viewTop() {
   await new Promise(r => setTimeout(r));
   const cands = candidates(entries);
   const s = store.settings;
+  if (PREMIUM_TABS.has(state.topTab) && !PREM.isPremium()) { box.innerHTML = paywallCard(TOP_TAB_NAMES[state.topTab]); bindPaywall(box); return; }
   let html = `<p class="small muted">${entries.length} matchs analysés dans ${new Set(entries.map(e => e.league)).size} championnats.</p>`;
 
   if (state.topTab === 'coupons') {
@@ -931,15 +935,16 @@ async function viewTop() {
     const list = topScorers(entries, 30, mode);
     state.scTop = list.map(x => scorerSel(x.league, x.f, x, mode));
     html += modeChips(mode, 'data-pmt') + `<div class="card"><b>⚽ ${M.label} les plus probables</b><p class="small muted" style="margin:6px 0 0">Chance de marquer au moins un but. Modèle testé sur 142 472 titularisations (5 grands championnats) : bien calibré, le buteur le plus probable de chaque match marque environ 31 % du temps. Même les meilleurs dépassent rarement 50 % : un coupon de plusieurs buteurs passe rarement.</p></div>`;
-    html += list.length ? `<div class="card">${list.map((x, i) => `<div class="sel"><div class="grow" style="min-width:0" data-open="${esc(x.league + '§' + matchKey(x.league, x.f))}"><div class="small muted ellipsis">${leagueByCode(x.league).flag} ${esc(short(x.f.home))} - ${esc(short(x.f.away))} · ${esc(dayLabel(x.f.date))} ${tFmt.format(new Date(x.f.date))}</div>
+    html += list.length ? `<div class="card">${list.map((x, i) => `<div class="sel" ${i >= PREM.FREE.scorers ? 'data-pay="buteurs"' : ''}><div class="grow" style="min-width:0" data-open="${esc(x.league + '§' + matchKey(x.league, x.f))}"><div class="small muted ellipsis">${leagueByCode(x.league).flag} ${esc(short(x.f.home))} - ${esc(short(x.f.away))} · ${esc(dayLabel(x.f.date))} ${tFmt.format(new Date(x.f.date))}</div>
       <b>${esc(x.name)}</b> <span class="small muted">(${esc(short(x.team))}, ${x.goals} b. ${x.assists} p.)</span></div>
       <div style="text-align:right;flex:none"><span class="odd">~${fmtOdds(scorerOdds(x[M.key]))}</span><div class="small" style="color:var(--accent)">${pct(x[M.key])}</div></div><button class="add" data-sctop="${i}">+</button></div>`).join('')}</div>`
       : '<div class="empty">Pas encore de données joueurs pour ces matchs (elles arrivent une fois par jour avec API-Football Pro, pour les championnats nationaux).</div>';
   } else if (state.topTab === 'pieges') {
     const list = entries.filter(e => e.trap).sort((a, b) => b.trap.level - a.trap.level || b.trap.drift - a.trap.drift || a.fixture.date - b.fixture.date);
     html += `<div class="card"><b>⚠️ Matchs pièges</b><p class="small muted" style="margin:6px 0 0">Testé sur 2 006 favoris : quand la cote du favori monte de 5 % ou plus avant le match, il ne gagne que <b>57,8 %</b> du temps (50,7 % si elle monte de 8 % ou plus) contre <b>66,7 %</b> sinon. Les paris sur la victoire de ces favoris sont retirés des coupons IA. Une hausse de 15 % ou plus est un mouvement anormal : évite le match.</p></div>`;
+    if (list.length && !PREM.isPremium()) html += `<div class="card center"><b style="font-size:18px">⚠️ ${list.length} match${list.length > 1 ? 's' : ''} piège${list.length > 1 ? 's' : ''} sur cette période</b><div class="small muted">Le détail (favori, hausse de cote, raisons) est réservé au Premium.</div></div>`;
     html += list.length ? list.map(e => { const t = e.trap, f = e.fixture, o = f.odds || {}; const cur = t.favH ? o.h : o.a;
-      return `<div class="card" style="border-left:4px solid ${t.level > 1 ? 'var(--red)' : 'var(--amber)'}" data-open="${esc(e.league + '§' + e.key)}">
+      return `<div class="card" data-pay="pieges" style="border-left:4px solid ${t.level > 1 ? 'var(--red)' : 'var(--amber)'}" data-open="${esc(e.league + '§' + e.key)}">
         <div class="row between"><div class="small muted ellipsis">${leagueByCode(e.league).flag} ${esc(dayLabel(f.date))} ${tFmt.format(new Date(f.date))}</div><b style="color:${t.level > 1 ? 'var(--red)' : 'var(--amber)'}">${t.drift >= 0.15 ? 'Anormal' : t.level > 1 ? 'Risque fort' : 'Prudence'}</b></div>
         <b>${esc(f.home)} - ${esc(f.away)}</b>
         <div class="small">Favori : <b>${esc(t.fav)}</b> · cote ${t.oOpen && t.drift > 0.005 ? `${fmtOdds(t.oOpen)} → ` : ''}<b>${fmtOdds(cur)}</b>${t.drift > 0.005 ? ` <b style="color:var(--red)">(+${Math.round(t.drift * 100)} %)</b>` : ''} · IA ${pct(t.favH ? e.pred.final.h : e.pred.final.a)}</div>
@@ -1056,7 +1061,7 @@ function renderCreator(cands) {
   box.innerHTML = `<div class="card"><b>🛠️ Créer mon coupon</b>
     <p class="small muted" style="margin:4px 0 10px">L'IA compose ton coupon principal, puis 10 sous-coupons tirés de la même sélection : ils retirent des matchs pour augmenter tes chances, comme un système.</p>
     <div class="field"><label>Type de paris</label>${chips(CR_MARKETS, cr.mk, 'data-crmk')}</div>
-    <div class="grid2"><div class="field"><label>Nombre d'équipes</label><select id="cr-n">${Array.from({ length: MAX_SEL - 1 }, (_, i) => i + 2).map(v => `<option ${v === cr.n ? 'selected' : ''}>${v}</option>`).join('')}</select></div>
+    <div class="grid2"><div class="field"><label>Nombre d'équipes</label><select id="cr-n">${Array.from({ length: MAX_SEL - 1 }, (_, i) => i + 2).map(v => `<option value="${v}" ${v === cr.n ? 'selected' : ''}>${v}${v > PREM.FREE.creatorMax && !PREM.isPremium() ? ' 🔒' : ''}</option>`).join('')}</select></div>
     <div class="field"><label>Cote recherchée</label><input id="cr-t" inputmode="decimal" placeholder="facultatif" value="${cr.target ? String(cr.target).replace('.', ',') : ''}"></div></div>
     <div class="grid2"><div class="field"><label>Cote minimum par match</label><select id="cr-min">${[[1, 'Aucune'], [1.3, '1,30'], [1.5, '1,50'], [1.6, '1,60'], [1.8, '1,80'], [2, '2,00'], [2.5, '2,50'], [3, '3,00']].map(([v, l]) => `<option value="${v}" ${v === cr.minOdds ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
     <div class="field"><label>Matchs à risque de nul</label><label class="row small" style="gap:6px;font-weight:600;margin-top:10px"><input type="checkbox" id="cr-draw" ${cr.avoidDraw ? 'checked' : ''}> Les écarter (nul ≥ 28 %)</label></div></div>
@@ -1076,6 +1081,7 @@ function renderCreator(cands) {
   hz.onchange = () => { cr.hasard = +hz.value / 100; if (cr.main) showCreator(); };
   document.getElementById('cr-go').onclick = () => {
     cr.n = +document.getElementById('cr-n').value;
+    if (cr.n > PREM.FREE.creatorMax && !PREM.isPremium()) { cr.n = PREM.FREE.creatorMax; document.getElementById('cr-n').value = String(cr.n); openPaywall(`Coupons de plus de ${PREM.FREE.creatorMax} matchs`); return; }
     const raw = document.getElementById('cr-t').value.trim();
     const t = raw ? parseFloat(raw.replace(',', '.')) : null;
     if (raw && !(t >= 1.2 && t <= 1e9)) { toast('Cote recherchée invalide'); return; }
@@ -1105,7 +1111,7 @@ function showCreator() {
       ${m.reached ? '' : `<div class="small" style="color:var(--amber)">Cote ${fmtOdds(cr.target)} difficile à atteindre : voici le plus proche.</div>`}
       <details${m.picks.length <= 8 ? ' open' : ''}><summary class="small" style="margin:6px 0;font-weight:700">Voir les ${m.picks.length} sélections</summary>${m.picks.map(selRow).join('')}</details>
       <button class="btn block mt" data-cruse="main">Utiliser le coupon principal</button></div>
-    <div class="row between" style="align-items:center"><h3 style="margin:14px 0 8px">${title}</h3>${keepMode ? '<button class="btn sm secondary" id="cr-reroll">🎲 Nouveau tirage</button>' : ''}</div>
+    ${!PREM.isPremium() ? paywallCard('Les 10 sous-coupons de secours') : `<div class="row between" style="align-items:center"><h3 style="margin:14px 0 8px">${title}</h3>${keepMode ? '<button class="btn sm secondary" id="cr-reroll">🎲 Nouveau tirage</button>' : ''}</div>
     ${keepMode ? `<div class="small muted" style="margin-bottom:6px">Dose de hasard : ${Math.round(cr.hasard * 100)} % · tirage n° ${cr.seed % 1000}</div>` : ''}
     ${sc.subs.length ? `<div class="card small">Chance qu'<b>au moins un</b> sous-coupon passe : <b>${chance(sc.pAny)}</b>, contre ${chance(m.p)} pour le coupon principal.${keepMode ? ` Chaque match est retiré d'au moins un sous-coupon : un seul match perdu ne fait pas tout tomber.` : ''} Si tu joues les 10, un seul sous-coupon gagnant ne rembourse pas toujours les 10 mises.</div>` : ''}
     ${sc.subs.length ? sc.subs.map((s, i) => `<div class="card">
@@ -1113,18 +1119,109 @@ function showCreator() {
       <details><summary class="small" style="margin:6px 0;font-weight:700">Matchs gardés</summary>${s.keep.map(j => line(m.picks[j])).join('')}</details>
       <div class="small muted">Retirés : ${s.removed.map(j => esc(nameOf(m.picks[j]))).join(', ')}</div>
       <button class="btn sm secondary block mt" data-cruse="${i}">Utiliser ce sous-coupon</button></div>`).join('')
-      : '<div class="empty">Aucun sous-coupon possible avec ce réglage : essaie « Garder 60 % des matchs » ou baisse la cote recherchée.</div>'}
+      : '<div class="empty">Aucun sous-coupon possible avec ce réglage : essaie « Garder 60 % des matchs » ou baisse la cote recherchée.</div>'}`}
     <p class="small muted">Chances « prudentes » : celles de l'IA, sans dépasser de plus de 3 points ce que disent les vraies cotes des bookmakers (matchs supposés indépendants). Aucune n'est garantie.</p>`;
   out.querySelectorAll('[data-open]').forEach(a => a.onclick = () => {
     const [code, k] = a.dataset.open.split('§');
     const idx = state.leagues[code]?.data.fixtures.findIndex(f => matchKey(code, f) === k);
     if (idx >= 0) location.hash = `#/match/${code}/${idx}`;
   });
+  bindPaywall(out);
   document.getElementById('cr-reroll')?.addEventListener('click', () => { cr.seed = 1 + Math.floor(Math.random() * 2e9); showCreator(); toast('Nouveau tirage 🎲'); });
   out.querySelectorAll('[data-cruse]').forEach(b => b.onclick = () => {
     const list = b.dataset.cruse === 'main' ? m.picks : state.crSubs[+b.dataset.cruse];
     store.saveCoupon(list.map(toSelection)); updateBadge(); toast('Coupon prêt'); location.hash = '#/coupon';
   });
+}
+
+// ---------- PREMIUM ----------
+const PREMIUM_TABS = new Set(['tipster', 'c10', 'btts', 'coupons', 'synthese', 'montante', 'mycombi', 'safe', 'value']);
+const TOP_TAB_NAMES = { tipster: 'Le Tipster IA', c10: 'Le coupon C10', btts: 'Les paris BTTS', coupons: 'Les coupons IA', synthese: 'La Synthèse', montante: 'La Montante', mycombi: 'Les MyCombi', safe: 'Les paris les plus sûrs', value: 'Les value bets' };
+const minPrice = () => Math.min(...PREM.PLANS.map(p => p.price));
+const paywallCard = (what) => `<div class="card paywall"><div class="pw-ic">💎</div><b>${esc(what)} : réservé au Premium</b>
+  <div class="small muted">Tous les pronostics, Dublé sans limite, coupons jusqu'à 30 matchs avec les 10 sous-coupons, buteurs, matchs pièges… dès ${money(minPrice())}.</div>
+  <a class="btn block mt" href="#/premium">Voir le Premium</a></div>`;
+function bindPaywall(root) { root.querySelectorAll('[data-pay]').forEach(el => { el.onclick = (e) => { e.preventDefault(); e.stopPropagation(); openPaywall(); }; }); }
+function openPaywall(why) { if (why) toast(`🔒 ${why} : Premium`); location.hash = '#/premium'; }
+
+/** Floute ce qui est reserve (gratuit : 3 pronostics par jour a debloquer, le reste vers l'offre). */
+function applyLocks(root) {
+  const prem = PREM.isPremium();
+  root.querySelectorAll('[data-lock]').forEach(el => {
+    const on = !prem && !PREM.isRevealed(el.dataset.lock);
+    el.classList.toggle('locked', on);
+    if (on && !el.dataset.lockBound) {
+      el.dataset.lockBound = '1';
+      el.addEventListener('click', (e) => {
+        if (!el.classList.contains('locked')) return;
+        e.preventDefault(); e.stopPropagation();
+        const k = el.dataset.lock, left = PREM.pronosLeft();
+        if (!left) { toast('Tes 3 pronostics gratuits du jour sont utilisés'); openPaywall(); return; }
+        if (!confirm(`Voir ce pronostic ? Il te reste ${left} pronostic${left > 1 ? 's' : ''} gratuit${left > 1 ? 's' : ''} aujourd'hui.`)) return;
+        PREM.reveal(k); applyLocks(document.body);
+        toast(`Pronostic débloqué 🔓 (${PREM.pronosLeft()} restant${PREM.pronosLeft() > 1 ? 's' : ''})`);
+      }, true);
+    }
+  });
+  root.querySelectorAll('[data-pay]').forEach(el => {
+    el.classList.toggle('locked', !prem);
+    if (!prem && !el.dataset.payBound) { el.dataset.payBound = '1'; el.addEventListener('click', (e) => { if (PREM.isPremium()) return; e.preventDefault(); e.stopPropagation(); openPaywall(); }, true); }
+  });
+}
+let lockTimer = 0;
+new MutationObserver(() => { clearTimeout(lockTimer); lockTimer = setTimeout(() => applyLocks(document.body), 30); }).observe(document.getElementById('view'), { childList: true, subtree: true });
+
+let premCfg = null;
+async function premiumConfig() {
+  if (premCfg) return premCfg;
+  const native = !!globalThis.Capacitor?.isNativePlatform?.();
+  for (const u of native ? ['https://arnoduble.github.io/BetScoutAI/premium.json'] : ['premium.json', 'https://arnoduble.github.io/BetScoutAI/premium.json']) {
+    try { const r = await fetch(u + '?t=' + Math.floor(Date.now() / 3600000), { cache: 'no-store' }); if (r.ok) { premCfg = await r.json(); return premCfg; } } catch { /* suivant */ }
+  }
+  return (premCfg = {});
+}
+const waLink = (num, text) => `https://wa.me/${String(num).replace(/\D/g, '')}?text=${encodeURIComponent(text)}`;
+
+async function viewPremium() {
+  const st = PREM.status(), dev = PREM.deviceId();
+  const cfg = await premiumConfig();
+  const plan = PREM.PLANS.find(p => p.id === state.premPlan) || PREM.PLANS.find(p => p.best);
+  const pay = PREM.PAY_METHODS.find(m => m.id === state.premPay) || PREM.PAY_METHODS[0];
+  const until = (t) => new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }).format(new Date(t));
+  const msg = `Bonjour, je veux IA PronoBet Premium ${plan.label} (${money(plan.price)}). J'ai payé par ${pay.name}. Mon identifiant d'appareil : ${dev}`;
+  const num = cfg[pay.id];
+  $view.innerHTML = `<div class="prem-hero"><img src="img/duble-avatar.jpg" alt=""><div><h2>💎 IA PronoBet Premium</h2>
+      <div class="small">${st.kind === 'paid' ? `✅ Premium actif jusqu'au <b>${until(st.until)}</b>` : st.kind === 'trial' ? `🎁 Essai gratuit : tout est débloqué jusqu'au <b>${until(st.until)}</b>` : 'Version gratuite'}</div></div></div>
+    <div class="card"><b>Ce que débloque le Premium</b>
+      <ul class="prem-list"><li>🎯 <b>Tous les pronostics</b> (gratuit : ${PREM.FREE.pronos} par jour)</li><li>🤖 <b>Dublé sans limite</b> (gratuit : ${PREM.FREE.duble} questions par jour)</li>
+      <li>🛠️ <b>Coupons jusqu'à 30 matchs</b> avec les 10 sous-coupons de secours (gratuit : ${PREM.FREE.creatorMax} matchs)</li><li>⚽ <b>Tous les buteurs et passeurs</b></li>
+      <li>⚠️ <b>Le détail des matchs pièges</b></li><li>📊 Tipster, Coupons IA, MyCombi, Plus sûrs, Value, Montante, Synthèse, C10, BTTS</li></ul>
+      <div class="small muted">Toujours gratuits : matchs, cotes, scores en direct et suivi de tes paris.</div></div>
+    <h3>1. Choisis ta formule</h3>
+    <div class="plans">${PREM.PLANS.map(p => `<button class="plan ${p.id === plan.id ? 'on' : ''}" data-plan="${p.id}">${p.best ? '<span class="best">Meilleur prix</span>' : ''}<b>${p.label}</b><span class="price">${money(p.price)}</span>${p.days >= 7 ? `<span class="small muted">${money(Math.round(p.price / p.days))} / jour</span>` : '<span class="small muted">pour essayer</span>'}</button>`).join('')}</div>
+    <h3>2. Paie par Mobile Money</h3>
+    <div class="pays">${PREM.PAY_METHODS.map(m => `<button class="pay ${m.id === pay.id ? 'on' : ''}" data-pay-m="${m.id}" style="--c:${m.color}">${m.name}</button>`).join('')}</div>
+    <div class="card">${num ? `Envoie <b>${money(plan.price)}</b> par <b>${pay.name}</b> au <b style="font-size:18px">${esc(num)}</b>${cfg.nom ? ` (${esc(cfg.nom)})` : ''}.` : `<span class="muted">Le numéro ${pay.name} du vendeur sera bientôt affiché ici. En attendant, écris-nous sur WhatsApp.</span>`}</div>
+    <h3>3. Envoie ta preuve de paiement</h3>
+    <div class="card">Ton identifiant d'appareil : <b class="devid">${dev}</b> <button class="btn sm secondary" id="copy-dev">Copier</button>
+      <div class="small muted" style="margin-top:6px">Envoie la capture du paiement avec cet identifiant. Tu reçois un code Premium valable sur ce téléphone.</div>
+      ${cfg.whatsapp ? `<a class="btn block mt" style="background:#25d366" href="${waLink(cfg.whatsapp, msg)}" target="_blank" rel="noopener">💬 Envoyer sur WhatsApp</a>` : ''}</div>
+    <h3>4. Active ton code</h3>
+    <div class="card"><div class="row" style="gap:8px"><input id="prem-code" class="grow" placeholder="PB-30-XXX-XXXXXX" autocapitalize="characters" style="font-size:17px;padding:12px;border-radius:12px;border:1px solid var(--line);min-width:0"><button class="btn" id="prem-go">Activer</button></div></div>
+    <div class="card"><b>🎁 Parrainage</b><div class="small">Invite un ami : quand il passe en Premium, vous recevez <b>3 jours offerts chacun</b>. Donne simplement ton identifiant <b>${dev}</b> à ton ami pour qu'il le cite dans son message.</div></div>
+    <p class="small muted center">18+ · Les pronostics sont des probabilités, jamais des certitudes. Ne mise que ce que tu peux te permettre de perdre.</p>`;
+  $view.querySelectorAll('[data-plan]').forEach(b => b.onclick = () => { state.premPlan = b.dataset.plan; viewPremium(); });
+  $view.querySelectorAll('[data-pay-m]').forEach(b => b.onclick = () => { state.premPay = b.dataset.payM; viewPremium(); });
+  document.getElementById('copy-dev').onclick = () => copyText(dev, 'Identifiant copié');
+  document.getElementById('prem-go').onclick = async (e) => {
+    const code = document.getElementById('prem-code').value;
+    if (!PREM.parseCode(code)) { toast('Code incomplet : il ressemble à PB-30-XXX-XXXXXX'); return; }
+    e.target.disabled = true; e.target.textContent = '…';
+    let r; try { await loadRelay(); r = await PREM.activate(relayUrl, code); } catch { r = { ok: false, error: 'offline' }; }
+    e.target.disabled = false; e.target.textContent = 'Activer';
+    if (r.ok) { toast('💎 Premium activé ! Merci 🙏'); state.top = null; viewPremium(); return; }
+    toast({ invalid: 'Code invalide pour ce téléphone', expired: 'Ce code a expiré', rate: 'Trop d\'essais, réessaie dans une heure', offline: 'Pas de connexion : réessaie', format: 'Code incomplet' }[r.error] || 'Activation impossible pour le moment');
+  };
 }
 
 // ---------- 1N2 DE TOUS LES CHAMPIONNATS ----------
@@ -1152,8 +1249,8 @@ function render1N2(entries, cands) {
     <p class="small muted">🟰 = fort risque de nul (IA ≥ 28 % ; testé : nul réel ~29 % contre 25,5 % en moyenne). Probabilités 1 (domicile), N (nul), 2 (extérieur) de l'IA, cote du bookmaker en dessous. Pronostic IA : le résultat le plus probable, ou la double chance quand aucun ne dépasse 50 %.</p>
     ${byLeague.size ? [...byLeague].map(([code, items]) => { const lg = leagueByCode(code); return `<h3>${lg.flag} ${esc(lg.name)}</h3><div class="card">${items.map(x => `<div class="r1n2">
       <div class="grow" style="min-width:0" data-open="${esc(code + '§' + x.e.key)}"><div class="small muted">${esc(dayLabel(x.e.fixture.date))} ${tFmt.format(new Date(x.e.fixture.date))}</div><div class="ellipsis"><b>${esc(short(x.e.fixture.home))}</b> - <b>${esc(short(x.e.fixture.away))}</b></div>
-      <div class="small">Prono IA : <b style="color:var(--brand)">${x.tip}</b> (${pct(x.tp)})</div>${x.d >= 0.28 ? `<span class="draw-flag">🟰 Nul probable ${pct(x.d)}</span>` : ''}</div>
-      <div class="row" style="gap:4px;flex:none">${cell('1', x.h, o(x.e, 'h'), x.tip.includes('1'))}${cell('N', x.d, o(x.e, 'd'), x.tip.includes('X'))}${cell('2', x.a, o(x.e, 'a'), x.tip.includes('2'))}</div>
+      <div class="small" data-lock="${esc(x.e.key)}">Prono IA : <b style="color:var(--brand)">${x.tip}</b> (${pct(x.tp)})</div>${x.d >= 0.28 ? `<span class="draw-flag">🟰 Nul probable ${pct(x.d)}</span>` : ''}</div>
+      <div class="row" style="gap:4px;flex:none" data-lock="${esc(x.e.key)}">${cell('1', x.h, o(x.e, 'h'), x.tip.includes('1'))}${cell('N', x.d, o(x.e, 'd'), x.tip.includes('X'))}${cell('2', x.a, o(x.e, 'a'), x.tip.includes('2'))}</div>
       ${x.c ? `<button class="add" data-a1n2="${x.idx}">+</button>` : ''}</div>`).join('')}</div>`; }).join('')
       : '<div class="empty">Aucun match sur cette période. Élargis la période en haut (7 jours).</div>'}`;
   box.querySelectorAll('[data-f1]').forEach(b => b.onclick = () => { state.f1n2 = b.dataset.f1; render1N2(entries, cands); });
@@ -1214,8 +1311,9 @@ function renderScorers(L, f, pred) {
   state.scSel = [];
   const mode = state.pMode || 'g', M = PMODES[mode];
   const stat = (s) => mode === 'g' ? `${s.goals} but${s.goals > 1 ? 's' : ''}` : mode === 'a' ? `${s.assists} passe${s.assists > 1 ? 's' : ''}` : `${s.goals} b. ${s.assists} p.`;
-  const col = (list, team) => `<div class="card"><b class="small">${esc(short(team))}</b>${[...list].sort((a, b) => b[M.key] - a[M.key]).slice(0, 5).map(s => { const i = state.scSel.push(scorerSel(L.code, f, s, mode)) - 1;
-    return `<div class="row small" style="padding:4px 0;gap:6px"><span class="grow ellipsis">${esc(s.name)} <span class="muted">${stat(s)}</span></span><b>${pct(s[M.key])}</b><button class="add" data-sc="${i}" style="width:28px;height:28px">+</button></div>`; }).join('') || '<p class="small muted">Pas de données joueurs</p>'}</div>`;
+  let rank = 0;
+  const col = (list, team) => (rank = 0, `<div class="card"><b class="small">${esc(short(team))}</b>${[...list].sort((a, b) => b[M.key] - a[M.key]).slice(0, 5).map(s => { const i = state.scSel.push(scorerSel(L.code, f, s, mode)) - 1;
+    return `<div class="row small" ${rank++ ? 'data-pay="buteurs"' : ''} style="padding:4px 0;gap:6px"><span class="grow ellipsis">${esc(s.name)} <span class="muted">${stat(s)}</span></span><b>${pct(s[M.key])}</b><button class="add" data-sc="${i}" style="width:28px;height:28px">+</button></div>`; }).join('') || '<p class="small muted">Pas de données joueurs</p>'}</div>`);
   return `<h3 id="sc-h">⚽ ${M.label} probables</h3>${modeChips(mode, 'data-pm')}<div class="grid2">${col(sc.home, f.home)}${col(sc.away, f.away)}</div>
     <p class="small muted">${mode === 'g' ? 'Chance de marquer au moins un but (hors contre son camp)' : mode === 'a' ? 'Chance de faire au moins une passe décisive' : 'Chance d\'être décisif : marquer OU faire une passe décisive'}, ${sc.confirmed ? 'selon la composition officielle' : 'titulaires probables (composition pas encore publiée), blessés exclus'}. Modèles testés sur 142 472 titularisations (2025-26 jamais vue) et bien calibrés. Cote affichée estimée : vérifie la vraie cote ; ces paris se vérifient à la main dans le Suivi.</p>`;
 }
@@ -1853,7 +1951,8 @@ function viewChat() {
     log.innerHTML = state.chat.map(chatBubble).join(''); scrollEnd();
     let html;
     setAvatar('thinking');
-    try { html = await chatAnswer(text); } catch (e) { console.error(e); html = `Désolé, je n'ai pas pu calculer la réponse (${esc(e.message || e)}). Vérifie ta connexion et réessaie.`; }
+    if (PREM.dubleLeft() <= 0) html = `Tu as utilisé tes ${PREM.FREE.duble} questions gratuites d'aujourd'hui 😊 Reviens demain, ou passe en <b>Premium</b> pour me parler sans limite (dès 500 F).<div class="chips" style="margin-top:8px"><a class="chip on" href="#/premium">💎 Voir le Premium</a></div>`;
+    else try { html = await chatAnswer(text); PREM.countDuble(); } catch (e) { console.error(e); html = `Désolé, je n'ai pas pu calculer la réponse (${esc(e.message || e)}). Vérifie ta connexion et réessaie.`; }
     wait.html = html; chatSave(state.chat.filter(m => !m.temp));
     if (!document.getElementById('chat-log')) return; // page quittee
     log.innerHTML = state.chat.map(chatBubble).join(''); bindChat(log); scrollEnd();
@@ -2282,6 +2381,12 @@ function chatFallback(all) {
  * la periode (48 h -> 3 jours -> 7 jours -> tout) et on annonce le nombre maximal disponible.
  */
 function chatCoupon(Q, all, per, sp, now) {
+  // gratuit : coupons de 5 matchs au plus, le reste en Premium
+  const want = Q.nAsked || Q.n || 0;
+  if (!PREM.isPremium() && want > PREM.FREE.creatorMax) {
+    return `Je te fais les <b>${PREM.FREE.creatorMax} meilleurs</b> pour commencer 👇 Pour un coupon de ${want} matchs avec les sous-coupons de secours, passe en <b>Premium</b> (dès 500 F).<div class="chips" style="margin:6px 0"><a class="chip on" href="#/premium">💎 Voir le Premium</a></div>`
+      + chatCoupon({ ...Q, n: PREM.FREE.creatorMax, nAsked: PREM.FREE.creatorMax, subs: false }, all, per, sp, now);
+  }
   // cote visee sans nombre de matchs : ~1,65 par selection (paris solides), entre 2 et 30 selections
   const autoN = Q.target ? Math.max(Q.target >= 3 ? 2 : 1, Math.min(MAX_SEL, Math.round(Math.log(Q.target) / Math.log(1.65)))) : 4;
   const asked = Q.nAsked || Q.n || autoN;
@@ -2833,7 +2938,9 @@ function openSettings() {
   const body = document.getElementById('sheet-body');
   const slider = (id, label, min, max, step, val, fmt) => `<div class="field"><label>${label} : <b id="${id}-v">${fmt(val)}</b></label><input type="range" id="${id}" min="${min}" max="${max}" step="${step}" value="${val}" data-fmt="${id}"></div>`;
   const fmts = { halfLife: v => `${v} jours`, eloWeight: v => pct(+v), marketWeight: v => pct(+v), kellyFraction: v => pct(+v), valueEdge: v => pct(+v) };
+  const pst = PREM.status();
   body.innerHTML = `<div class="row between"><h2 style="margin:0">⚙️ Réglages</h2><button class="icon-btn" data-close>✕</button></div>
+    <a class="card prem-link" href="#/premium" data-close><b>💎 Premium</b><span class="small">${pst.kind === 'paid' ? 'Actif ✅' : pst.kind === 'trial' ? 'Essai gratuit en cours 🎁' : `Dès ${money(minPrice())} ›`}</span></a>
     <h3>Bankroll</h3>
     <div class="grid2"><div class="field"><label>Capital de départ</label><input id="bankroll" inputmode="decimal" value="${s.bankroll}"></div>
     <div class="field"><label>Devise</label><select id="currency">${['€', 'FCFA', '$', '£', 'CHF', 'MAD', 'DA'].map(c => `<option ${c === s.currency ? 'selected' : ''}>${c}</option>`).join('')}</select></div></div>

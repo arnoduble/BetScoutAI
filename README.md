@@ -52,6 +52,25 @@ Boutons **🏀 Basket** et **🎾 Tennis** à côté du football et du hockey.
 - **Fiabilité IA** : backtest « walk-forward » par championnat (précision, score de Brier comparé au bookmaker, calibration, ROI simulé des value bets).
 - **Réglages** : bankroll, devise (€, FCFA, ...), fraction de Kelly, mémoire du modèle, poids Elo et marché, championnats favoris.
 
+## Premium
+
+- **Essai** : 3 jours de Premium offerts à la première ouverture.
+- **Gratuit** :
+  - matchs, cotes, scores en direct et Suivi ;
+  - 3 pronostics à débloquer par jour ;
+  - 5 questions à Dublé par jour ;
+  - coupons de 5 matchs au plus, sans sous-coupons ;
+  - les 3 premiers buteurs ;
+  - le nombre de matchs pièges (le détail est Premium).
+- **Premium** : 500 F les 3 jours, 1 000 F la semaine, 3 000 F le mois.
+- **Paiement** : Wave, Orange Money, MTN MoMo ou Moov Money, aux numéros de `www/premium.json`.
+- **Activation** :
+  1. Le client envoie sa preuve de paiement et son identifiant d'appareil sur WhatsApp.
+  2. Le vendeur crée un code sur la page vendeur du relais : https://duble-relais.bleehuiarnaud.workers.dev/admin (mot de passe = secret GitHub `PREMIUM_PASSWORD`).
+  3. Le client colle le code dans 💎 Premium.
+- **Validité** : le code ne marche que sur ce téléphone. Le relais le vérifie, et la clé de signature n'est jamais dans l'appli.
+- **Limite** : les verrous sont dans l'appli. Une personne très technique pourrait les contourner sur son téléphone, mais elle ne touche pas aux codes.
+
 ## Scores en direct
 
 - Football : score, minute, buteurs (avec la minute) et cartons rouges, mis à jour toutes les 60 secondes.

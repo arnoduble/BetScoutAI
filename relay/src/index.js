@@ -51,6 +51,62 @@ async function liveScores(env) {
   return body;
 }
 
+// ---------- Premium : codes d'activation lies a un appareil ----------
+// Code = PB-<jours>-<jour d'emission base 36>-<signature HMAC>, signe avec une cle tiree du secret PREMIUM_PASSWORD.
+const B32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
+const DAY = 86400000;
+async function signCode(env, device, days, issued) {
+  const raw = new TextEncoder().encode('ia-pronobet-premium|' + env.PREMIUM_PASSWORD);
+  const key = await crypto.subtle.importKey('raw', await crypto.subtle.digest('SHA-256', raw), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const mac = new Uint8Array(await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(`${device}|${days}|${issued}`)));
+  let bits = 0, val = 0, out = '';
+  for (const b of mac) { val = (val << 8) | b; bits += 8; while (bits >= 5 && out.length < 6) { out += B32[(val >>> (bits - 5)) & 31]; bits -= 5; } if (out.length >= 6) break; }
+  return out;
+}
+const fails = new Map(); // ip -> horodatages des essais rates (anti-devinette)
+function tooMany(ip) { const now = Date.now(); const l = (fails.get(ip) || []).filter(t => now - t < 3600000); fails.set(ip, l); if (fails.size > 5000) fails.clear(); return l.length >= 10; }
+const fail = (ip) => (fails.get(ip) || fails.set(ip, []).get(ip)).push(Date.now());
+const okDevice = (d) => /^[A-Z2-9]{6}$/.test(String(d || ''));
+
+async function activate(request, env, ip) {
+  if (!env.PREMIUM_PASSWORD) return { error: 'config' };
+  if (tooMany(ip)) return { error: 'rate' };
+  let b; try { b = await request.json(); } catch { return { error: 'json' }; }
+  const m = String(b?.code || '').toUpperCase().match(/^PB-(\d{1,3})-([0-9A-Z]{3,4})-([A-Z2-7]{6})$/);
+  const device = String(b?.device || '').toUpperCase();
+  if (!m || !okDevice(device)) { fail(ip); return { error: 'format' }; }
+  const days = +m[1], issued = parseInt(m[2], 36);
+  if (await signCode(env, device, days, m[2]) !== m[3]) { fail(ip); return { error: 'invalid' }; }
+  const until = (issued + days + 1) * DAY; // jusqu'a la fin du dernier jour
+  if (until < Date.now()) return { error: 'expired' };
+  return { ok: true, until, days };
+}
+
+const ADMIN_HTML = `<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Codes Premium</title>
+<style>body{font:16px system-ui,sans-serif;max-width:460px;margin:0 auto;padding:20px;background:#f5f6f8;color:#111}h1{font-size:22px}label{display:block;margin:14px 0 4px;font-weight:700}input,select,button{width:100%;font-size:18px;padding:12px;border-radius:12px;border:1px solid #ccd}button{background:#e5263a;color:#fff;border:0;font-weight:800;margin-top:18px}#out{margin-top:20px;font-size:26px;font-weight:900;text-align:center;letter-spacing:1px;user-select:all}.m{color:#555;font-size:14px}</style></head>
+<body><h1>💎 IA PronoBet : créer un code Premium</h1><p class="m">Réservé au vendeur. Le code ne marche que sur l'appareil indiqué.</p>
+<label>Mot de passe vendeur</label><input id="pw" type="password" autocomplete="current-password">
+<label>Identifiant de l'appareil du client (6 caractères)</label><input id="dev" maxlength="6" autocapitalize="characters" placeholder="ex. K7Q3FA">
+<label>Durée</label><select id="days"><option value="3">3 jours (500 F ou parrainage)</option><option value="7">1 semaine (1 000 F)</option><option value="30" selected>1 mois (3 000 F)</option></select>
+<button id="go">Créer le code</button><div id="out"></div><p class="m" id="msg"></p>
+<script>
+document.getElementById('go').onclick=async()=>{const o=document.getElementById('out'),m=document.getElementById('msg');o.textContent='…';m.textContent='';
+const r=await fetch('admin',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({password:document.getElementById('pw').value,device:document.getElementById('dev').value.trim().toUpperCase(),days:+document.getElementById('days').value})});
+const j=await r.json().catch(()=>({}));if(j.code){o.textContent=j.code;m.textContent='Envoie ce code au client : il le colle dans Réglages > Premium. Valable à partir d’aujourd’hui.';try{navigator.clipboard.writeText(j.code)}catch(e){}}else{o.textContent='';m.textContent={password:'Mot de passe incorrect.',device:'Identifiant d’appareil invalide (6 lettres et chiffres).',rate:'Trop d’essais : réessaie dans une heure.',config:'Mot de passe vendeur pas encore configuré.'}[j.error]||'Erreur.';}};
+</script></body></html>`;
+
+async function admin(request, env, ip) {
+  if (!env.PREMIUM_PASSWORD) return { error: 'config' };
+  if (tooMany(ip)) return { error: 'rate' };
+  let b; try { b = await request.json(); } catch { return { error: 'json' }; }
+  if (String(b?.password || '') !== env.PREMIUM_PASSWORD) { fail(ip); return { error: 'password' }; }
+  const device = String(b?.device || '').toUpperCase();
+  if (!okDevice(device)) return { error: 'device' };
+  const days = [3, 7, 30, 90, 365].includes(+b?.days) ? +b.days : 30;
+  const issued = Math.floor(Date.now() / DAY).toString(36).toUpperCase();
+  return { code: `PB-${days}-${issued}-${await signCode(env, device, days, issued)}` };
+}
+
 const recent = new Map(); // ip -> horodatages (limite indicative par instance)
 
 function cors(origin) {
@@ -72,6 +128,15 @@ export default {
       if (!env.APISPORTS_KEY) return json({ error: 'config', matches: [] }, 200, h);
       try { return new Response(await liveScores(env), { status: 200, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'max-age=30', ...h } }); }
       catch { return json({ error: 'live', matches: [] }, 200, h); }
+    }
+    const ip0 = request.headers.get('cf-connecting-ip') || 'x';
+    if (url.pathname === '/admin') {
+      if (request.method === 'GET') return new Response(ADMIN_HTML, { headers: { 'content-type': 'text/html; charset=utf-8', 'x-frame-options': 'DENY', 'cache-control': 'no-store' } });
+      if (request.method === 'POST') { const r = await admin(request, env, ip0); return json(r, r.code ? 200 : 400, { 'cache-control': 'no-store' }); }
+    }
+    if (request.method === 'POST' && url.pathname === '/activate') {
+      if (request.headers.get('x-app') !== 'ia-pronobet') return json({ error: 'app' }, 403, h);
+      const r = await activate(request, env, ip0); return json(r, r.ok ? 200 : 400, h);
     }
     if (request.method !== 'POST' || url.pathname !== '/chat') return json({ error: 'not_found' }, 404, h);
     if (origin && !ALLOWED_ORIGINS.some(o => origin === o || origin.startsWith(o + ':'))) return json({ error: 'origin' }, 403, h);
