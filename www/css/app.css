@@ -493,3 +493,10 @@ body.on-chat .chat-fab, body.has-slip .chat-fab { display: none; }
 .big-chips button { display: flex; align-items: center; gap: 8px; text-align: left; padding: 13px 12px; border-radius: 14px; border: 1.5px solid var(--line); background: #fff; font: inherit; font-weight: 700; font-size: 14.5px; color: var(--text); line-height: 1.25; }
 .big-chips button span { font-size: 22px; flex: none; }
 .big-chips button:active { background: var(--card2); }
+
+/* Tous les matchs */
+.allm { padding: 4px 14px; }
+.arow { display: flex; gap: 10px; align-items: center; padding: 11px 0; border-bottom: 1px solid var(--line); cursor: pointer; }
+.arow:last-child { border-bottom: 0; }
+.arow .fav { font-weight: 800; }
+.afav { flex: none; display: grid; justify-items: end; gap: 3px; max-width: 38%; }

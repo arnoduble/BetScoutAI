@@ -221,12 +221,14 @@ function leagueChips(active, onAttr = 'data-league') {
   const favs = store.settings.favorites;
   const pool = sportLeagues();
   const list = [...favs.map(leagueByCode).filter(l => l && pool.includes(l)), ...pool.filter(l => !favs.includes(l.code))];
-  return `<div class="chips">${list.map(l => `<button class="chip ${l.code === active ? 'on' : ''}" ${onAttr}="${l.code}">${l.flag} ${esc(l.name)}</button>`).join('')}</div>`;
+  const all = onAttr === 'data-league' ? `<button class="chip ${active === 'ALL' ? 'on' : ''}" data-league="ALL">🌍 Tous les matchs</button>` : '';
+  return `<div class="chips">${all}${list.map(l => `<button class="chip ${l.code === active ? 'on' : ''}" ${onAttr}="${l.code}">${l.flag} ${esc(l.name)}</button>`).join('')}</div>`;
 }
 
 async function viewMatchs() {
   // a l'ouverture : premier championnat national (les coupes sont plus longues a charger)
   const code = state.league ||= DEFAULT_LEAGUE[sport()] || (store.settings.favorites.find(c => !leagueByCode(c)?.cup && !leagueByCode(c)?.sport) || 'F1');
+  if (code === 'ALL') return viewAllMatches();
   const lg = leagueByCode(code);
   $view.innerHTML = leagueChips(code) + `<div class="seg">${['matchs', 'classement', 'performance'].map(t => `<button data-sub="${t}" class="${state.sub === t ? 'on' : ''}">${{ matchs: 'Matchs', classement: 'Classement', performance: 'Fiabilité IA' }[t]}</button>`).join('')}</div><div id="sub">${loader(lg.cup && !state.leagues[code] ? `Chargement ${lg.name} et calibrage avec les championnats nationaux (1re fois : jusqu'à 30 s)...` : `Chargement ${lg.name}...`)}</div>`;
   $view.querySelector('.chip.on')?.scrollIntoView({ inline: 'center', block: 'nearest' });
@@ -254,6 +256,53 @@ async function viewMatchs() {
     sub.innerHTML = loader('Actualisation...');
     try { await getLeague(code, true); state.top = null; state.topReset = Date.now(); viewMatchs(); toast('Données à jour'); } catch (e) { sub.innerHTML = errorBox(e); }
   };
+}
+
+// ---------- TOUS LES MATCHS : tous les championnats, classes par la cote du favori ----------
+/** Favori d'un match : la plus petite cote entre les deux equipes (cote estimee ~ si le bookmaker n'en donne pas). */
+function favoriteOf(e) {
+  const o = e.fixture.odds || {}, p = e.pred.final || {}, two = p.d == null || ['basket', 'tennis'].includes(e.pred.sport);
+  const oh = two ? (o.mlh || o.h) : o.h, oa = two ? (o.mla || o.a) : o.a;
+  const pH = p.h ?? e.pred.ml?.h, pA = p.a ?? e.pred.ml?.a;
+  if (oh > 1 && oa > 1) return oh <= oa ? { side: 'h', team: e.fixture.home, odds: oh, p: pH, real: true } : { side: 'a', team: e.fixture.away, odds: oa, p: pA, real: true };
+  if (!(pH > 0) || !(pA > 0)) return null;
+  return pH >= pA ? { side: 'h', team: e.fixture.home, odds: 0.93 / pH, p: pH, real: false } : { side: 'a', team: e.fixture.away, odds: 0.93 / pA, p: pA, real: false };
+}
+async function viewAllMatches() {
+  const range = state.allRange ||= 2, sort = state.allSort ||= 'asc';
+  $view.innerHTML = leagueChips('ALL') + `<div class="chips">${[[1, "Aujourd'hui"], [2, '48 h'], [3, '3 jours'], [7, '7 jours']].map(([d, l]) => `<button class="chip ${range === d ? 'on' : ''}" data-arange="${d}">${l}</button>`).join('')}</div>
+    <div class="seg">${[['asc', 'Cote favori ↑'], ['desc', 'Cote favori ↓'], ['time', 'Heure']].map(([k, l]) => `<button data-asort="${k}" class="${sort === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+    <div id="sub">${loader('Chargement de tous les championnats...')}</div>`;
+  $view.querySelector('.chip.on')?.scrollIntoView({ inline: 'center', block: 'nearest' });
+  $view.querySelectorAll('[data-league]').forEach(b => b.onclick = () => { state.league = b.dataset.league; viewMatchs(); });
+  $view.querySelectorAll('[data-arange]').forEach(b => b.onclick = () => { state.allRange = +b.dataset.arange; viewAllMatches(); });
+  $view.querySelectorAll('[data-asort]').forEach(b => b.onclick = () => { state.allSort = b.dataset.asort; viewAllMatches(); });
+  const sub = document.getElementById('sub');
+  let top;
+  try { top = await ensureTop((d) => { const el = document.getElementById('sub'); if (el?.querySelector('.loader')) el.innerHTML = loader(`Chargement des championnats... ${d}`); }, sport()); }
+  catch (e) { sub.innerHTML = errorBox(e); return; }
+  if (state.league !== 'ALL' || document.getElementById('sub') !== sub) return;
+  const end = range === 1 ? new Date().setHours(23, 59, 59, 999) : Date.now() + range * DAY;
+  const rows = top.entries.filter(e => e.fixture.date > Date.now() - 5 * 60000 && e.fixture.date <= end)
+    .map(e => ({ e, fav: favoriteOf(e) })).filter(x => x.fav);
+  // cotes estimees (~) a la fin : seules les vraies cotes du bookmaker sont classees
+  rows.sort(sort === 'time' ? (a, b) => a.e.fixture.date - b.e.fixture.date
+    : (a, b) => (b.fav.real - a.fav.real) || (sort === 'desc' ? b.fav.odds - a.fav.odds : a.fav.odds - b.fav.odds) || a.e.fixture.date - b.e.fixture.date);
+  if (!rows.length) { sub.innerHTML = '<div class="empty"><div class="big">🗓️</div><p>Aucun match sur cette période.</p><p class="small">Élargis la période (7 jours).</p></div>'; return; }
+  const nL = new Set(rows.map(x => x.e.league)).size;
+  sub.innerHTML = `<p class="small muted">${rows.length} matchs dans ${nL} championnat${nL > 1 ? 's' : ''}. Favori = l'équipe à la plus petite cote ; ~ = cote estimée par l'IA (pas encore de cote du bookmaker).</p>
+    <div class="card allm">${rows.map(({ e, fav }) => { const lg = leagueByCode(e.league), f = e.fixture;
+      const pr = fav.p, col = pr >= 0.65 ? 'var(--accent)' : pr >= 0.5 ? 'var(--amber)' : 'var(--red)';
+      return `<div class="arow" data-open="${esc(e.league + '§' + e.key)}">
+        <div class="grow" style="min-width:0"><div class="small muted ellipsis">${lg?.flag || ''} ${esc(lg?.name || e.league)} · ${esc(dayLabel(f.date))} ${tFmt.format(new Date(f.date))}</div>
+          <div class="ellipsis"><span class="${fav.side === 'h' ? 'fav' : ''}">${esc(short(f.home))}</span> - <span class="${fav.side === 'a' ? 'fav' : ''}">${esc(short(f.away))}</span></div>
+          <div class="small" data-lock="${esc(e.key)}"><span>IA : <b style="color:${col}">${pct(pr)}</b> pour ${esc(short(fav.team))}</span></div></div>
+        <div class="afav"><span class="small muted ellipsis">${esc(short(fav.team))}</span><span class="odd">${fav.real ? '' : '~'}${fmtOdds(fav.odds)}</span></div></div>`; }).join('')}</div>`;
+  sub.querySelectorAll('[data-open]').forEach(a => a.onclick = () => {
+    const [code, k] = a.dataset.open.split('§');
+    const idx = state.leagues[code]?.data.fixtures.findIndex(f => matchKey(code, f) === k);
+    if (idx >= 0) location.hash = `#/match/${code}/${idx}`;
+  });
 }
 
 function renderFixtures(L) {
