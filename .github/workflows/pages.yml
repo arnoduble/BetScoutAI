@@ -43,6 +43,11 @@ jobs:
           APISPORTS_KEY: ${{ secrets.APISPORTS_KEY }}
         run: node scripts/mirror-apisports.mjs site/data/injuries.json
 
+      - name: Matchs des 7 prochains jours (API-Football, plan payant)
+        env:
+          APISPORTS_KEY: ${{ secrets.APISPORTS_KEY }}
+        run: node scripts/mirror-apifixtures.mjs site/data/fd site/data/apifx.json
+
       - name: Statistiques des joueurs pour les buteurs (API-Football, plan payant, 1 fois par jour)
         env:
           APISPORTS_KEY: ${{ secrets.APISPORTS_KEY }}

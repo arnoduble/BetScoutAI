@@ -369,6 +369,10 @@ export async function loadFixtures(force = false) {
   if (main.status === 'fulfilled') list.push(...main.value.matches);
   if (extra.status === 'fulfilled') list.push(...extra.value.matches);
   if (!list.length && main.status === 'rejected') throw main.reason;
+  // matchs annonces par API-Football mais pas encore publies par football-data
+  for (const m of await loadApiFixtures()) {
+    if (!list.some(k => k.div === m.div && k.home === m.home && k.away === m.away && Math.abs(k.date - m.date) < 2 * 86400000)) list.push(m);
+  }
   const now = Date.now();
   const res = list.filter(m => Number.isFinite(m.date) && m.date > now - 3 * 3600 * 1000);
   fixturesMemo = { t: Date.now(), list: res };
@@ -581,6 +585,29 @@ export async function loadPlayers(force = false) {
 
 // ---------- blesses et suspendus (API-Football, recuperes toutes les 3 h par le site) ----------
 let injMemo = null;
+/** Matchs des 7 prochains jours (API-Football, copie du site mise a jour toutes les 3 h). */
+let apiFxMemo = null;
+export async function loadApiFixtures() {
+  if (apiFxMemo && Date.now() - apiFxMemo.t < 1800000) return apiFxMemo.list;
+  const c = cacheGet('apifx');
+  let data = c?.data && Date.now() - c.t < 3 * 3600000 ? c.data : null;
+  if (!data) {
+    const urls = isNative() ? ['https://arnoduble.github.io/BetScoutAI/data/apifx.json'] : ['data/apifx.json', 'https://arnoduble.github.io/BetScoutAI/data/apifx.json'];
+    for (const u of urls) {
+      try { const j = JSON.parse(await fetchText(u, 15000)); if (Array.isArray(j?.matches)) { data = j.matches; try { localStorage.setItem(CACHE_PREFIX + 'apifx', JSON.stringify({ t: Date.now(), data })); } catch { /* */ } break; } } catch { /* source suivante */ }
+    }
+    data ||= c?.data || [];
+  }
+  const NA = null;
+  const list = data.filter(m => m?.div && m.home && m.away && Number.isFinite(m.date)).map(m => ({
+    div: m.div, date: m.date, home: m.home, away: m.away, hg: NA, ag: NA, hthg: NA, htag: NA, hc: NA, ac: NA, hst: NA, ast: NA, hs: NA, as: NA,
+    hy: NA, ay: NA, hr: NA, ar: NA, ref: null, api: true,
+    odds: { h: m.odds?.h || NA, d: m.odds?.d || NA, a: m.odds?.a || NA, o25: m.odds?.o25 || NA, u25: m.odds?.u25 || NA, ch: NA, cd: NA, ca: NA },
+  }));
+  apiFxMemo = { t: Date.now(), list };
+  return list;
+}
+
 export async function loadInjuries(force = false) {
   if (injMemo && !force && Date.now() - injMemo.t < 1800000) return injMemo.data;
   const c = cacheGet('injuries');
