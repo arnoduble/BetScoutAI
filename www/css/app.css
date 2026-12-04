@@ -413,3 +413,45 @@ body.on-chat .chat-fab, body.has-slip .chat-fab { display: none; }
 .live-box .live-clock { font-size: 13px; color: #c4b5fd; font-weight: 700; }
 .live-box .live-goals { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 6px; font-size: 12px; color: #e5e7eb; }
 .live-box .live-goals div:first-child { text-align: right; } .live-box .live-goals div:last-child { text-align: left; }
+
+/* Suivi : textes plus petits, facon ticket de pari */
+.bet-type { font-size: 14px; }
+.badge-st { font-size: 13px; padding: 3px 8px; }
+.bet-body { gap: 10px; }
+.bet-body .lbl, .bet-body b { font-size: 14px; }
+.odd.big { font-size: 18px; padding: 7px 12px; min-width: 60px; }
+.gain { font-size: 19px !important; }
+.bet .btn.gray, .bet .btn.black { font-size: 15px; padding: 11px 14px; }
+.bet-foot { font-size: 12px; }
+.bsel { padding: 12px 14px; }
+.bsel .pick { font-size: 15px; }
+.bsel .mkt { font-size: 13.5px; }
+.bsel .o { font-size: 16px; }
+.bsel .mscore { font-size: 13.5px; }
+.bsel .mdate { font-size: 11.5px; }
+.mgoals { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 8px; font-size: 12px; color: #6b7280; }
+.mgoals .r { text-align: right; } .mgoals > div:last-child { text-align: left; }
+.bsel.is-live { background: #fff5f5; }
+.ic-live { width: 24px; height: 24px; border-radius: 50%; background: #fecdd3; display: inline-flex; align-items: center; justify-content: center; animation: ic-live 1.4s ease-in-out infinite; }
+.ic-live i { width: 9px; height: 9px; border-radius: 50%; background: #e5263a; }
+@keyframes ic-live { 0%,100% { box-shadow: 0 0 0 0 rgba(229,38,58,.35); } 50% { box-shadow: 0 0 0 5px rgba(229,38,58,0); } }
+.bet-actions a { background: var(--card2); border-radius: 10px; padding: 7px 10px; font-size: 13px; font-weight: 700; color: var(--text); text-decoration: none; }
+/* Fenetre « pari valide » */
+.okpop-wrap { position: fixed; inset: 0; z-index: 80; background: rgba(15,23,42,0); display: flex; align-items: flex-end; justify-content: center; transition: background .25s; }
+.okpop-wrap.in { background: rgba(15,23,42,.55); }
+.okpop { position: relative; width: 100%; max-width: 520px; background: #fff; border-radius: 26px 26px 0 0; padding: 14px 18px calc(18px + var(--safe-bottom)); text-align: center; transform: translateY(100%); transition: transform .28s ease-out; }
+.okpop-wrap.in .okpop { transform: none; }
+.okpop-grip { display: block; width: 44px; height: 5px; border-radius: 3px; background: #e5e7eb; margin: 0 auto 6px; }
+.okpop-x { position: absolute; right: 14px; top: 14px; width: 40px; height: 40px; border-radius: 50%; border: 0; background: #f1f2f4; font-size: 18px; font-weight: 800; }
+.okpop-ic { width: 72px; height: 76px; margin: 18px auto 14px; border-radius: 20px; background: var(--brand); display: flex; align-items: center; justify-content: center; transform: rotate(-8deg); box-shadow: 0 6px 0 #a3111f, 0 10px 24px rgba(229,38,58,.3); }
+.okpop-t { font-size: 22px; font-weight: 900; font-style: italic; line-height: 1.15; }
+.okpop-l { color: #4b5563; font-size: 15px; margin-top: 10px; }
+.okpop-g { font-size: 34px; font-weight: 900; font-style: italic; letter-spacing: -1px; margin: 2px 0 12px; }
+.okpop-row { display: grid; grid-template-columns: 1fr 1fr; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: 12px 0; }
+.okpop-row span { display: block; color: #4b5563; font-size: 15px; margin-bottom: 6px; }
+.okpop-row b { font-size: 16px; }
+.okpop-hint { font-size: 12.5px; color: #6b7280; margin: 10px 0; }
+.okpop-close { font-size: 16px; }
+.okpop-keep { background: none; border: 0; color: var(--brand); font-weight: 800; font-size: 15px; padding: 14px; width: 100%; }
+.mscore .sc.live { background: #fee2e2; color: #b91c1c; }
+.live-tag-s { margin-top: 8px; font-size: 12px; font-weight: 800; color: #b91c1c; }

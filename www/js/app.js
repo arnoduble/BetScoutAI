@@ -1236,7 +1236,7 @@ function topScorers(entries, n = 20, mode = 'g') {
 
 // ---------- SCORES EN DIRECT (ESPN) ----------
 // Tout element <div data-live="code|domicile|exterieur|date"> est rempli avec le score en direct, et mis a jour chaque minute.
-const liveSlot = (code, f, big = false) => leagueByCode(code) && !leagueByCode(code).sport && Date.now() > f.date - 15 * 60000 && Date.now() < f.date + 4 * 3600000
+const liveSlot = (code, f, big = false) => code && !leagueByCode(code)?.sport && Date.now() > f.date - 15 * 60000 && Date.now() < f.date + 4 * 3600000
   ? `<div class="live-slot${big ? ' big' : ''}" data-live="${esc([code, f.home, f.away, f.date].join('|'))}"></div>` : '';
 async function updateLive() {
   const slots = [...document.querySelectorAll('[data-live]')];
@@ -1250,6 +1250,19 @@ async function updateLive() {
       const ev = list.find(x => Math.abs(x.date - +date) < 3 * 3600000 && sameClub(x.home, home) && sameClub(x.away, away));
       if (!ev || ev.state === 'pre') { el.innerHTML = ''; continue; }
       const live = ev.state === 'in';
+      if (el.dataset.keep) {
+        if (ev.goals.length) keepGoals(home, away, +date, ev.goals);
+        // dans le Suivi : score et buteurs directement dans la case du match
+        const box = el.nextElementSibling;
+        const sc = box?.querySelector('.sc');
+        if (sc) { sc.textContent = `${ev.hg} - ${ev.ag}`; sc.classList.toggle('live', live); }
+        if (box && ev.goals.length) {
+          box.querySelector('.mgoals')?.remove();
+          box.insertAdjacentHTML('beforeend', `<div class="mgoals"><div class="r">${scorerCol(ev.goals, 'h')}</div><div>${scorerCol(ev.goals, 'a')}</div></div>`);
+        }
+        el.innerHTML = live ? `<div class="live-tag-s">🔴 EN DIRECT · ${esc(ev.clock || ev.detail)}</div>` : '';
+        continue;
+      }
       const goals = ev.goals.map(g => `<span class="${g.side}">${esc(g.min)} ${esc(g.name.split(' ').pop())}${g.pen ? ' (pen.)' : g.og ? ' (csc)' : ''}</span>`).join('');
       el.innerHTML = el.classList.contains('big')
         ? `<div class="live-box ${live ? 'on' : ''}"><div class="live-tag">${live ? '🔴 EN DIRECT' : '✅ TERMINÉ'}</div><div class="live-score">${ev.hg} – ${ev.ag}</div><div class="live-clock">${live ? esc(ev.clock || ev.detail) : esc(ev.detail)}</div>
@@ -1258,6 +1271,14 @@ async function updateLive() {
         : `<div class="live-mini ${live ? 'on' : ''}">${live ? '🔴' : '✅'} <b>${ev.hg} – ${ev.ag}</b> ${live ? esc(ev.clock || ev.detail) : 'terminé'}${goals ? `<div class="live-scorers">${goals}</div>` : ''}</div>`;
     }
   }
+}
+function keepGoals(home, away, date, goals) {
+  const all = store.bets; let changed = false;
+  const g = goals.map(({ min, name, side, pen, og }) => ({ min, name, side, pen, og }));
+  for (const b of all) for (const x of b.selections) {
+    if (x.home === home && x.away === away && x.date === date && JSON.stringify(x.goals) !== JSON.stringify(g)) { x.goals = g; changed = true; }
+  }
+  if (changed) store.saveBets(all);
 }
 setInterval(() => { if (!document.hidden) updateLive().catch(() => {}); }, 60000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) updateLive().catch(() => {}); });
@@ -2529,8 +2550,35 @@ function viewCoupon() {
     else if (mode === 'system') bets.unshift(mk(c, { odds: sys.allWin, p: sys.pAny, system: sys.m }));
     else bets.unshift(mk(c, { odds, p }));
     store.saveBets(bets); store.saveCoupon([]); state.slipStake = ''; updateBadge();
-    toast('Pari enregistré. Place-le sur Betclic, puis colle ton lien Betclic dans le Suivi.'); state.suiviTab = 'pending'; location.hash = '#/suivi';
+    const tot = mode === 'simple' ? null : mode === 'system' ? sys.allWin : odds;
+    const gain = mode === 'simple' ? c.reduce((a, x) => a + st * x.odds, 0) : st * tot;
+    betValidated({ stake: mode === 'simple' ? st * c.length : st, odds: tot, gain, keep: c });
   };
+}
+
+/** Fenetre « pari valide » : gains possibles, mise et cote. */
+function betValidated({ stake, odds, gain, keep }) {
+  document.querySelector('.okpop-wrap')?.remove();
+  const w = document.createElement('div');
+  w.className = 'okpop-wrap';
+  w.innerHTML = `<div class="okpop" role="dialog" aria-label="Pari validé"><span class="okpop-grip"></span><button class="okpop-x" aria-label="Fermer">✕</button>
+    <div class="okpop-ic"><svg viewBox="0 0 24 24" width="44" height="44"><path d="M5 12.5l4.5 4.5L19 7.5" stroke="#fff" stroke-width="3.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+    <div class="okpop-t">Super !<br>Ton pari est validé</div>
+    <div class="okpop-l">Gains possibles</div><div class="okpop-g">${money(gain)}</div>
+    <div class="okpop-row"><div><span>Mise</span><b>${money(stake)}</b></div><div><span>Cote</span>${odds ? `<b class="odd big">${fmtOdds(odds)}</b>` : '<b>Simples</b>'}</div></div>
+    <p class="okpop-hint">Il est dans ton Suivi. Pense à le placer aussi sur Betclic.</p>
+    <button class="btn block okpop-close">Fermer</button><button class="okpop-keep">Conserver mes sélections</button></div>`;
+  document.body.appendChild(w);
+  requestAnimationFrame(() => w.classList.add('in'));
+  const close = (keepSel) => {
+    w.classList.remove('in'); setTimeout(() => w.remove(), 250);
+    if (keepSel) { store.saveCoupon(keep); updateBadge(); viewCoupon(); toast('Sélections conservées'); }
+    else { state.suiviTab = 'pending'; location.hash = '#/suivi'; }
+  };
+  w.querySelector('.okpop-close').onclick = () => close(false);
+  w.querySelector('.okpop-x').onclick = () => close(false);
+  w.querySelector('.okpop-keep').onclick = () => close(true);
+  w.onclick = (e) => { if (e.target === w) close(false); };
 }
 
 // ---------- PARTAGE FACON BETCLIC ----------
@@ -2638,6 +2686,7 @@ async function settleBets() {
 }
 
 const ICONS = {
+  live: '<span class="ic-live" title="En direct"><i></i></span>',
   pending: '<svg viewBox="0 0 24 24" width="24" height="24"><circle cx="12" cy="12" r="10" fill="#fff" stroke="#6b7280" stroke-width="2"/><path d="M12 7v5l-3 2" stroke="#6b7280" stroke-width="2" fill="none" stroke-linecap="round"/></svg>',
   won: '<svg viewBox="0 0 24 24" width="24" height="24"><circle cx="12" cy="12" r="12" fill="#10a04c"/><path d="M8 6h8v3.5a4 4 0 0 1-8 0zM8 7H6v1.5a2 2 0 0 0 2 2M16 7h2v1.5a2 2 0 0 1-2 2M12 13.5V16M9 18h6" stroke="#fff" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   lost: '<svg viewBox="0 0 24 24" width="24" height="24"><circle cx="12" cy="12" r="12" fill="#e5263a"/><path d="M8 8l8 8M16 8l-8 8" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg>',
@@ -2646,6 +2695,14 @@ const ICONS = {
 const dtFmt = new Intl.DateTimeFormat('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 
 const byKickoff = (sels) => [...sels].sort((x, y) => x.date - y.date);
+// match en cours : commence, pas encore regle (foot ~2 h, autres sports ~3 h)
+const isLiveSel = (x) => !x.status && Date.now() >= x.date && Date.now() < x.date + (leagueByCode(x.league)?.sport ? 3 : 2.1) * 3600000;
+const selIcon = (x) => ICONS[x.status] || (isLiveSel(x) ? ICONS.live : ICONS.pending);
+const scorerCol = (goals, side) => {
+  const by = {};
+  for (const g of goals.filter(g => g.side === side)) (by[g.name] ||= []).push(`${g.min}${g.pen ? ' (P)' : g.og ? ' (csc)' : ''}`);
+  return Object.entries(by).map(([n, m]) => { const w = n.split(' '); return `<div>${esc(w.length > 1 ? `${w[0][0]}. ${w.slice(1).join(' ')}` : n)} ${esc(m.join(' , '))}</div>`; }).join('');
+};
 
 function betCard(b) {
   const n = b.selections.length;
@@ -2660,22 +2717,21 @@ function betCard(b) {
     const L = betLine(x);
     const sc = x.score;
     const hw = sc && sc[0] > sc[1], aw = sc && sc[1] > sc[0];
-    return `<div class="bsel"><div class="row between" style="align-items:flex-start">${BALL}<div class="grow" style="min-width:0">
+    return `<div class="bsel ${isLiveSel(x) ? 'is-live' : ''}"><div class="row between" style="align-items:flex-start">${BALL}<div class="grow" style="min-width:0">
         <div class="pick ${x.status || ''}">${esc(L.pick)}</div><div class="mkt">${esc(L.market)}</div></div><b class="o">${fmtOdds(x.odds)}</b></div>
-      ${!x.status && x.league ? liveSlot(x.league, x) : ''}<div class="mbox"><div class="mdate">${esc(kickoff(x.date))}</div>
-        <div class="mscore"><span class="t ${sc && !hw ? 'dim' : ''}">${esc(x.home)}</span><span class="sc">${sc ? `${sc[0]} - ${sc[1]}${x.ot ? ` <small>${x.ot === 'SO' ? 'TAB' : 'Prol.'}</small>` : ''}` : '-'}</span><span class="t r ${sc && !aw ? 'dim' : ''}">${esc(x.away)}</span></div></div></div>`;
+      ${!x.status && x.league ? liveSlot(x.league, x).replace('<div class="live-slot', '<div data-keep="1" class="live-slot') : ''}<div class="mbox"><div class="mdate">${esc(kickoff(x.date))}</div>
+        <div class="mscore"><span class="t ${sc && !hw ? 'dim' : ''}">${esc(x.home)}</span><span class="sc">${sc ? `${sc[0]} - ${sc[1]}${x.ot ? ` <small>${x.ot === 'SO' ? 'TAB' : 'Prol.'}</small>` : ''}` : '-'}</span><span class="t r ${sc && !aw ? 'dim' : ''}">${esc(x.away)}</span></div>
+        ${x.goals?.length ? `<div class="mgoals"><div class="r">${scorerCol(x.goals, 'h')}</div><div>${scorerCol(x.goals, 'a')}</div></div>` : ''}</div></div>`;
   }).join('');
   return `<div class="bet">
     <div class="bet-head" data-toggle="${b.id}"><div><div class="bet-type">${type}</div>
-      <div class="bet-icons">${sels.map(x => ICONS[x.status] || ICONS.pending).join('')}<span class="chev ${open ? 'up' : ''}">⌄</span></div></div>${badge}</div>
+      <div class="bet-icons">${sels.map(selIcon).join('')}<span class="chev ${open ? 'up' : ''}">⌄</span></div></div>${badge}</div>
     ${open ? `<div class="bet-detail">${detail}
-      <div class="bet-actions">${b.status === 'pending' ? `<button data-mark="${b.id}:won">Marquer gagné</button><button data-mark="${b.id}:lost">Marquer perdu</button>` : ''}<button data-rm="${b.id}" class="rm">Supprimer</button></div></div>` : ''}
+      <div class="bet-actions">${b.betclic ? `<a href="${esc(b.betclic)}" target="_blank" rel="noopener">🔗 Mon pari Betclic</a>` : ''}<button data-bclink="${b.id}">${b.betclic ? 'Changer le lien Betclic' : '🔗 Lien Betclic'}</button>${b.status === 'pending' ? `<button data-mark="${b.id}:won">Marquer gagné</button><button data-mark="${b.id}:lost">Marquer perdu</button>` : ''}<button data-rm="${b.id}" class="rm">Supprimer</button></div></div>` : ''}
     <div class="bet-body">
       <div class="row between"><span class="lbl">Cote totale</span><span class="odd big">${fmtOdds(b.odds)}</span></div>
       <div class="row between"><span class="lbl">Mise</span><b>${money(b.stake)}</b></div>
       <div class="row between"><span class="lbl">${gainLabel}</span><b class="gain ${b.status === 'lost' ? 'lost' : ''}">${money(gain)}</b></div>
-      ${b.betclic ? `<a class="btn gray block" href="${esc(b.betclic)}" target="_blank" rel="noopener">🔗 Mon pari sur Betclic</a>` : ''}
-      <div class="row" style="gap:8px"><button class="btn gray grow" style="font-size:15px" data-bclink="${b.id}">${b.betclic ? 'Changer le lien' : '🔗 Coller lien Betclic'}</button><button class="btn gray grow" style="font-size:15px" data-bcopen="1">Ouvrir Betclic ↗</button></div>
       <button class="btn gray block" data-share="${b.id}"><svg viewBox="0 0 24 24" width="22" height="22"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4" stroke="#111" stroke-width="2"/></svg> Partager</button>
       ${b.status === 'pending' ? `<button class="btn black block" data-check="1">↻ Vérifier le résultat</button>` : `<button class="btn black block" data-again="${b.id}">⧉ Placer à nouveau</button>`}
     </div>
@@ -2747,7 +2803,9 @@ function viewSuivi() {
   // verification automatique des resultats (au plus toutes les 10 min)
   if (nPending && settlementDue() && Date.now() - lastAutoCheck > 5 * 60000) { lastAutoCheck = Date.now(); check(null); }
   clearTimeout(viewSuivi.timer);
-  viewSuivi.timer = setTimeout(() => { if (location.hash.startsWith('#/suivi')) viewSuivi(); }, 5 * 60000);
+  updateLive().catch(() => {});
+  const anyLive = bets.some(b => b.status === 'pending' && b.selections.some(isLiveSel));
+  viewSuivi.timer = setTimeout(() => { if (location.hash.startsWith('#/suivi')) viewSuivi(); }, (anyLive ? 1 : 5) * 60000);
 }
 
 // ---------- REGLAGES ----------
