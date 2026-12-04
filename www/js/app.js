@@ -2343,9 +2343,14 @@ async function chatAnswer(text) {
     if (await claudeReady()) return claudeAnswer(text);
     return chatGuide();
   }
-  const sp = parseSport(q) || 'foot';
+  const sportFavs = new Set(store.settings.favorites.filter(c => leagueByCode(c)?.sport));
+  const implicit = !parseSport(q) && sportFavs.size > 0;
+  const sp = parseSport(q) || (implicit ? 'mixte' : 'foot');
   const per = periodRange(q);
-  const top = await ensureTop(chatProgress, sp);
+  const top0 = await ensureTop(chatProgress, sp);
+  // sport non precise : football + seulement les ligues des autres sports cochees dans Reglages
+  const top = implicit ? { ...top0, entries: top0.entries.filter(e => !e.pred.sport || sportFavs.has(e.league)) } : top0;
+  const loadFail = (top0.failed || []).filter(c => leagueByCode(c)?.sport && (!implicit || sportFavs.has(c)));
   // questions de reflexion (pourquoi, est-ce que je peux, que penses-tu, conseille-moi...) : Dublé intelligent
   if (/\b(pourquoi|est.?ce que|que penses|qu en penses|tu penses|tu crois|dois.?je|je dois|je peux|puis.?je|peut.?on|conseille|explique|comment ca se fait|c est normal|tu ferais|tu me conseilles|vaut.?il|faut.?il|risque|strategie|gerer|bankroll|perdu|perdre)\b/.test(q)
       && !Q.subs && !(Q.intent === 'coupon' && (Q.n || Q.target)) && await claudeReady()) {
@@ -2390,7 +2395,7 @@ async function chatAnswer(text) {
       + `<button class="btn sm block" data-chatadd="${id}">＋ Les ajouter au coupon</button><div class="small muted">Un coupon des ${Math.min(list.length, Q.n || 3)} premiers aurait ${pct(both, 1)} de chances de passer : les paris sur les joueurs, c'est risqué.</div>`
       + chipsHtml(['Qui va marquer ?', 'Les meilleurs passeurs', 'Les joueurs décisifs'].filter(t => !(mode === 'g' && /marquer/.test(t) || mode === 'a' && /passeurs/.test(t) || mode === 'd' && /décisifs/.test(t))));
   }
-  if (Q.intent === 'coupon') return chatCoupon(Q, all, per, sp, now);
+  if (Q.intent === 'coupon') return chatCoupon(Q, all, per, sp, now, loadFail);
   let range = per || { from: now, to: now + 2 * DAY, label: 'dans les 48 h' };
   let entries = all.filter(e => e.fixture.date >= range.from && e.fixture.date < range.to);
   const sportTxt = sp !== 'foot' ? ` (${SPORT_NAME[sp]})` : '';
@@ -2398,6 +2403,7 @@ async function chatAnswer(text) {
   if (!entries.length) {
     const wide = { from: now, to: now + 7 * DAY, label: 'sur les 7 prochains jours' };
     const e7 = all.filter(e => e.fixture.date >= wide.from && e.fixture.date < wide.to);
+    if (!e7.length && loadFail.length) return loadFailMsg(loadFail);
     if (!e7.length) return cantDo(`te répondre : il n'y a aucun match à venir${sportTxt} dans tes championnats pour l'instant.`,
       `d'ajouter des championnats dans ⚙️ Réglages, ou de regarder un autre sport :` + chipsHtml(['Pronos NBA demain', 'Pronos hockey', 'Les paris les plus sûrs en mixte']));
     pre = cantDo(`te répondre ${esc(range.label)} : il n'y a aucun match${sportTxt} à ce moment-là.`, `les matchs ${wide.label} :`);
@@ -2540,7 +2546,9 @@ function chatFallback(all) {
  * Coupon demande a Dublé (1 = pari simple, jusqu'a 30 selections). S'il manque des matchs, on elargit
  * la periode (48 h -> 3 jours -> 7 jours -> tout) et on annonce le nombre maximal disponible.
  */
-function chatCoupon(Q, all, per, sp, now) {
+const loadFailMsg = (codes) => cantDo(`charger les matchs ${codes.map(c => (leagueByCode(c)?.flag || '') + ' ' + (leagueByCode(c)?.name || c)).join(', ')} pour l'instant : la source des données (ESPN) ne répond pas ou ta connexion est trop lente.`,
+  'de réessayer dans quelques minutes, ou de demander du football :' + chipsHtml(['Combiné de 5 matchs ce week-end', 'Les paris les plus sûrs']));
+function chatCoupon(Q, all, per, sp, now, failedSport = []) {
   // gratuit : coupons de 5 matchs au plus, le reste en Premium
   const want = Q.nAsked || Q.n || 0;
   if (!PREM.isPremium() && want > PREM.FREE.creatorMax) {
@@ -2579,8 +2587,9 @@ function chatCoupon(Q, all, per, sp, now) {
   if (!best || !best.count) {
     if (creatorMode && !Q.relaxed) { // criteres trop stricts : on assouplit et on le dit
       const alt = { ...Q, markets: Q.markets === '1n2' ? 'dc' : Q.markets, minOdds: 1, relaxed: true };
-      return cantDo(`te faire ce coupon avec ces critères${Q.minOdds ? ` (cote ≥ ${fmtOdds(Q.minOdds)})` : ''} : aucun match ne les remplit${sportTxt}.`, 'cette version sans cote minimum :') + chatCoupon(alt, all, per, sp, now);
+      return cantDo(`te faire ce coupon avec ces critères${Q.minOdds ? ` (cote ≥ ${fmtOdds(Q.minOdds)})` : ''} : aucun match ne les remplit${sportTxt}.`, 'cette version sans cote minimum :') + chatCoupon(alt, all, per, sp, now, failedSport);
     }
+    if (failedSport?.length) return loadFailMsg(failedSport);
     return cantDo(`te faire ce coupon : il n'y a aucun match à venir${sportTxt} dans tes championnats pour l'instant.`,
       `d'ajouter des championnats dans ⚙️ Réglages, ou un autre sport :` + chipsHtml(['Combiné de 5 en mixte', 'Pronos NBA demain', 'Pronos hockey']));
   }
@@ -3192,7 +3201,8 @@ function openSettings() {
     <label class="row small" style="gap:8px;font-weight:600;margin:4px 0 10px"><input type="checkbox" id="s-claude" ${claudeOn() ? 'checked' : ''}> 🧠 Dublé intelligent : les questions libres sont confiées à Claude (si le relais est branché)</label>
     <div class="grid2"><button class="btn secondary" id="s-vtest">▶ Tester la voix</button>${nativeTTS() ? '<button class="btn secondary" id="s-vinst">Installer des voix</button>' : ''}</div>
     <h3>Mes championnats</h3>
-    <div class="chips" style="flex-wrap:wrap">${LEAGUES.filter(l => l.sport !== 'hockey').map(l => `<button class="chip ${s.favorites.includes(l.code) ? 'on' : ''}" data-fav="${l.code}">${l.flag} ${esc(l.name)}</button>`).join('')}</div>
+    <div class="small muted" style="margin-bottom:4px">🏒 NHL, 🏀 NBA ou 🎾 tennis cochés : Dublé les mélange au football dans ses coupons quand tu ne précises pas de sport.</div>
+    <div class="chips" style="flex-wrap:wrap">${LEAGUES.map(l => `<button class="chip ${s.favorites.includes(l.code) ? 'on' : ''}" data-fav="${l.code}">${l.flag} ${esc(l.name)}</button>`).join('')}</div>
     <button class="btn block mt" id="s-save">Enregistrer</button>
     <div class="grid2 mt"><button class="btn secondary" id="s-cache">Vider le cache</button><button class="btn secondary" id="s-reset">Réglages par défaut</button></div>
     <h3>Diagnostic</h3>

@@ -92,12 +92,25 @@ export async function loadHockey(lg, deps, force = false) {
       throw e;
     }
   }));
+  // matchs a venir : petite requete separee (10 jours), pour ne pas dependre du gros fichier du mois
+  const ymd = (t) => new Date(t).toISOString().slice(0, 10).replace(/-/g, '');
+  parts.push(...await Promise.allSettled([(async () => {
+    const key = `hk_${lg.code}_next`, c = deps.cacheGet(key);
+    if (c && c.data?.length && !force && Date.now() - c.t < 15 * 60000) return c.data;
+    try {
+      const json = JSON.parse(await deps.fetchText(`${ESPN_HK}/${lg.hockey}/scoreboard?dates=${ymd(Date.now() - DAY)}-${ymd(Date.now() + 10 * DAY)}&limit=300`, 20000));
+      const list = (json.events || []).map(e => normalizeHockeyEvent(e, lg.code)).filter(Boolean);
+      deps.cacheSet(key, list);
+      return list;
+    } catch (e) { if (c?.data) return c.data; throw e; }
+  })()]));
   const ok = parts.filter(p => p.status === 'fulfilled');
   if (!ok.length) throw new Error('Données hockey indisponibles. Vérifie ta connexion.');
   if (ok.length < parts.length) stale = true;
   const all = ok.flatMap(p => p.value);
-  const seen = new Set();
-  const uniq = all.filter(m => (seen.has(m.id) ? false : seen.add(m.id)));
+  const byId = new Map();
+  all.forEach(m => byId.set(m.id, m)); // la requete des 10 jours (la plus recente) passe en dernier
+  const uniq = [...byId.values()];
   const t = Date.now();
   const results = uniq.filter(m => Number.isFinite(m.hg)).sort((a, b) => a.date - b.date);
   const fixtures = uniq.filter(m => !Number.isFinite(m.hg) && m.date > t - 3 * 3600000 && m.date < t + 10 * DAY).sort((a, b) => a.date - b.date);
