@@ -13,6 +13,7 @@ import { parseQuery, parseSport, periodRange, glossaryFor, findFixture, GLOSSARY
 import { parseCouponText, rebuildCoupon, RECOUPON_MIN_ODDS, favSideOk } from './recoupon.js';
 import { buildPdfCoupon, pdfStats, couponStatus, paidOdds, PDF_STAKE, PDF_LEGS, PDF_MIN_P, PDF_MIN_ODDS } from './pdf.js';
 import { buildWeekendCoupons, weekendStats, WE_STAKE } from './weekend.js';
+import { ruleFor, regleCoupons } from './regle.js';
 import * as PREM from './premium.js';
 import { cardModel, expectedCards, cornerModel, expectedCorners, buildEngine, jointProb, legProbs, autoCombi, COMBI_PROFILES, COMBI_MARGIN, settleCombi, legLabel } from './mycombi.js';
 
@@ -194,11 +195,11 @@ function refitAll() {
 }
 
 // ---------- routeur ----------
-const routes = { premium: viewPremium, matchs: viewMatchs, match: viewMatch, top: viewTop, analyse: viewAnalyse, coupon: viewCoupon, suivi: viewSuivi, chat: viewChat, pdf: viewPdf, weekend: viewWeekend };
+const routes = { premium: viewPremium, matchs: viewMatchs, match: viewMatch, top: viewTop, analyse: viewAnalyse, coupon: viewCoupon, suivi: viewSuivi, chat: viewChat, pdf: viewPdf, weekend: viewWeekend, regle: viewRegle };
 async function route() {
   const parts = (location.hash.replace(/^#\/?/, '') || 'chat').split('/').map(decodeURIComponent);
   const name = routes[parts[0]] ? parts[0] : 'chat'; // Dublé est la page d'accueil
-  const tab = name === 'match' ? 'matchs' : (name === 'pdf' || name === 'weekend') ? 'top' : name;
+  const tab = name === 'match' ? 'matchs' : (name === 'pdf' || name === 'weekend' || name === 'regle') ? 'top' : name;
   renderSportBar(['matchs', 'top', 'analyse'].includes(name), name === 'top');
   document.querySelectorAll('.tabbar a').forEach(a => a.classList.toggle('active', a.dataset.tab === tab));
   window.scrollTo(0, 0);
@@ -924,6 +925,7 @@ async function ensureTopNow(onProgress, ts) {
 async function viewTop() {
   const ranges = [[1, "Aujourd'hui"], [2, '48 h'], [3, '3 jours'], [7, '7 jours']];
   $view.innerHTML = `<h2 class="row" style="gap:8px"><span class="robot-big">${ROBOT}</span> Sélections de l'IA</h2>
+    <a href="#/regle" class="card pdf-banner">🧭 <b>Double chance ou pas de nul ?</b><span class="small muted"> · la bonne protection pour chaque match</span> ›</a>
     <a href="#/weekend" class="card pdf-banner">🗓️ <b>Coupons du week-end</b><span class="small muted"> · Safe, Standard, Ambitieux, Millionnaire, avec l'historique</span> ›</a>
     <a href="#/pdf" class="card pdf-banner">👨‍👧 <b>Coupon du père de famille</b><span class="small muted"> · le coupon du jour pour tous, avec l'historique des résultats</span> ›</a>
     <div class="chips">${ranges.map(([d, l]) => `<button class="chip ${state.topRange === d ? 'on' : ''}" data-range="${d}">${l}</button>`).join('')}</div>
@@ -2327,6 +2329,7 @@ async function chatRecoupon(legs) {
 
 async function chatAnswer(text) {
   if (/p[eè]re de famille|coupon du jour/i.test(text)) return chatPdf();
+  if (/double chance ou (pas de )?nul|pas de nul ou double chance|r[eè]gle (dc|double chance|12)|1x ou 12|12 ou 1x/i.test(text)) return '🧭 Pour chaque match, je choisis entre la double chance du favori et « pas de nul » selon notre étude sur 24 373 matchs : <a href="#/regle">ouvrir la rubrique</a>.';
   if (/coupons? (du|de ce|ce) (week.?end|we)\b|coupons? week.?end/i.test(text)) return chatWeekend();
   const legs = parseCouponText(text);
   if (legs) { state.wiz = null; return chatRecoupon(legs); }
@@ -2981,6 +2984,43 @@ async function chatPdf() {
 // Appels de la tache automatique du site (scripts/pdf-coupon.mjs, navigateur sans ecran)
 window.__pdfBuild = async (now) => { const top = await ensureTop(null, 'foot'); return buildPdfCoupon(top.entries, now ?? Date.now()); };
 window.__pdfSettle = async (sels) => { await settleSels(sels); return sels; };
+
+// ---------- REGLE « DOUBLE CHANCE DU FAVORI OU PAS DE NUL » ----------
+const REGLE_TABLE = [['80 % et plus', '17,7 %', '9,8 %', '1X / X2 (passe 90 %)'], ['70-80 %', '24,7 %', '19,4 %', '1X / X2 (passe 81 %)'], ['55-70 %', '~26-29 %', '~26-29 %', 'les deux se valent'], ['50-55 % (serré)', '29,2 %', '33,8 %', '12 « pas de nul » (passe 71 %)']];
+async function viewRegle() {
+  const days = state.regleDays ||= 3;
+  $view.innerHTML = `<h2>🧭 Double chance ou pas de nul ?</h2>
+    <div class="card small"><b>La règle</b> (étude sur 24 373 matchs de 20 championnats, 2020-2025) :
+      <table class="small" style="width:100%;margin:6px 0;border-collapse:collapse">${'<tr><th align="left">Favori</th><th>Nul</th><th>Défaite fav.</th><th align="left">Meilleur choix</th></tr>' + REGLE_TABLE.map(r => `<tr style="border-top:1px solid var(--line,#eee)"><td>${r[0]}</td><td align="center">${r[1]}</td><td align="center">${r[2]}</td><td><b>${r[3]}</b></td></tr>`).join('')}</table>
+      • Vrai favori : il fait plus souvent nul qu'il ne perd → <b>double chance du favori</b>.<br>• Match serré : l'outsider gagne plus souvent qu'il ne fait nul → <b>pas de nul (12)</b>.<br>• Championnats à 2,9 buts ou plus par match : moins de nuls, « pas de nul » y marche mieux.
+      <div class="muted" style="margin-top:6px">Ci-dessous, l'IA applique la règle à chaque match avec ses propres probabilités : nul contre défaite du favori. « Cote mini » = cote en dessous de laquelle le pari perd de l'argent à la longue : compare avec ton bookmaker.</div></div>
+    <div class="chips">${[[1, "Aujourd'hui"], [3, '3 jours'], [7, '7 jours']].map(([d, l]) => `<button class="chip ${days === d ? 'on' : ''}" data-rdays="${d}">${l}</button>`).join('')}</div>
+    <div id="regc">${loader('Application de la règle aux matchs...')}</div>`;
+  $view.querySelectorAll('[data-rdays]').forEach(b => b.onclick = () => { state.regleDays = +b.dataset.rdays; viewRegle(); });
+  const top = await ensureTop(null, 'foot');
+  const el = document.getElementById('regc'); if (!el) return;
+  const now = Date.now() + 5 * 60000, end = days === 1 ? new Date().setHours(23, 59, 59, 999) : now + days * DAY;
+  const rules = top.entries.filter(e => !e.pred.sport && e.fixture.date > now && e.fixture.date <= end && e.pred.matrix).map(ruleFor).filter(Boolean);
+  if (!rules.length) { el.innerHTML = `<div class="card">Aucun match à venir sur cette période.</div>`; return; }
+  const toCand = (r) => ({ key: r.e.key, league: r.e.league, fixture: r.e.fixture, pred: r.e.pred, market: { id: r.market.id, label: r.market.label, p: r.market.p }, odds: r.odds, estimated: r.estimated });
+  const row = (r) => { const lg = leagueByCode(r.e.league) || { flag: '⚽' }; const val = !r.estimated && r.odds >= r.minOdds;
+    return `<div class="sel" data-open="${esc(r.e.league + '§' + r.e.key)}"><div class="grow" style="min-width:0"><div class="small muted ellipsis">${lg.flag} ${esc(short(r.e.fixture.home))} - ${esc(short(r.e.fixture.away))} · ${esc(dayLabel(r.e.fixture.date))} ${tFmt.format(new Date(r.e.fixture.date))}</div>
+      <div class="ellipsis">${r.choice === 'dc' ? '🛡️' : '⚔️'} <b>${esc(r.market.label)}</b>${r.close ? ' <span class="small muted">(les deux se valent)</span>' : ''}</div>
+      <div class="small muted">Nul ${pct(r.pX)} · défaite du favori ${pct(r.loss)} · cote mini ${fmtOdds(r.minOdds)}${val ? ' · ✅ cote au-dessus' : ''}</div></div>
+      <div style="text-align:right;flex:none"><span class="odd">${r.estimated ? '~' : ''}${fmtOdds(r.odds)}</span><div class="small muted">${pct(r.market.p)}</div></div></div>`; };
+  const cps = regleCoupons(rules);
+  let h = '<h3>🎫 Coupons de la règle</h3>';
+  h += cps.length ? cps.map(c => `<div class="card"><div class="row" style="justify-content:space-between"><b>${esc(c.name)}</b><span>${c.legs.some(r => r.estimated) ? '~' : ''}${fmtOdds(c.odds)} · ${pct(c.p)}</span></div>${c.legs.map(row).join('')}
+      <div class="small muted">Seuls les paris à une cote d'au moins 1,20 entrent dans ces coupons. Cote totale mini pour être rentable : ${fmtOdds(c.minOdds)}</div><button class="btn block mt" data-ruse="${c.id}">＋ Mettre ce coupon dans mon coupon</button></div>`).join('')
+    : `<div class="card small">Pas assez de matchs pour composer les coupons de la règle sur cette période.</div>`;
+  const dc = rules.filter(r => r.choice === 'dc').sort((a, b) => b.market.p - a.market.p), nd = rules.filter(r => r.choice === '12').sort((a, b) => b.market.p - a.market.p);
+  h += `<h3>🛡️ Double chance du favori (${dc.length})</h3><div class="card">${dc.slice(0, 15).map(row).join('') || '<div class="small muted">Aucun</div>'}</div>`;
+  h += `<h3>⚔️ Pas de nul (${nd.length})</h3><div class="card">${nd.slice(0, 15).map(row).join('') || '<div class="small muted">Aucun</div>'}</div>`;
+  h += `<div class="small muted">Limite : l'étude ne disposait pas des cotes historiques des bookmakers. Elle dit quel pari passe le plus souvent, pas lequel rapporte le plus. Aucun pari n'est sûr à 100 %.</div>`;
+  el.innerHTML = h;
+  el.querySelectorAll('[data-open]').forEach(d => d.onclick = (ev) => { if (ev.target.closest('button')) return; const [code, k] = d.dataset.open.split('§'); const idx = state.leagues[code]?.data.fixtures.findIndex(f => matchKey(code, f) === k); if (idx >= 0) location.hash = `#/match/${code}/${idx}`; });
+  el.querySelectorAll('[data-ruse]').forEach(b => b.onclick = () => { const c = cps.find(x => x.id === b.dataset.ruse); store.saveCoupon(c.legs.map(r => toSelection(toCand(r)))); updateBadge(); location.hash = '#/coupon'; });
+}
 
 // ---------- COUPONS DU WEEK-END (memes coupons pour tous, publies le vendredi soir) ----------
 const WE_PROFILES = { safe: ['🛡️', 'Safe', 'cote ~2'], standard: ['⚖️', 'Standard', 'cote ~4'], ambitieux: ['🚀', 'Ambitieux', 'cote ~12'], millionnaire: ['💎', 'Millionnaire', 'cote ~60'] };
