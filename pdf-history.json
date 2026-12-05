@@ -4,5 +4,50 @@
   "createdAt": "2026-12-04T19:45:33.696Z",
   "none": true,
   "candidates": 0
+ },
+ {
+  "day": "2026-12-05",
+  "createdAt": "2026-12-05T11:47:55.845Z",
+  "legs": [
+   {
+    "key": "E0|Chelsea|Liverpool|2026-12-05",
+    "league": "E0",
+    "home": "Chelsea",
+    "away": "Liverpool",
+    "date": 1796473800000,
+    "marketId": "12",
+    "label": "Chelsea ou Liverpool (pas de nul)",
+    "p": 0.7522957485414818,
+    "odds": 1.25,
+    "estimated": false
+   },
+   {
+    "key": "SP1|Santander|La Coruna|2026-12-05",
+    "league": "SP1",
+    "home": "Santander",
+    "away": "La Coruna",
+    "date": 1796475600000,
+    "marketId": "12",
+    "label": "Santander ou La Coruna (pas de nul)",
+    "p": 0.7552621394940647,
+    "odds": 1.26,
+    "estimated": false
+   },
+   {
+    "key": "SP1|Vallecano|Levante|2026-12-05",
+    "league": "SP1",
+    "home": "Vallecano",
+    "away": "Levante",
+    "date": 1796483700000,
+    "marketId": "12",
+    "label": "Vallecano ou Levante (pas de nul)",
+    "p": 0.7550480024102467,
+    "odds": 1.25,
+    "estimated": false
+   }
+  ],
+  "odds": 1.97,
+  "p": 0.4290035489479659,
+  "status": "pending"
  }
 ]
