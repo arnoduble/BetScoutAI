@@ -9,8 +9,13 @@ export const WE_STAKE = 1000;
 const DAY = 86400000;
 
 /** Week-end visé à l'instant t : du vendredi 18 h au samedi 12 h, c'est le week-end en cours. Renvoie null sinon. */
-export function weekendWindow(t) {
+export function weekendWindow(t, force = false) {
   const d = new Date(t), dow = d.getUTCDay(), h = d.getUTCHours();
+  // force : publication manuelle en retard (samedi apres-midi ou dimanche), seulement les matchs pas encore commences
+  if (force && (dow === 6 || dow === 0)) {
+    const sat = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() - (dow === 0 ? 1 : 0));
+    return { key: new Date(sat).toISOString().slice(0, 10), from: sat, to: sat + 2 * DAY - 1 };
+  }
   const ok = (dow === 5 && h >= WE_HOUR_UTC) || (dow === 6 && h < 12);
   if (!ok) return null;
   const sat = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + (dow === 5 ? 1 : 0)));
@@ -21,8 +26,8 @@ export function weekendWindow(t) {
 const legOf = (c) => ({ key: c.key, league: c.league, home: c.fixture.home, away: c.fixture.away, date: c.fixture.date, marketId: c.market.id, label: c.market.label, p: c.market.p, odds: Math.round(c.odds * 100) / 100, estimated: !!c.estimated });
 
 /** Les 4 coupons du week-end (football uniquement). */
-export function buildWeekendCoupons(entries, now = Date.now()) {
-  const w = weekendWindow(now);
+export function buildWeekendCoupons(entries, now = Date.now(), force = false) {
+  const w = weekendWindow(now, force);
   if (!w) return null;
   const ents = entries.filter(e => !e.pred?.sport && e.fixture.date > now + 30 * 60000 && e.fixture.date >= w.from && e.fixture.date <= w.to);
   const cands = candidates(ents);

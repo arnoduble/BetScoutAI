@@ -25,7 +25,8 @@ const allCoupons = () => [...history.filter(c => !c.none), ...weHistory.flatMap(
 const due = (l) => !l.status && now - l.date > 110 * 60000;
 const needSettle = allCoupons().some(c => c.legs.some(due));
 const needBuild = new Date(now).getUTCHours() >= PDF_HOUR_UTC && !history.some(c => c.day === dayKey(now));
-const win = weekendWindow(now);
+const force = process.env.WE_FORCE === '1'; // publication manuelle en retard du week-end en cours
+const win = weekendWindow(now, force);
 const needWeekend = !!win && !weHistory.some(h => h.weekend === win.key);
 if (!needSettle && !needBuild && !needWeekend) { console.log('Coupons : rien à faire.'); process.exit(0); }
 
@@ -62,7 +63,7 @@ try {
     }
   }
   if (needWeekend) {
-    const built = await page.evaluate((t) => window.__weekendBuild(t), now);
+    const built = await page.evaluate((a) => window.__weekendBuild(a[0], a[1]), [now, force]);
     if (addWeekendIfDue(weHistory, built)) {
       changed = true;
       console.log(`Coupons du week-end ${built.weekend} : ` + built.coupons.map(c => `${c.profile} ${c.none ? 'aucun' : '@' + c.odds + ' (' + c.legs.length + ' matchs)'}`).join(' | '));

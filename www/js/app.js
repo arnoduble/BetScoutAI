@@ -3063,7 +3063,7 @@ async function announceCoupons() {
   return true;
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) announceCoupons().catch(() => {}); });
-window.__weekendBuild = async (now) => { const top = await ensureTop(null, 'foot'); return buildWeekendCoupons(top.entries, now ?? Date.now()); };
+window.__weekendBuild = async (now, force) => { const top = await ensureTop(null, 'foot'); return buildWeekendCoupons(top.entries, now ?? Date.now(), !!force); };
 
 // ---------- SUIVI ----------
 function betStatus(b) {

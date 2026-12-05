@@ -18,6 +18,11 @@ on:
     - cron: '59 18 * * 5'
     - cron: '21 19 * * 5'
   workflow_dispatch:
+    inputs:
+      weekend_force:
+        description: 'Publier tout de suite les coupons du week-end en cours (en retard)'
+        type: boolean
+        default: false
 
 permissions:
   contents: write   # historique du coupon du pere de famille (branche pdf-history)
@@ -73,7 +78,7 @@ jobs:
         run: |
           npm i --no-save --no-package-lock playwright-core@1 >/dev/null 2>&1 || true
           [ -f pdfh/weekend-history.json ] || echo '[]' > pdfh/weekend-history.json
-          node scripts/pdf-coupon.mjs site pdfh/pdf-history.json pdfh/weekend-history.json || echo "Coupon du pere de famille : echec, nouvel essai au prochain passage"
+          WE_FORCE=${{ inputs.weekend_force && '1' || '0' }} node scripts/pdf-coupon.mjs site pdfh/pdf-history.json pdfh/weekend-history.json || echo "Coupon du pere de famille : echec, nouvel essai au prochain passage"
           cp pdfh/pdf-history.json site/data/pdf-history.json
           cp pdfh/weekend-history.json site/data/weekend-history.json
           cd pdfh
