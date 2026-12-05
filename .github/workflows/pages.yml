@@ -7,6 +7,16 @@ on:
     branches: [main]
   schedule:
     - cron: '17 */3 * * *'   # toutes les 3 heures
+    # rattrapages du coupon du pere de famille (GitHub saute ou retarde souvent les taches programmees)
+    - cron: '41 8 * * *'
+    - cron: '3 9 * * *'
+    - cron: '29 9 * * *'
+    - cron: '53 9 * * *'
+    # coupons du week-end : vendredi a partir de 18 h
+    - cron: '7 18 * * 5'
+    - cron: '33 18 * * 5'
+    - cron: '59 18 * * 5'
+    - cron: '21 19 * * 5'
   workflow_dispatch:
 
 permissions:
@@ -62,13 +72,15 @@ jobs:
       - name: Coupon du pere de famille (publication a 9 h + reglement des resultats)
         run: |
           npm i --no-save --no-package-lock playwright-core@1 >/dev/null 2>&1 || true
-          node scripts/pdf-coupon.mjs site pdfh/pdf-history.json || echo "Coupon du pere de famille : echec, nouvel essai au prochain passage"
+          [ -f pdfh/weekend-history.json ] || echo '[]' > pdfh/weekend-history.json
+          node scripts/pdf-coupon.mjs site pdfh/pdf-history.json pdfh/weekend-history.json || echo "Coupon du pere de famille : echec, nouvel essai au prochain passage"
           cp pdfh/pdf-history.json site/data/pdf-history.json
+          cp pdfh/weekend-history.json site/data/weekend-history.json
           cd pdfh
-          if ! git diff --quiet; then
+          if [ -n "$(git status --porcelain)" ]; then
             git config user.name "BetBot"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git commit -qam "Coupon du pere de famille $(date -u '+%F %H:%M') UTC [skip ci]"
+            git add -A && git commit -qm "Coupons (pere de famille / week-end) $(date -u '+%F %H:%M') UTC [skip ci]"
             git push -q origin HEAD:pdf-history
           fi
 

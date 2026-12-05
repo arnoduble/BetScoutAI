@@ -4,22 +4,30 @@
 // Le calcul se fait avec le code de l'appli elle-même (navigateur sans écran), pour que le coupon
 // soit exactement celui que l'appli proposerait.
 //
-// Usage : node scripts/pdf-coupon.mjs <dossier du site> <fichier historique>
+// + les coupons du week-end (Safe, Standard, Ambitieux, Millionnaire), publiés le vendredi à partir de 18 h.
+//
+// Usage : node scripts/pdf-coupon.mjs <dossier du site> <historique père de famille> <historique week-end>
 import fs from 'node:fs';
 import path from 'node:path';
 import http from 'node:http';
 import { chromium } from 'playwright-core';
 import { addTodayIfDue, couponStatus, dayKey, PDF_HOUR_UTC } from '../www/js/pdf.js';
+import { weekendWindow, addWeekendIfDue } from '../www/js/weekend.js';
 
-const [siteDir = 'site', histFile = 'pdf-history.json'] = process.argv.slice(2);
+const [siteDir = 'site', histFile = 'pdf-history.json', weFile = 'weekend-history.json'] = process.argv.slice(2);
 const CHROME = process.env.CHROME_PATH || '/usr/bin/google-chrome';
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.csv': 'text/csv', '.jpg': 'image/jpeg', '.png': 'image/png', '.webmanifest': 'application/manifest+json', '.svg': 'image/svg+xml' };
 
 const history = fs.existsSync(histFile) ? JSON.parse(fs.readFileSync(histFile, 'utf8')) : [];
+const weHistory = fs.existsSync(weFile) ? JSON.parse(fs.readFileSync(weFile, 'utf8')) : [];
 const now = Number(process.env.PDF_NOW) || Date.now(); // PDF_NOW : tests uniquement
-const needSettle = history.some(c => !c.none && c.legs.some(l => !l.status && now - l.date > 110 * 60000));
+const allCoupons = () => [...history.filter(c => !c.none), ...weHistory.flatMap(h => h.coupons).filter(c => !c.none)];
+const due = (l) => !l.status && now - l.date > 110 * 60000;
+const needSettle = allCoupons().some(c => c.legs.some(due));
 const needBuild = new Date(now).getUTCHours() >= PDF_HOUR_UTC && !history.some(c => c.day === dayKey(now));
-if (!needSettle && !needBuild) { console.log('Coupon du père de famille : rien à faire.'); process.exit(0); }
+const win = weekendWindow(now);
+const needWeekend = !!win && !weHistory.some(h => h.weekend === win.key);
+if (!needSettle && !needBuild && !needWeekend) { console.log('Coupons : rien à faire.'); process.exit(0); }
 
 // petit serveur local pour le site
 const root = path.resolve(siteDir);
@@ -40,10 +48,10 @@ try {
   await page.waitForFunction(() => typeof window.__pdfBuild === 'function', null, { timeout: 60000 });
 
   if (needSettle) {
-    const legs = history.filter(c => !c.none).flatMap(c => c.legs).filter(l => !l.status && now - l.date > 110 * 60000);
+    const legs = allCoupons().flatMap(c => c.legs).filter(due);
     const done = await page.evaluate((s) => window.__pdfSettle(s), legs.map(l => ({ league: l.league, home: l.home, away: l.away, date: l.date, marketId: l.marketId })));
     done.forEach((d, i) => { if (d.status) { legs[i].status = d.status; legs[i].score = d.score; changed = true; } });
-    for (const c of history) if (!c.none) { const st = couponStatus(c); if (st !== c.status) { c.status = st; changed = true; } }
+    for (const c of allCoupons()) { const st = couponStatus(c); if (st !== c.status) { c.status = st; changed = true; } }
     console.log(`Réglage : ${done.filter(d => d.status).length}/${legs.length} ligne(s) réglée(s).`);
   }
   if (needBuild) {
@@ -53,9 +61,16 @@ try {
       console.log(coupon.none ? `Pas de coupon aujourd'hui (${coupon.candidates} match(s) éligible(s)).` : `Coupon du ${coupon.day} : ${coupon.legs.map(l => `${l.home}-${l.away} ${l.label} @${l.odds}`).join(' | ')} -> @${coupon.odds}`);
     }
   }
+  if (needWeekend) {
+    const built = await page.evaluate((t) => window.__weekendBuild(t), now);
+    if (addWeekendIfDue(weHistory, built)) {
+      changed = true;
+      console.log(`Coupons du week-end ${built.weekend} : ` + built.coupons.map(c => `${c.profile} ${c.none ? 'aucun' : '@' + c.odds + ' (' + c.legs.length + ' matchs)'}`).join(' | '));
+    }
+  }
 } finally {
   await browser.close();
   server.close();
 }
-if (changed) fs.writeFileSync(histFile, JSON.stringify(history, null, 1));
+if (changed) { fs.writeFileSync(histFile, JSON.stringify(history, null, 1)); fs.writeFileSync(weFile, JSON.stringify(weHistory, null, 1)); }
 console.log(changed ? 'Historique mis à jour.' : 'Historique inchangé.');

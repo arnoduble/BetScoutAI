@@ -12,6 +12,7 @@ import { systemStats, systemReturn, montanteCoupon, montantePlan } from './syste
 import { parseQuery, parseSport, periodRange, glossaryFor, findFixture, GLOSSARY, GUIDE, parseAnswer } from './chat.js';
 import { parseCouponText, rebuildCoupon, RECOUPON_MIN_ODDS, favSideOk } from './recoupon.js';
 import { buildPdfCoupon, pdfStats, couponStatus, paidOdds, PDF_STAKE, PDF_LEGS, PDF_MIN_P, PDF_MIN_ODDS } from './pdf.js';
+import { buildWeekendCoupons, weekendStats, WE_STAKE } from './weekend.js';
 import * as PREM from './premium.js';
 import { cardModel, expectedCards, cornerModel, expectedCorners, buildEngine, jointProb, legProbs, autoCombi, COMBI_PROFILES, COMBI_MARGIN, settleCombi, legLabel } from './mycombi.js';
 
@@ -193,11 +194,11 @@ function refitAll() {
 }
 
 // ---------- routeur ----------
-const routes = { premium: viewPremium, matchs: viewMatchs, match: viewMatch, top: viewTop, analyse: viewAnalyse, coupon: viewCoupon, suivi: viewSuivi, chat: viewChat, pdf: viewPdf };
+const routes = { premium: viewPremium, matchs: viewMatchs, match: viewMatch, top: viewTop, analyse: viewAnalyse, coupon: viewCoupon, suivi: viewSuivi, chat: viewChat, pdf: viewPdf, weekend: viewWeekend };
 async function route() {
   const parts = (location.hash.replace(/^#\/?/, '') || 'chat').split('/').map(decodeURIComponent);
   const name = routes[parts[0]] ? parts[0] : 'chat'; // Dublé est la page d'accueil
-  const tab = name === 'match' ? 'matchs' : name === 'pdf' ? 'top' : name;
+  const tab = name === 'match' ? 'matchs' : (name === 'pdf' || name === 'weekend') ? 'top' : name;
   renderSportBar(['matchs', 'top', 'analyse'].includes(name), name === 'top');
   document.querySelectorAll('.tabbar a').forEach(a => a.classList.toggle('active', a.dataset.tab === tab));
   window.scrollTo(0, 0);
@@ -923,6 +924,7 @@ async function ensureTopNow(onProgress, ts) {
 async function viewTop() {
   const ranges = [[1, "Aujourd'hui"], [2, '48 h'], [3, '3 jours'], [7, '7 jours']];
   $view.innerHTML = `<h2 class="row" style="gap:8px"><span class="robot-big">${ROBOT}</span> Sélections de l'IA</h2>
+    <a href="#/weekend" class="card pdf-banner">🗓️ <b>Coupons du week-end</b><span class="small muted"> · Safe, Standard, Ambitieux, Millionnaire, avec l'historique</span> ›</a>
     <a href="#/pdf" class="card pdf-banner">👨‍👧 <b>Coupon du père de famille</b><span class="small muted"> · le coupon du jour pour tous, avec l'historique des résultats</span> ›</a>
     <div class="chips">${ranges.map(([d, l]) => `<button class="chip ${state.topRange === d ? 'on' : ''}" data-range="${d}">${l}</button>`).join('')}</div>
     <div class="seg scroll">${[['createur', '🛠️ Créer mon coupon'], ['1n2', '1N2'], ['buteurs', '⚽ Buteurs & passeurs'], ['tipster', `${ROBOT} Tipster IA`], ['c10', 'C10'], ['btts', 'BTTS'], ['pieges', '⚠️ Pièges'], ['coupons', 'Coupons IA'], ['synthese', 'Synthèse'], ['montante', 'Montante'], ['mycombi', 'MyCombi'], ['safe', 'Plus sûrs'], ['value', 'Value']].map(([k, l]) => `<button data-tt="${k}" class="${state.topTab === k ? 'on' : ''}">${l}${PREMIUM_TABS.has(k) && !PREM.isPremium() ? ' 🔒' : ''}</button>`).join('')}</div>
@@ -2325,6 +2327,7 @@ async function chatRecoupon(legs) {
 
 async function chatAnswer(text) {
   if (/p[eè]re de famille|coupon du jour/i.test(text)) return chatPdf();
+  if (/coupons? (du|de ce|ce) (week.?end|we)\b|coupons? week.?end/i.test(text)) return chatWeekend();
   const legs = parseCouponText(text);
   if (legs) { state.wiz = null; return chatRecoupon(legs); }
   if (state.wiz) { const r = await wizardStep(text); if (r != null) return r; state.wiz = null; }
@@ -2908,8 +2911,8 @@ function newRef() {
 // ---------- COUPON DU PERE DE FAMILLE (meme coupon pour tous, calcule chaque matin par le site) ----------
 const PDF_URL = 'https://arnoduble.github.io/BetScoutAI/data/pdf-history.json';
 const PDF_PROOF = 'https://github.com/arnoduble/BetScoutAI/commits/pdf-history';
-async function loadPdfHistory() {
-  const urls = isNativeApp() ? [PDF_URL] : ['data/pdf-history.json', PDF_URL];
+async function loadPdfHistory(file = 'pdf-history.json') {
+  const urls = isNativeApp() ? [PDF_URL.replace('pdf-history.json', file)] : ['data/' + file, PDF_URL.replace('pdf-history.json', file)];
   for (const u of urls) {
     try { const r = await fetch(u + '?t=' + Math.floor(Date.now() / 300000), { cache: 'no-store' }); if (r.ok) return await r.json(); } catch { /* source suivante */ }
   }
@@ -2924,13 +2927,13 @@ const pdfLegRow = (l) => {
     <div class="ellipsis">${st}<b>${esc(l.label)}</b></div></div>
     <div style="text-align:right;flex:none"><span class="odd">${l.estimated ? '~' : ''}${fmtOdds(l.odds)}</span><div class="small muted">${pct(l.p)}</div></div></div>`;
 };
-function pdfCouponCard(c, today) {
+function pdfCouponCard(c, today, title) {
   const st = c.status || couponStatus(c), [ico, lab] = PDF_ST[st] || PDF_ST.pending;
   const when = new Date(c.createdAt);
-  return `<div class="card"><div class="row" style="justify-content:space-between"><b>${today ? "Coupon d'aujourd'hui" : esc(dayLabel(Date.parse(c.day + 'T12:00:00Z')))}</b><span>${ico} ${lab}</span></div>
+  return `<div class="card"><div class="row" style="justify-content:space-between"><b>${title || (today ? "Coupon d'aujourd'hui" : esc(dayLabel(Date.parse(c.day + 'T12:00:00Z'))))}</b><span>${ico} ${lab}</span></div>
     ${c.legs.map(pdfLegRow).join('')}
     <div class="row" style="justify-content:space-between;margin-top:6px"><span>Cote <b>${fmtOdds(c.odds)}</b> · chance ${pct(c.p)}</span>${st === 'won' ? `<span>+${Math.round(PDF_STAKE * (paidOdds(c) - 1)).toLocaleString('fr-FR')} F</span>` : st === 'lost' ? `<span>-${PDF_STAKE.toLocaleString('fr-FR')} F</span>` : ''}</div>
-    <div class="small muted">Publié le ${esc(when.toLocaleDateString('fr-FR'))} à ${tFmt.format(when)}, avant le premier match. Jamais modifié ensuite.</div></div>`;
+    ${c.createdAt ? `<div class="small muted">Publié le ${esc(when.toLocaleDateString('fr-FR'))} à ${tFmt.format(when)}, avant le premier match. Jamais modifié ensuite.</div>` : ''}</div>`;
 }
 async function viewPdf() {
   $view.innerHTML = `<h2>👨‍👧 Coupon du père de famille</h2><div id="pdfc">${loader('Chargement du coupon du jour...')}</div>`;
@@ -2959,6 +2962,7 @@ async function viewPdf() {
   if (skipped) h += `<div class="small muted">${skipped} jour${skipped > 1 ? 's' : ''} sans coupon (aucun match assez sûr).</div>`;
   h += `<div class="small muted" style="margin-top:8px">Aucun coupon n'est sûr à 100 %. Mise seulement ce que tu peux perdre.</div>`;
   el.innerHTML = h;
+  markSeen('pdf', today);
   document.getElementById('pdf-add')?.addEventListener('click', () => {
     const sels = cur.legs.filter(l => l.date > Date.now()).map(l => toSelection({ key: l.key, league: l.league, fixture: { home: l.home, away: l.away, date: l.date }, market: { id: l.marketId, label: l.label, p: l.p }, odds: l.odds, estimated: l.estimated }));
     store.saveCoupon(sels); updateBadge(); location.hash = '#/coupon';
@@ -2977,6 +2981,89 @@ async function chatPdf() {
 // Appels de la tache automatique du site (scripts/pdf-coupon.mjs, navigateur sans ecran)
 window.__pdfBuild = async (now) => { const top = await ensureTop(null, 'foot'); return buildPdfCoupon(top.entries, now ?? Date.now()); };
 window.__pdfSettle = async (sels) => { await settleSels(sels); return sels; };
+
+// ---------- COUPONS DU WEEK-END (memes coupons pour tous, publies le vendredi soir) ----------
+const WE_PROFILES = { safe: ['🛡️', 'Safe', 'cote ~2'], standard: ['⚖️', 'Standard', 'cote ~4'], ambitieux: ['🚀', 'Ambitieux', 'cote ~12'], millionnaire: ['💎', 'Millionnaire', 'cote ~60'] };
+const weLabel = (key) => { const d = new Date(key + 'T12:00:00Z'), e = new Date(d.getTime() + 86400000); return `Week-end du ${d.getUTCDate()} au ${e.getUTCDate()} ${e.toLocaleDateString('fr-FR', { month: 'long', timeZone: 'UTC' })}`; };
+const curWeekendKey = () => { const d = new Date(), dow = d.getUTCDay(); const back = dow === 6 ? 0 : dow === 0 ? 1 : dow === 5 ? -1 : null; if (back == null) return null; return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() - back)).toISOString().slice(0, 10); };
+async function viewWeekend() {
+  $view.innerHTML = `<h2>🗓️ Coupons du week-end</h2><div id="wec">${loader('Chargement des coupons du week-end...')}</div>`;
+  let hist;
+  try { hist = await loadPdfHistory('weekend-history.json'); } catch { const el = document.getElementById('wec'); if (el) el.innerHTML = `<div class="card">Impossible de charger les coupons. Vérifie ta connexion et réessaie.</div>`; return; }
+  const el = document.getElementById('wec'); if (!el) return;
+  const list = [...hist].sort((a, b) => b.weekend.localeCompare(a.weekend));
+  const ck = curWeekendKey(), cur = list.find(h => h.weekend === ck);
+  let h = `<div class="small muted" style="margin-bottom:8px">Chaque vendredi vers 18 h, l'IA publie 4 coupons pour les matchs du samedi et du dimanche. Les mêmes pour tout le monde, enregistrés avant le premier match et jamais modifiés.</div>`;
+  if (!cur) h += `<div class="card">⏳ Les coupons du prochain week-end seront publiés vendredi vers 18 h.</div>`;
+  else {
+    h += `<h3>${esc(weLabel(cur.weekend))}</h3>`;
+    cur.coupons.forEach(c => { const [ic, nm, sub] = WE_PROFILES[c.profile];
+      h += c.none ? `<div class="card"><b>${ic} ${nm}</b><div class="small muted">Pas assez de matchs fiables pour ce profil ce week-end.</div></div>`
+        : pdfCouponCard({ ...c, createdAt: cur.createdAt }, true, `${ic} ${nm} <span class="small muted">(${sub})</span>`) + (c.legs.some(l => l.date > Date.now()) ? `<button class="btn block secondary" data-weadd="${c.profile}" style="margin:-4px 0 10px">＋ Mettre le ${nm} dans mon coupon</button>` : ''); });
+  }
+  h += `<h3 style="margin-top:16px">📊 Bilan par profil</h3><div class="card">` + Object.entries(WE_PROFILES).map(([id, [ic, nm]]) => { const st = weekendStats(hist, id);
+    return `<div class="row" style="justify-content:space-between;margin:4px 0"><span>${ic} ${nm}</span><span class="small">${st.played ? `${st.won}/${st.won + st.lost} gagnés · <b style="color:${st.profit >= 0 ? 'var(--accent)' : 'var(--danger, #c0392b)'}">${st.profit >= 0 ? '+' : ''}${st.profit.toLocaleString('fr-FR')} F</b>` : 'pas encore de résultat'}</span></div>`; }).join('')
+    + `<div class="small muted">Avec ${WE_STAKE.toLocaleString('fr-FR')} F misés sur chaque coupon. <a href="${PDF_PROOF}" target="_blank" rel="noopener">Voir chaque enregistrement</a>.</div></div>`;
+  h += list.filter(x => x !== cur).slice(0, 12).map(w => `<h3>${esc(weLabel(w.weekend))}</h3>` + w.coupons.filter(c => !c.none).map(c => { const [ic, nm] = WE_PROFILES[c.profile]; return pdfCouponCard({ ...c, createdAt: w.createdAt }, false, `${ic} ${nm}`); }).join('')).join('');
+  h += `<div class="small muted" style="margin-top:8px">Plus la cote est haute, plus le coupon perd souvent : le Millionnaire perd presque chaque semaine. Mise seulement ce que tu peux perdre.</div>`;
+  el.innerHTML = h;
+  markSeen('we', ck);
+  el.querySelectorAll('[data-weadd]').forEach(b => b.onclick = () => {
+    const c = cur.coupons.find(x => x.profile === b.dataset.weadd);
+    const sels = c.legs.filter(l => l.date > Date.now()).map(l => toSelection({ key: l.key, league: l.league, fixture: { home: l.home, away: l.away, date: l.date }, market: { id: l.marketId, label: l.label, p: l.p }, odds: l.odds, estimated: l.estimated }));
+    store.saveCoupon(sels); updateBadge(); location.hash = '#/coupon';
+  });
+}
+async function chatWeekend() {
+  try {
+    const hist = await loadPdfHistory('weekend-history.json'), cur = hist.find(h => h.weekend === curWeekendKey());
+    if (!cur) return `🗓️ Les coupons du week-end sont publiés chaque vendredi vers 18 h. <a href="#/weekend">Voir l'historique</a>`;
+    return `🗓️ <b>Coupons du ${esc(weLabel(cur.weekend).toLowerCase())}</b><br>` + cur.coupons.map(c => { const [ic, nm] = WE_PROFILES[c.profile]; return c.none ? `${ic} ${nm} : pas de coupon` : `${ic} ${nm} : ${c.legs.length} matchs, cote <b>${fmtOdds(c.odds)}</b>, ${pct(c.p, 1)} de chances`; }).join('<br>') + `<br><a href="#/weekend">Ouvrir les 4 coupons</a>`;
+  } catch { return `Je n'arrive pas à charger les coupons du week-end. Vérifie ta connexion. <a href="#/weekend">Réessayer</a>`; }
+}
+
+// ---------- Dublé annonce les nouveaux coupons (pere de famille, week-end) ----------
+const seenKey = (k) => 'bs_seen_' + k;
+function markSeen(k, v) { if (!v) return; try { localStorage.setItem(seenKey(k), v); } catch { /* */ } refreshTopDot(); }
+const isSeen = (k, v) => { try { return localStorage.getItem(seenKey(k)) === v; } catch { return true; } };
+let newCoupons = { pdf: null, we: null };
+function refreshTopDot() {
+  const a = document.querySelector('a[data-tab="top"]'); if (!a) return;
+  const on = (newCoupons.pdf && !isSeen('pdf', newCoupons.pdf)) || (newCoupons.we && !isSeen('we', newCoupons.we));
+  let dot = a.querySelector('.new-dot');
+  if (on && !dot) { dot = document.createElement('i'); dot.className = 'new-dot'; a.appendChild(dot); }
+  if (!on && dot) dot.remove();
+}
+let announceT = 0;
+/** Renvoie true si Dublé a annonce un nouveau coupon (dans ce cas, pas d'autre message d'accueil). */
+async function announceCoupons() {
+  if (Date.now() - announceT < 10 * 60000) return false;
+  announceT = Date.now();
+  const today = new Date().toISOString().slice(0, 10), wk = curWeekendKey();
+  const [pdf, we] = await Promise.all([loadPdfHistory().catch(() => []), loadPdfHistory('weekend-history.json').catch(() => [])]);
+  const cp = pdf.find(c => c.day === today && !c.none && c.legs.some(l => l.date > Date.now()));
+  const cw = wk && we.find(h => h.weekend === wk && h.coupons.some(c => !c.none && c.legs.some(l => l.date > Date.now())));
+  newCoupons = { pdf: cp ? today : null, we: cw ? wk : null };
+  refreshTopDot();
+  const items = [];
+  if (cp && !isSeen('pdf', today)) items.push({ k: 'pdf', v: today, href: '#/pdf', txt: `👨‍👧 Le <b>coupon du père de famille</b> du jour est prêt : ${cp.legs.length} matchs, cote ${fmtOdds(cp.odds)}.` });
+  if (cw && !isSeen('we', wk)) items.push({ k: 'we', v: wk, href: '#/weekend', txt: `🗓️ Les <b>4 coupons du week-end</b> sont prêts : Safe, Standard, Ambitieux, Millionnaire.` });
+  if (!items.length || document.querySelector('.duble-pop') || location.hash === '#/pdf' || location.hash === '#/weekend') return false;
+  const it = items[0], name = userName();
+  const d = document.createElement('div');
+  d.className = 'duble-pop';
+  d.innerHTML = `<img src="img/duble-avatar.jpg" alt=""><div class="grow"><b>${hello()}${name ? ' ' + esc(name) : ''} ! 👋</b><div class="small">${it.txt}${items[1] ? '<br>' + items[1].txt : ''}</div>
+    <div class="row" style="gap:6px;margin-top:8px"><button class="btn sm" data-a="go">Voir</button><button class="btn sm secondary" data-a="x">Plus tard</button></div></div>`;
+  const close = () => { d.classList.add('out'); setTimeout(() => d.remove(), 300); };
+  d.querySelector('[data-a="x"]').onclick = close;
+  d.querySelector('[data-a="go"]').onclick = () => { close(); location.hash = it.href; };
+  document.body.appendChild(d);
+  setTimeout(close, 20000);
+  if (voiceOn()) speak(plain(it.txt));
+  return true;
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) announceCoupons().catch(() => {}); });
+window.__weekendBuild = async (now) => { const top = await ensureTop(null, 'foot'); return buildWeekendCoupons(top.entries, now ?? Date.now()); };
 
 // ---------- SUIVI ----------
 function betStatus(b) {
@@ -3293,7 +3380,7 @@ try {
     // le geste « J'ai compris » autorise aussi la voix sur iPhone
     document.getElementById('ok').onclick = () => { try { localStorage.setItem('bs_ok', '1'); } catch { /* */ } closeSheet(); unlockSpeech(); welcomeDuble(); };
   } else if (!localStorage.getItem('bs_welcomed')) setTimeout(welcomeDuble, 300); // appli deja installee : Dublé se presente une fois
-  else setTimeout(greetReturn, 1500); // ensuite : accueil chaleureux a chaque retour
+  else setTimeout(() => announceCoupons().then(shown => { if (!shown) greetReturn(); }, () => greetReturn()), 1500); // nouveau coupon a annoncer, sinon accueil chaleureux
 } catch { /* */ }
 
 // au demarrage : regle en arriere-plan les paris dont un match est termine
