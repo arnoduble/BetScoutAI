@@ -128,6 +128,39 @@ async function admin(request, env, ip) {
 
 const recent = new Map(); // ip -> horodatages (limite indicative par instance)
 
+// ---------- Lecture d'une capture de coupon (photo / capture d'écran) ----------
+// Claude lit l'image et renvoie le coupon dans le format texte « Copie mon pari » que l'appli sait refaire.
+const OCR_PROMPT = `Cette image est une capture d'écran d'un coupon de paris sportifs (combiné ou simple).
+Recopie chaque sélection EXACTEMENT dans ce format, une sélection par bloc, sans aucun autre texte :
+Copie mon pari !
+1. <équipe à domicile> - <équipe à l'extérieur> (<date et heure si visibles>)
+   <nom du marché> : <choix> @ <cote>
+2. ...
+Règles : noms d'équipes tels qu'écrits sur l'image ; cote avec une virgule (ex. 1,75) ; si une information manque, laisse-la vide ;
+si l'image ne montre aucun coupon de paris, réponds seulement : AUCUN COUPON`;
+const ocrHits = new Map();
+async function ocr(request, env, h, origin) {
+  if (origin && !ALLOWED_ORIGINS.some(o => origin === o || origin.startsWith(o + ':'))) return json({ error: 'origin' }, 403, h);
+  if (request.headers.get('x-app') !== 'ia-pronobet') return json({ error: 'app' }, 403, h);
+  if (!env.ANTHROPIC_API_KEY) return json({ error: 'config' }, 503, h);
+  const ip = request.headers.get('cf-connecting-ip') || 'x', now = Date.now();
+  const hits = (ocrHits.get(ip) || []).filter(t => now - t < 3600000);
+  if (hits.length >= 20) return json({ error: 'rate' }, 429, h);
+  hits.push(now); ocrHits.set(ip, hits); if (ocrHits.size > 5000) ocrHits.clear();
+  let b; try { b = await request.json(); } catch { return json({ error: 'json' }, 400, h); }
+  const m = String(b?.image || '').match(/^data:(image\/(jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/);
+  if (!m || m[3].length > 2_000_000) return json({ error: 'image' }, 400, h);
+  try {
+    const client = new Anthropic({ apiKey: env.ANTHROPIC_API_KEY });
+    const msg = await client.messages.create({
+      model: env.OCR_MODEL || env.MODEL || 'claude-opus-5-5', max_tokens: 2000,
+      messages: [{ role: 'user', content: [{ type: 'image', source: { type: 'base64', media_type: m[1], data: m[3] } }, { type: 'text', text: OCR_PROMPT }] }],
+    });
+    const text = msg.content.filter(x => x.type === 'text').map(x => x.text).join('\n').trim();
+    return json({ text: clean(text, 6000) }, 200, h);
+  } catch { return json({ error: 'api' }, 502, h); }
+}
+
 function cors(origin) {
   const ok = !origin || ALLOWED_ORIGINS.some(o => origin === o || origin.startsWith(o + ':'));
   return { 'access-control-allow-origin': ok && origin ? origin : ALLOWED_ORIGINS[0], 'access-control-allow-methods': 'GET, POST, OPTIONS', 'access-control-allow-headers': 'content-type, x-app', 'vary': 'origin' };
@@ -164,6 +197,7 @@ export default {
       if (request.headers.get('x-app') !== 'ia-pronobet') return json({ error: 'app' }, 403, h);
       const r = await activate(request, env, ip0); return json(r, r.ok ? 200 : 400, h);
     }
+    if (request.method === 'POST' && url.pathname === '/ocr') return ocr(request, env, h, origin);
     if (request.method !== 'POST' || url.pathname !== '/chat') return json({ error: 'not_found' }, 404, h);
     if (origin && !ALLOWED_ORIGINS.some(o => origin === o || origin.startsWith(o + ':'))) return json({ error: 'origin' }, 403, h);
     if (request.headers.get('x-app') !== 'ia-pronobet') return json({ error: 'app' }, 403, h);

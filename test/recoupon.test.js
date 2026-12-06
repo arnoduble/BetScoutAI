@@ -32,9 +32,9 @@ test('coupon collé : lecture des matchs, choix et cotes', () => {
 test('coupon collé : refait avec cote >= 1,25, retire les incertains et les introuvables', () => {
   const t = Date.now() + 86400000;
   const entries = [
-    entry('AUT', 'Altach', 'Salzburg', 0.8, 2.0, t),
-    entry('I1', 'Bologna', 'Roma', 1.3, 1.25, t),
-    entry('SP1', 'Ath Madrid', 'Betis', 1.9, 0.7, t),
+    entry('AUT', 'Altach', 'Salzburg', 0.8, 2.0, Date.parse('2026-12-04T18:30:00Z')),
+    entry('I1', 'Bologna', 'Roma', 1.3, 1.25, Date.parse('2026-12-04T19:45:00Z')),
+    entry('SP1', 'Ath Madrid', 'Betis', 1.9, 0.7, Date.parse('2026-12-06T20:00:00Z')),
     entry('SP1', 'Real Madrid', 'Getafe', 2.2, 0.5, t),
   ];
   assert.equal(matchLeg({ home: 'Ath Madrid', away: 'Betis' }, entries).fixture.home, 'Ath Madrid');
@@ -49,4 +49,12 @@ test('coupon collé : refait avec cote >= 1,25, retire les incertains et les int
   assert.ok(r.kept.find(k => k.leg.home === 'Altach').origP > 0.5);
   assert.ok(r.p > 0 && r.p <= 1);
   assert.ok(Math.abs(r.origOdds - 1.75 * 1.70 * 1.67 * 1.62) < 1e-9);
+});
+
+test('coupon collé : la date du coupon écarte un autre match entre les mêmes équipes', () => {
+  const d1 = Date.parse('2026-12-12T15:00:00Z'), d2 = Date.parse('2026-12-19T15:00:00Z');
+  const e = (date) => ({ league: 'E0', key: 'k' + date, fixture: { home: 'Chelsea', away: 'Aston Villa', date, odds: {} }, pred: pred('Chelsea', 'Aston Villa', 1.5, 1.1) });
+  assert.equal(matchLeg({ home: 'Chelsea', away: 'Aston Villa', when: 'Sam. 19/12 15:00' }, [e(d1), e(d2)]).fixture.date, d2);
+  assert.equal(matchLeg({ home: 'Chelsea', away: 'Aston Villa', when: 'Sam. 05/01 15:00' }, [e(d1)]), null);
+  assert.equal(matchLeg({ home: 'Chelsea', away: 'Aston Villa', when: '' }, [e(d1), e(d2)]).fixture.date, d1);
 });

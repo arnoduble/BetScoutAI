@@ -2019,7 +2019,7 @@ function viewChat() {
   $view.innerHTML = `<div class="chat-head row" style="gap:10px">${BOT_AVATAR}<div class="grow" style="min-width:0"><b>${ASSISTANT_NAME}</b><div class="small muted" id="bot-status">Ton assistant BetBot</div></div><button class="btn sm secondary" id="chat-voice" aria-label="Voix">${voiceOn() ? '🔊 Voix' : '🔇 Muet'}</button><button class="btn sm secondary" id="chat-clear">Effacer</button></div>
     <div id="chat-log" class="chat-log">${state.chat.map(chatBubble).join('')}</div>
     <div class="chat-bar"><div class="chips scroll" id="chat-sug">${CHAT_SUGGEST.map(t => `<button class="chip" data-sug="${esc(t)}">${esc(t)}</button>`).join('')}</div>
-      <form id="chat-form" class="row" style="gap:8px"><button type="button" class="btn secondary" id="chat-mic" aria-label="Parler">🎤</button><textarea id="chat-in" class="grow" rows="1" placeholder="Écris, colle un coupon ou touche 🎤" autocomplete="off" enterkeyhint="send"></textarea><button class="btn" id="chat-send" aria-label="Envoyer">➤</button></form></div>`;
+      <form id="chat-form" class="row" style="gap:8px"><button type="button" class="btn secondary" id="chat-mic" aria-label="Parler">🎤</button><button type="button" class="btn secondary" id="chat-cam" aria-label="Envoyer une capture de coupon">📷</button><input type="file" id="chat-file" accept="image/*" hidden><textarea id="chat-in" class="grow" rows="1" placeholder="Écris, colle un coupon, 📷 ou 🎤" autocomplete="off" enterkeyhint="send"></textarea><button class="btn" id="chat-send" aria-label="Envoyer">➤</button></form></div>`;
   const log = document.getElementById('chat-log');
   const scrollEnd = () => { window.scrollTo(0, document.body.scrollHeight); };
   bindChat(log); scrollEnd();
@@ -2039,6 +2039,21 @@ function viewChat() {
     log.innerHTML = state.chat.map(chatBubble).join(''); bindChat(log); scrollEnd();
     setAvatar('idle');
     if (voiceOn()) { const last = log.querySelector('.msg.bot:last-of-type') || [...log.querySelectorAll('.msg.bot')].pop(); if (last) speak(speechFrom(last)); }
+  };
+  // capture d'ecran d'un coupon : lue par Claude (relais), puis refaite comme un coupon colle
+  const cam = document.getElementById('chat-cam'), file = document.getElementById('chat-file');
+  cam.onclick = () => file.click();
+  file.onchange = async () => {
+    const f = file.files?.[0]; file.value = '';
+    if (!f) return;
+    if (!(await loadRelay())) { toast('La lecture des captures n\'est pas disponible pour le moment'); return; }
+    cam.disabled = true; cam.textContent = '⏳'; toast('Je lis ta capture de coupon…');
+    try {
+      const text = await readCouponImage(f);
+      if (!text || /AUCUN COUPON/i.test(text) || !parseCouponText(text)) toast('Je n\'ai pas trouvé de coupon sur cette image. Essaie une capture plus nette.');
+      else send(text);
+    } catch (e) { toast(e.message || 'Lecture impossible, réessaie'); }
+    finally { cam.disabled = false; cam.textContent = '📷'; }
   };
   const mic = document.getElementById('chat-mic');
   mic.onclick = async () => {
@@ -2333,6 +2348,24 @@ async function wizardStep(text) {
   state.wiz = null; return null;
 }
 
+// ---------- Lecture d'une capture de coupon ----------
+/** Reduit l'image (1600 px max, JPEG) puis l'envoie au relais, qui renvoie le coupon en texte. */
+async function readCouponImage(file) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ko(new Error('Image illisible')); i.src = url; });
+    const k = Math.min(1, 1600 / Math.max(img.width, img.height));
+    const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    const data = c.toDataURL('image/jpeg', 0.85);
+    const r = await fetch(relayUrl + '/ocr', { method: 'POST', headers: { 'content-type': 'application/json', 'x-app': 'ia-pronobet' }, body: JSON.stringify({ image: data }) });
+    const j = await r.json().catch(() => ({}));
+    if (j.error === 'rate') throw new Error('Trop de captures cette heure-ci, réessaie plus tard');
+    if (!r.ok || j.error) throw new Error('Lecture impossible pour le moment, réessaie');
+    return j.text || '';
+  } finally { URL.revokeObjectURL(url); }
+}
+
 // ---- coupon colle dans le chat : on le refait en double chance / BTTS / plus-moins de buts
 async function chatRecoupon(legs) {
   const top = await ensureTop(chatProgress, 'foot'), now = Date.now() + 5 * 60000;
@@ -2353,13 +2386,13 @@ async function chatRecoupon(legs) {
 }
 
 async function chatAnswer(text) {
-  if (/r[ée]sultats?(?! exact)|qui a gagn|a fait combien|ont fait combien|score final|scores? (d'hier|de la veille|d'aujourd'hui|du match|de ce soir|en direct)|c'est termin|matchs? termin/i.test(text) && !/r[ée]sultat du match \(t/i.test(text)) return chatResults(text);
   if (/p[eè]re de famille|coupon du jour/i.test(text)) return chatPdf();
   if (/bilan de l.?ia|journal des pronos|fiabilit[ée] de l.?ia|taux de r[ée]ussite de l.?ia/i.test(text)) return '📊 Le bilan de mes pronostics, enregistrés avant chaque match et comparés aux vrais résultats : <a href="#/bilan">ouvrir le bilan</a>.';
   if (/double chance ou (pas de )?nul|pas de nul ou double chance|r[eè]gle (dc|double chance|12)|1x ou 12|12 ou 1x/i.test(text)) return '🧭 Pour chaque match, je choisis entre la double chance du favori et « pas de nul » selon notre étude sur 24 373 matchs : <a href="#/regle">ouvrir la rubrique</a>.';
   if (/coupons? (du|de ce|ce) (week.?end|we)\b|coupons? week.?end/i.test(text)) return chatWeekend();
   const legs = parseCouponText(text);
   if (legs) { state.wiz = null; return chatRecoupon(legs); }
+  if (/r[ée]sultats?(?! exact)|qui a gagn|a fait combien|ont fait combien|score final|scores? (d'hier|de la veille|d'aujourd'hui|du match|de ce soir|en direct)|c'est termin|matchs? termin/i.test(text) && !/r[ée]sultat du match \(t/i.test(text)) return chatResults(text);
   if (state.wiz) { const r = await wizardStep(text); if (r != null) return r; state.wiz = null; }
   const Q = parseQuery(text), q = Q.q;
   if (Q.intent === 'coupon' && Q.ask) return wizardStart(Q);

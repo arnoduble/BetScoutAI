@@ -39,7 +39,10 @@ export function parseCouponText(text) {
 /** Cherche le match du coupon parmi les matchs à venir : les deux équipes doivent correspondre. */
 export function matchLeg(leg, entries) {
   const ok = (name, f) => findFixture(name, [f]) || findFixture(name, [f], { fuzzy: true });
-  const found = entries.filter(e => ok(leg.home, e.fixture) && ok(leg.away, e.fixture));
+  // date du coupon (jj/mm) quand elle est lisible : le match doit tomber a un jour pres
+  const dm = String(leg.when || '').match(/(\d{1,2})\/(\d{1,2})/);
+  const near = (t) => { if (!dm) return true; const d = new Date(t); return [-1, 0, 1].some(k => { const x = new Date(d.getTime() + k * 86400000); return x.getUTCDate() === +dm[1] && x.getUTCMonth() + 1 === +dm[2]; }); };
+  const found = entries.filter(e => ok(leg.home, e.fixture) && ok(leg.away, e.fixture) && near(e.fixture.date));
   found.sort((a, b) => a.fixture.date - b.fixture.date);
   return found[0] || null;
 }
