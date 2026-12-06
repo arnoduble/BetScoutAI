@@ -91,7 +91,12 @@
     "label": "Ceuta ou Albacete (pas de nul)",
     "p": 0.749615552715308,
     "odds": 1.25,
-    "estimated": false
+    "estimated": false,
+    "status": "lost",
+    "score": [
+     0,
+     0
+    ]
    },
    {
     "key": "P1|Estoril|Guimaraes|2026-12-06",
@@ -108,6 +113,6 @@
   ],
   "odds": 1.98,
   "p": 0.4278685840815031,
-  "status": "pending"
+  "status": "lost"
  }
 ]

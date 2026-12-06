@@ -160,7 +160,12 @@
       "label": "Getafe ou Valencia (pas de nul)",
       "p": 0.6825357702812085,
       "odds": 1.38,
-      "estimated": false
+      "estimated": false,
+      "status": "won",
+      "score": [
+       0,
+       3
+      ]
      }
     ],
     "odds": 4.89,
@@ -336,7 +341,12 @@
       "label": "Victoire Charlotte",
       "p": 0.4641518932536893,
       "odds": 2.09,
-      "estimated": false
+      "estimated": false,
+      "status": "won",
+      "score": [
+       3,
+       1
+      ]
      },
      {
       "key": "P1|Famalicao|Academico Viseu|2026-12-06",
