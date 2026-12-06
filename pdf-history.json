@@ -19,7 +19,12 @@
     "label": "Chelsea ou Liverpool (pas de nul)",
     "p": 0.7522957485414818,
     "odds": 1.25,
-    "estimated": false
+    "estimated": false,
+    "status": "won",
+    "score": [
+     3,
+     0
+    ]
    },
    {
     "key": "SP1|Santander|La Coruna|2026-12-05",
@@ -31,7 +36,12 @@
     "label": "Santander ou La Coruna (pas de nul)",
     "p": 0.7552621394940647,
     "odds": 1.26,
-    "estimated": false
+    "estimated": false,
+    "status": "won",
+    "score": [
+     1,
+     2
+    ]
    },
    {
     "key": "SP1|Vallecano|Levante|2026-12-05",
@@ -43,12 +53,17 @@
     "label": "Vallecano ou Levante (pas de nul)",
     "p": 0.7550480024102467,
     "odds": 1.25,
-    "estimated": false
+    "estimated": false,
+    "status": "won",
+    "score": [
+     2,
+     1
+    ]
    }
   ],
   "odds": 1.97,
   "p": 0.4290035489479659,
-  "status": "pending"
+  "status": "won"
  },
  {
   "day": "2026-12-06",
