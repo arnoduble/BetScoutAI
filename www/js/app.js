@@ -18,7 +18,7 @@ import { APP_BUILD } from './version.js';
 import { journalSnapshot } from './journal.js';
 import { bestEvents, EVENT_FAMS, shotModel, expectedShots, SHOT_LEAGUES } from './event.js';
 import * as PREM from './premium.js';
-import { cardModel, expectedCards, cornerModel, expectedCorners, buildEngine, jointProb, legProbs, autoCombi, COMBI_PROFILES, COMBI_MARGIN, settleCombi, legLabel } from './mycombi.js';
+import { cardModel, expectedCards, cornerModel, expectedCorners, buildEngine, jointProb, legProbs, autoCombi, COMBI_PROFILES, COMBI_MARGIN, settleCombi, settleLeg, legLabel } from './mycombi.js';
 
 const DAY = 86400000;
 const $view = document.getElementById('view');
@@ -2794,6 +2794,12 @@ const MARKET_NAMES = {
   'Total buts': 'Nombre total de buts (t. rég)', 'Les deux marquent': 'Les 2 équipes marquent (t. rég)', 'Buts par équipe': 'Total de buts par équipe (t. rég)',
   'Clean sheet': 'Clean sheet (t. rég)', 'Handicap': 'Handicap (t. rég)', 'Mi-temps': '1ère mi-temps (seule)', 'Combinés': 'Paris combinés (t. rég)',
 };
+// MyCombi dans le Suivi : chaque selection avec ✅ gagnee, ❌ perdue, ⏳ en attente, ❔ donnee manquante
+function mcLegsHtml(x) {
+  const ico = (v) => v === true ? '✅' : v === false ? '❌' : x.status ? '❔' : '⏳';
+  return `<div class="mc-legs">${x.legs.map((id, i) => `<div class="mc-leg ${x.legRes?.[i] === false ? 'lost' : x.legRes?.[i] === true ? 'won' : ''}">${ico(x.legRes?.[i])} ${esc(legLabel(id, short(x.home), short(x.away)))}</div>`).join('')}</div>`
+    + (x.status && x.legRes?.some(v => v == null) ? `<div class="small muted">❔ statistique pas encore disponible (corners, cartons…)</div>` : '');
+}
 function betLine(x) {
   if (String(x.marketId).startsWith('HK_')) return { pick: x.label, market: hockeyMarketName(x.marketId, x.home, x.away) };
   if (String(x.marketId).startsWith('BK_')) return { pick: x.label, market: basketMarketName(x.marketId) };
@@ -3058,7 +3064,10 @@ window.__pdfSettle = async (sels, apiRes = []) => {
 window.__journalSnap = async (now) => {
   const top = await ensureTop(null, 'foot');
   const evFn = (e) => { try { const L = state.leagues[e.league]; if (!L) return null; return bestEvents(combiEngine(L, e.fixture, e.pred), e.fixture.odds || {}, shotsFor(L, e.fixture))[0] || null; } catch { return null; } };
-  return journalSnapshot(top.entries, now ?? Date.now(), evFn);
+  const mcFn = (e) => { try { const L = state.leagues[e.league]; if (!L) return null; const eng = combiEngine(L, e.fixture, e.pred), o = {};
+    for (const pr of COMBI_PROFILES) { const cb = autoCombi(eng, pr.minP, pr.maxLegs); if (cb?.legs?.length >= 2) o[pr.id] = { l: cb.legs, p: Math.round(cb.p * 1000) / 1000 }; }
+    return Object.keys(o).length ? o : null; } catch { return null; } };
+  return journalSnapshot(top.entries, now ?? Date.now(), evFn, mcFn);
 };
 window.__pdfDiag = async (legs) => Promise.all(legs.map(async (l) => { try { const r = await espnResults(l.league, l.date); return { league: l.league, n: r.length, ex: r.slice(0, 3).map(m => m.home + ' ' + m.hg + '-' + m.ag + ' ' + m.away) }; } catch (e) { return { league: l.league, err: String(e?.message || e).slice(0, 200) }; } }));
 
@@ -3128,6 +3137,7 @@ async function viewBilan() {
       <div>🛡️ Double chance (aucun ne dépasse 50 %) : <b>${rate(T.dcOk, T.dc)}</b> de bons sur ${T.dc}</div>
       ${T.ev?.n ? `<div style="margin-top:6px">🔎 <b>Événement le plus probable</b> : <b>${rate(T.ev.ok, T.ev.n)}</b> de réussite sur ${T.ev.n} <span class="small muted">(annoncé ${pct(T.ev.pAvg)} en moyenne, cote moyenne ~${fmtOdds(T.ev.oAvg)})</span></div>
         <div class="small muted">${Object.entries(T.ev.fams).map(([k, v]) => `${esc(EVENT_FAMS[k])} : ${rate(v.ok, v.n)} sur ${v.n} (annoncé ${pct(v.pAvg)})`).join(' · ')}</div>` : ''}
+      ${T.mc && Object.keys(T.mc).length ? `<div style="margin-top:6px">🎯 <b>MyCombi IA</b> (combiné entier, puis sélections une par une) :</div>` + Object.entries(T.mc).map(([k, v]) => `<div class="small">• ${{ sur: 'IA Sûr', equilibre: 'IA Équilibré', audacieux: 'IA Audacieux' }[k]} : <b>${rate(v.ok, v.n)}</b> passés sur ${v.n} <span class="muted">(annoncé ${pct(v.pAvg)})</span> · sélections ${rate(v.legsOk, v.legs)}</div>`).join('') : ''}
       ${T.flagged < 150 ? `<div class="small muted" style="margin-top:6px">⚠️ Moins de 150 matchs 🟰 : le hasard pèse encore beaucoup sur ces chiffres.</div>` : ''}</div>`;
     h += `<h3>Par semaine</h3><div class="card"><table class="small" style="width:100%;border-collapse:collapse"><tr><th align="left">Semaine du</th><th>Matchs</th><th>Nuls 🟰</th><th>1N2</th><th>DC</th><th>🔎</th></tr>`
       + st.weeks.map(w => `<tr style="border-top:1px solid var(--line,#eee)"><td>${esc(new Date(w.week).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }))}</td><td align="center">${w.n}</td><td align="center">${rate(w.flaggedDraws, w.flagged)} <span class="muted">(${w.flagged})</span></td><td align="center">${rate(w.singleOk, w.single)}</td><td align="center">${rate(w.dcOk, w.dc)}</td><td align="center">${rate(w.ev?.ok, w.ev?.n)}</td></tr>`).join('') + `</table></div>`;
@@ -3307,6 +3317,7 @@ const FINISHED_AFTER = 110 * 60000; // un match est fini ~1 h 50 apres le coup d
 async function settleSels(sels) {
   const applyResult = (x, r) => {
     const st = x.marketId === 'MC' ? settleCombi(x.legs, r) : settle(x.marketId, r);
+    if (x.marketId === 'MC') x.legRes = x.legs.map(id => settleLeg(id, r)); // ✓ / ✗ / ? par selection
     if (st) { x.status = st; x.score = [r.fh ?? r.hg, r.fa ?? r.ag]; if (r.ot) x.ot = r.ot; }
   };
   const due = sels.filter(x => !x.status && Date.now() - x.date > FINISHED_AFTER);
@@ -3385,7 +3396,7 @@ function betCard(b) {
     const sc = x.score;
     const hw = sc && sc[0] > sc[1], aw = sc && sc[1] > sc[0];
     return `<div class="bsel ${isLiveSel(x) ? 'is-live' : ''}"><div class="row between" style="align-items:flex-start">${BALL}<div class="grow" style="min-width:0">
-        <div class="pick ${x.status || ''}">${esc(L.pick)}</div><div class="mkt">${esc(L.market)}</div></div><b class="o">${fmtOdds(x.odds)}</b></div>
+        <div class="pick ${x.status || ''}">${esc(L.pick)}</div>${x.marketId === 'MC' ? mcLegsHtml(x) : `<div class="mkt">${esc(L.market)}</div>`}</div><b class="o">${fmtOdds(x.odds)}</b></div>
       ${!x.status && x.league ? liveSlot(x.league, x).replace('<div class="live-slot', '<div data-keep="1" class="live-slot') : ''}<div class="mbox"><div class="mdate">${esc(kickoff(x.date))}</div>
         <div class="mscore"><span class="t ${sc && !hw ? 'dim' : ''}">${esc(x.home)}</span><span class="sc">${sc ? `${sc[0]} - ${sc[1]}${x.ot ? ` <small>${x.ot === 'SO' ? 'TAB' : 'Prol.'}</small>` : ''}` : '-'}</span><span class="t r ${sc && !aw ? 'dim' : ''}">${esc(x.away)}</span></div>
         ${x.goals?.length ? `<div class="mgoals"><div class="r">${scorerCol(x.goals, 'h')}</div><div>${scorerCol(x.goals, 'a')}</div></div>` : ''}</div></div>`;

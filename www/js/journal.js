@@ -14,11 +14,12 @@ export function aiPick(p1, pX, p2) {
 }
 
 /** Instantane des matchs a venir (football) : une ligne par match, jamais remplacee ensuite. */
-export function journalSnapshot(entries, now = Date.now(), evFn = null) {
+export function journalSnapshot(entries, now = Date.now(), evFn = null, mcFn = null) {
   return entries.filter(e => !e.pred?.sport && e.pred?.final && e.fixture.date > now + 10 * 60000 && e.fixture.date <= now + JOURNAL_AHEAD).map(e => {
     const { h, d, a } = e.pred.final;
     const ev = evFn ? evFn(e) : null;
-    return { k: e.key, lg: e.league, h: e.fixture.home, a: e.fixture.away, t: e.fixture.date, p: [r3(h), r3(d), r3(a)], at: now, ...(ev ? { ev: { id: ev.id, f: ev.fam, l: ev.label, p: r3(ev.p), o: Math.round(ev.odds * 100) / 100 } } : {}) };
+    const mc = mcFn ? mcFn(e) : null;
+    return { k: e.key, lg: e.league, h: e.fixture.home, a: e.fixture.away, t: e.fixture.date, p: [r3(h), r3(d), r3(a)], at: now, ...(ev ? { ev: { id: ev.id, f: ev.fam, l: ev.label, p: r3(ev.p), o: Math.round(ev.odds * 100) / 100 } } : {}), ...(mc ? { mc } : {}) };
   });
 }
 
@@ -40,6 +41,20 @@ function evAgg(list) {
   return { ...one(list), fams };
 }
 
+/** Bilan des MyCombi IA (Sur, Equilibre, Audacieux) : combine entier et selections une par une. */
+export const MC_PROFILES = ['sur', 'equilibre', 'audacieux'];
+export function mcResult(legRes) { return legRes.includes(false) ? false : legRes.includes(null) ? null : true; }
+function mcAgg(list) {
+  const out = {};
+  for (const k of MC_PROFILES) {
+    const l = list.map(j => j.mc?.[k]).filter(c => c && typeof c.ok === 'boolean');
+    if (!l.length) continue;
+    const legs = l.flatMap(c => c.r || []).filter(v => typeof v === 'boolean');
+    out[k] = { n: l.length, ok: l.filter(c => c.ok).length, pAvg: l.reduce((s, c) => s + c.p, 0) / l.length, legs: legs.length, legsOk: legs.filter(Boolean).length };
+  }
+  return out;
+}
+
 /** Bilan : cumul et par semaine (lundi). */
 export function journalStats(journal) {
   const done = journal.filter(j => Array.isArray(j.s));
@@ -50,7 +65,7 @@ export function journalStats(journal) {
     const sg = picks.filter(x => x.pk.length === 1), dc = picks.filter(x => x.pk.length === 2);
     return { n, draws: dr, flagged: fl.length, flaggedDraws: fl.filter(j => outcome(j) === 'X').length, low: low.length, lowDraws: low.filter(j => outcome(j) === 'X').length,
       single: sg.length, singleOk: sg.filter(x => hit(x.pk, x.o)).length, dc: dc.length, dcOk: dc.filter(x => hit(x.pk, x.o)).length,
-      ev: evAgg(list.filter(j => j.ev && typeof j.ev.ok === 'boolean')) };
+      ev: evAgg(list.filter(j => j.ev && typeof j.ev.ok === 'boolean')), mc: mcAgg(list) };
   };
   const monday = (t) => { const d = new Date(t); d.setUTCHours(0, 0, 0, 0); d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7)); return d.toISOString().slice(0, 10); };
   const byWeek = {};

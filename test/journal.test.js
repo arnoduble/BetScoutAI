@@ -25,3 +25,14 @@ test('journal : instantané avant match, jamais remplacé, puis bilan', () => {
   assert.equal(st.total.singleOk, 1); assert.equal(st.total.dc, 1); assert.equal(st.total.dcOk, 1);
   assert.equal(st.weeks[0].week, '2026-12-07');
 });
+
+import { mcResult } from '../www/js/journal.js';
+test('journal : MyCombi IA, combiné entier et sélections', () => {
+  assert.equal(mcResult([true, true]), true);
+  assert.equal(mcResult([true, false, null]), false);
+  assert.equal(mcResult([true, null]), null);
+  const j = [{ k: 'x', t: Date.parse('2026-12-08T20:00:00Z'), p: [0.5, 0.3, 0.2], s: [2, 1], mc: { sur: { l: ['a', 'b'], p: 0.62, r: [true, true], ok: true }, equilibre: { l: ['a', 'b', 'c'], p: 0.45, r: [true, false, true], ok: false } } }];
+  const st = journalStats(j);
+  assert.equal(st.total.mc.sur.ok, 1); assert.equal(st.total.mc.equilibre.ok, 0);
+  assert.equal(st.total.mc.equilibre.legs, 3); assert.equal(st.total.mc.equilibre.legsOk, 2);
+});

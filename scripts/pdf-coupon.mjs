@@ -13,7 +13,7 @@ import http from 'node:http';
 import { chromium } from 'playwright-core';
 import { addTodayIfDue, couponStatus, dayKey, PDF_HOUR_UTC } from '../www/js/pdf.js';
 import { weekendWindow, addWeekendIfDue } from '../www/js/weekend.js';
-import { addSnapshot, journalStats } from '../www/js/journal.js';
+import { addSnapshot, journalStats, mcResult, MC_PROFILES } from '../www/js/journal.js';
 import { settleLeg } from '../www/js/mycombi.js';
 import { settleEvent } from '../www/js/event.js';
 import { sameClub } from '../www/js/euro.js';
@@ -29,7 +29,8 @@ const now = Number(process.env.PDF_NOW) || Date.now(); // PDF_NOW : tests unique
 const allCoupons = () => [...history.filter(c => !c.none), ...weHistory.flatMap(h => h.coupons).filter(c => !c.none)];
 const due = (l) => !l.status && now - l.date > 110 * 60000;
 const needSettle = allCoupons().some(c => c.legs.some(due));
-const jDue = journal.filter(j => (!j.s || (j.ev && j.ev.ok == null)) && now - j.t > 110 * 60000 && now - j.t < 10 * 86400000);
+const mcOpen = (j) => j.mc && MC_PROFILES.some(k => j.mc[k] && j.mc[k].ok == null);
+const jDue = journal.filter(j => (!j.s || (j.ev && j.ev.ok == null) || mcOpen(j)) && now - j.t > 110 * 60000 && now - j.t < 10 * 86400000);
 const needBuild = new Date(now).getUTCHours() >= PDF_HOUR_UTC && !history.some(c => c.day === dayKey(now));
 const force = process.env.WE_FORCE === '1'; // publication manuelle en retard du week-end en cours
 const win = weekendWindow(now, force);
@@ -83,9 +84,9 @@ try {
       const ft = x.score?.fulltime || {}, ht = x.score?.halftime || {};
       if (!Number.isFinite(ft.home) || !Number.isFinite(ft.away)) continue;
       if (!j.s) { j.s = [ft.home, ft.away]; nS++; changed = true; }
-      if (j.ev && j.ev.ok == null) {
+      if ((j.ev && j.ev.ok == null) || mcOpen(j)) {
         const r = { hg: ft.home, ag: ft.away, hthg: ht.home, htag: ht.away };
-        if (['ct', 'kt', 'sh'].includes(j.ev.f)) {
+        if (mcOpen(j) || ['ct', 'kt', 'sh'].includes(j.ev?.f)) {
           try {
             const st = (await api(`fixtures/statistics?fixture=${x.fixture.id}`)).response || [];
             const v = (team, type) => { const t = st.find(s => s.team?.id === team); const o = t?.statistics?.find(s => s.type === type); return o ? Number(o.value || 0) : NaN; };
@@ -93,8 +94,10 @@ try {
             Object.assign(r, { hc: v(hid, 'Corner Kicks'), ac: v(aid, 'Corner Kicks'), hy: v(hid, 'Yellow Cards'), ay: v(aid, 'Yellow Cards'), hr: v(hid, 'Red Cards'), ar: v(aid, 'Red Cards'), hsh: v(hid, 'Total Shots'), ash: v(aid, 'Total Shots') });
           } catch { /* statistiques pas encore disponibles */ }
         }
-        const ok = settleEvent(j.ev.id, r);
-        if (ok != null) { j.ev.ok = ok; nE++; changed = true; }
+        if (j.ev && j.ev.ok == null) { const ok = settleEvent(j.ev.id, r); if (ok != null) { j.ev.ok = ok; nE++; changed = true; } }
+        // MyCombi IA : resultat de chaque selection, puis du combine entier
+        if (j.mc) for (const k of MC_PROFILES) { const c = j.mc[k]; if (!c || c.ok != null) continue;
+          c.r = c.l.map(id => settleLeg(id, r)); const ok = mcResult(c.r); if (ok != null) { c.ok = ok; changed = true; } }
       }
     }
     console.log(`Journal (API-Football) : ${nS} score(s), ${nE} événement(s) réglé(s) sur ${jDue.length} en attente.`);
