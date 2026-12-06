@@ -1,0 +1,50 @@
+// Journal des pronostics : les probabilites 1N2 de l'IA sont enregistrees avant chaque match par la tache
+// automatique du site, puis comparees au resultat officiel. Sert a verifier les regles affichees dans l'appli
+// (badge 🟰 « nul probable » a 28 %, pronostic 1N2, double chance quand rien ne depasse 50 %).
+import { DRAW_ALERT } from './picks.js';
+
+export const JOURNAL_AHEAD = 36 * 3600000;   // matchs des 36 prochaines heures
+const r3 = (x) => Math.round(x * 1000) / 1000;
+
+/** Pronostic de l'appli : le resultat le plus probable, ou la double chance quand aucun ne depasse 50 %. */
+export function aiPick(p1, pX, p2) {
+  const m = Math.max(p1, pX, p2);
+  if (m > 0.5) return m === p1 ? '1' : m === p2 ? '2' : 'X';
+  return p1 >= p2 ? '1X' : 'X2';
+}
+
+/** Instantane des matchs a venir (football) : une ligne par match, jamais remplacee ensuite. */
+export function journalSnapshot(entries, now = Date.now()) {
+  return entries.filter(e => !e.pred?.sport && e.pred?.final && e.fixture.date > now + 10 * 60000 && e.fixture.date <= now + JOURNAL_AHEAD).map(e => {
+    const { h, d, a } = e.pred.final;
+    return { k: e.key, lg: e.league, h: e.fixture.home, a: e.fixture.away, t: e.fixture.date, p: [r3(h), r3(d), r3(a)], at: now };
+  });
+}
+
+export function addSnapshot(journal, snap) {
+  const seen = new Set(journal.map(j => j.k));
+  let n = 0;
+  for (const s of snap) if (!seen.has(s.k)) { journal.push(s); seen.add(s.k); n++; }
+  return n;
+}
+
+const outcome = (j) => (j.s[0] > j.s[1] ? '1' : j.s[0] < j.s[1] ? '2' : 'X');
+const hit = (pick, o) => pick.length === 1 ? pick === o : pick.includes(o);
+
+/** Bilan : cumul et par semaine (lundi). */
+export function journalStats(journal) {
+  const done = journal.filter(j => Array.isArray(j.s));
+  const agg = (list) => {
+    const n = list.length, dr = list.filter(j => outcome(j) === 'X').length;
+    const fl = list.filter(j => j.p[1] >= DRAW_ALERT), low = list.filter(j => j.p[1] < 0.22);
+    const picks = list.map(j => ({ pk: aiPick(...j.p), o: outcome(j) }));
+    const sg = picks.filter(x => x.pk.length === 1), dc = picks.filter(x => x.pk.length === 2);
+    return { n, draws: dr, flagged: fl.length, flaggedDraws: fl.filter(j => outcome(j) === 'X').length, low: low.length, lowDraws: low.filter(j => outcome(j) === 'X').length,
+      single: sg.length, singleOk: sg.filter(x => hit(x.pk, x.o)).length, dc: dc.length, dcOk: dc.filter(x => hit(x.pk, x.o)).length };
+  };
+  const monday = (t) => { const d = new Date(t); d.setUTCHours(0, 0, 0, 0); d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7)); return d.toISOString().slice(0, 10); };
+  const byWeek = {};
+  done.forEach(j => (byWeek[monday(j.t)] ||= []).push(j));
+  return { updated: new Date().toISOString(), since: done.length ? new Date(Math.min(...done.map(j => j.t))).toISOString().slice(0, 10) : null,
+    total: agg(done), weeks: Object.keys(byWeek).sort().reverse().slice(0, 26).map(w => ({ week: w, ...agg(byWeek[w]) })) };
+}

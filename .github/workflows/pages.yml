@@ -78,9 +78,11 @@ jobs:
         run: |
           npm i --no-save --no-package-lock playwright-core@1 >/dev/null 2>&1 || true
           [ -f pdfh/weekend-history.json ] || echo '[]' > pdfh/weekend-history.json
-          WE_FORCE=${{ inputs.weekend_force && '1' || '0' }} node scripts/pdf-coupon.mjs site pdfh/pdf-history.json pdfh/weekend-history.json || echo "Coupon du pere de famille : echec, nouvel essai au prochain passage"
+          [ -f pdfh/journal.json ] || echo '[]' > pdfh/journal.json
+          WE_FORCE=${{ inputs.weekend_force && '1' || '0' }} node scripts/pdf-coupon.mjs site pdfh/pdf-history.json pdfh/weekend-history.json pdfh/journal.json || echo "Coupon du pere de famille : echec, nouvel essai au prochain passage"
           cp pdfh/pdf-history.json site/data/pdf-history.json
           cp pdfh/weekend-history.json site/data/weekend-history.json
+          cp pdfh/journal-stats.json site/data/journal-stats.json 2>/dev/null || true
           cd pdfh
           if [ -n "$(git status --porcelain)" ]; then
             git config user.name "BetBot"

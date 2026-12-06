@@ -15,6 +15,7 @@ import { buildPdfCoupon, pdfStats, couponStatus, paidOdds, PDF_STAKE, PDF_LEGS, 
 import { buildWeekendCoupons, weekendStats, WE_STAKE } from './weekend.js';
 import { ruleFor, regleCoupons } from './regle.js';
 import { APP_BUILD } from './version.js';
+import { journalSnapshot } from './journal.js';
 import * as PREM from './premium.js';
 import { cardModel, expectedCards, cornerModel, expectedCorners, buildEngine, jointProb, legProbs, autoCombi, COMBI_PROFILES, COMBI_MARGIN, settleCombi, legLabel } from './mycombi.js';
 
@@ -196,11 +197,11 @@ function refitAll() {
 }
 
 // ---------- routeur ----------
-const routes = { premium: viewPremium, matchs: viewMatchs, match: viewMatch, top: viewTop, analyse: viewAnalyse, coupon: viewCoupon, suivi: viewSuivi, chat: viewChat, pdf: viewPdf, weekend: viewWeekend, regle: viewRegle, resultats: viewResults };
+const routes = { premium: viewPremium, matchs: viewMatchs, match: viewMatch, top: viewTop, analyse: viewAnalyse, coupon: viewCoupon, suivi: viewSuivi, chat: viewChat, pdf: viewPdf, weekend: viewWeekend, regle: viewRegle, resultats: viewResults, bilan: viewBilan };
 async function route() {
   const parts = (location.hash.replace(/^#\/?/, '') || 'chat').split('/').map(decodeURIComponent);
   const name = routes[parts[0]] ? parts[0] : 'chat'; // Dublé est la page d'accueil
-  const tab = name === 'match' ? 'matchs' : (name === 'pdf' || name === 'weekend' || name === 'regle') ? 'top' : name;
+  const tab = name === 'match' ? 'matchs' : (name === 'pdf' || name === 'weekend' || name === 'regle' || name === 'bilan') ? 'top' : name;
   renderSportBar(['matchs', 'top', 'analyse'].includes(name), name === 'top');
   document.querySelectorAll('.tabbar a').forEach(a => a.classList.toggle('active', a.dataset.tab === tab));
   window.scrollTo(0, 0);
@@ -926,6 +927,7 @@ async function ensureTopNow(onProgress, ts) {
 async function viewTop() {
   const ranges = [[1, "Aujourd'hui"], [2, '48 h'], [3, '3 jours'], [7, '7 jours']];
   $view.innerHTML = `<h2 class="row" style="gap:8px"><span class="robot-big">${ROBOT}</span> Sélections de l'IA</h2>
+    <a href="#/bilan" class="card pdf-banner">📊 <b>Bilan de l'IA</b><span class="small muted"> · ses pronostics enregistrés avant match, comparés aux vrais résultats</span> ›</a>
     <a href="#/regle" class="card pdf-banner">🧭 <b>Double chance ou pas de nul ?</b><span class="small muted"> · la bonne protection pour chaque match</span> ›</a>
     <a href="#/weekend" class="card pdf-banner">🗓️ <b>Coupons du week-end</b><span class="small muted"> · Safe, Standard, Ambitieux, Millionnaire, avec l'historique</span> ›</a>
     <a href="#/pdf" class="card pdf-banner">👨‍👧 <b>Coupon du père de famille</b><span class="small muted"> · le coupon du jour pour tous, avec l'historique des résultats</span> ›</a>
@@ -2331,6 +2333,7 @@ async function chatRecoupon(legs) {
 async function chatAnswer(text) {
   if (/r[ée]sultats?(?! exact)|qui a gagn|a fait combien|ont fait combien|score final|scores? (d'hier|de la veille|d'aujourd'hui|du match|de ce soir|en direct)|c'est termin|matchs? termin/i.test(text) && !/r[ée]sultat du match \(t/i.test(text)) return chatResults(text);
   if (/p[eè]re de famille|coupon du jour/i.test(text)) return chatPdf();
+  if (/bilan de l.?ia|journal des pronos|fiabilit[ée] de l.?ia|taux de r[ée]ussite de l.?ia/i.test(text)) return '📊 Le bilan de mes pronostics, enregistrés avant chaque match et comparés aux vrais résultats : <a href="#/bilan">ouvrir le bilan</a>.';
   if (/double chance ou (pas de )?nul|pas de nul ou double chance|r[eè]gle (dc|double chance|12)|1x ou 12|12 ou 1x/i.test(text)) return '🧭 Pour chaque match, je choisis entre la double chance du favori et « pas de nul » selon notre étude sur 24 373 matchs : <a href="#/regle">ouvrir la rubrique</a>.';
   if (/coupons? (du|de ce|ce) (week.?end|we)\b|coupons? week.?end/i.test(text)) return chatWeekend();
   const legs = parseCouponText(text);
@@ -2997,6 +3000,7 @@ window.__pdfSettle = async (sels, apiRes = []) => {
   await settleSels(sels);
   return sels;
 };
+window.__journalSnap = async (now) => { const top = await ensureTop(null, 'foot'); return journalSnapshot(top.entries, now ?? Date.now()); };
 window.__pdfDiag = async (legs) => Promise.all(legs.map(async (l) => { try { const r = await espnResults(l.league, l.date); return { league: l.league, n: r.length, ex: r.slice(0, 3).map(m => m.home + ' ' + m.hg + '-' + m.ag + ' ' + m.away) }; } catch (e) { return { league: l.league, err: String(e?.message || e).slice(0, 200) }; } }));
 
 // ---------- RESULTATS (hier / aujourd'hui, en direct) de tous les championnats suivis ----------
@@ -3046,6 +3050,29 @@ async function chatResults(text) {
   }
   const show = all.slice(-15).reverse();
   return `📋 <b>Derniers résultats</b> de tes championnats :<div class="card chat-card">${show.map(m => resLine(m, false).replace('<div class="sel">', `<div class="sel"><span style="flex:none;margin-right:4px">${leagueByCode(m.code)?.flag || ''}</span>`)).join('')}</div>${all.length > 15 ? `<a href="#/resultats">Voir les ${all.length} résultats</a>` : '<a href="#/resultats">Ouvrir les résultats</a>'}`;
+}
+
+// ---------- BILAN DE L'IA (journal des pronostics enregistres avant match) ----------
+async function viewBilan() {
+  $view.innerHTML = `<h2>📊 Bilan de l'IA</h2><div id="bilc">${loader('Chargement du bilan...')}</div>`;
+  let st; try { st = await loadPdfHistory('journal-stats.json'); } catch { const el = document.getElementById('bilc'); if (el) el.innerHTML = `<div class="card">Bilan indisponible pour l'instant. Réessaie plus tard.</div>`; return; }
+  const el = document.getElementById('bilc'); if (!el) return;
+  const T = st.total || {};
+  const rate = (a, b) => b ? pct(a / b) : '—';
+  let h = `<div class="small muted" style="margin-bottom:8px">Chaque jour, les probabilités 1N2 de l'IA sont enregistrées <b>avant</b> les matchs, puis comparées au résultat officiel. Rien n'est recalculé après coup.${st.since ? ` Depuis le ${esc(new Date(st.since).toLocaleDateString('fr-FR'))}.` : ''}</div>`;
+  if (!T.n) h += `<div class="card">Les premiers résultats arrivent après les prochains matchs. Il faudra 4 à 6 week-ends pour que les chiffres soient solides.</div>`;
+  else {
+    h += `<div class="card"><b>${T.n} matchs suivis</b>
+      <div style="margin-top:6px">🟰 <b>Nul probable</b> (IA ≥ 28 %) : <b>${rate(T.flaggedDraws, T.flagged)}</b> de nuls sur ${T.flagged} matchs <span class="small muted">(attendu ~29 %)</span></div>
+      <div>Tous les matchs : ${rate(T.draws, T.n)} de nuls <span class="small muted">(attendu ~25,5 %)</span> · IA &lt; 22 % : ${rate(T.lowDraws, T.low)} <span class="small muted">(attendu ~16 %)</span></div>
+      <div style="margin-top:6px">🎯 Pronostic 1N2 (un résultat dépasse 50 %) : <b>${rate(T.singleOk, T.single)}</b> de bons sur ${T.single}</div>
+      <div>🛡️ Double chance (aucun ne dépasse 50 %) : <b>${rate(T.dcOk, T.dc)}</b> de bons sur ${T.dc}</div>
+      ${T.flagged < 150 ? `<div class="small muted" style="margin-top:6px">⚠️ Moins de 150 matchs 🟰 : le hasard pèse encore beaucoup sur ces chiffres.</div>` : ''}</div>`;
+    h += `<h3>Par semaine</h3><div class="card"><table class="small" style="width:100%;border-collapse:collapse"><tr><th align="left">Semaine du</th><th>Matchs</th><th>Nuls 🟰</th><th>1N2</th><th>DC</th></tr>`
+      + st.weeks.map(w => `<tr style="border-top:1px solid var(--line,#eee)"><td>${esc(new Date(w.week).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }))}</td><td align="center">${w.n}</td><td align="center">${rate(w.flaggedDraws, w.flagged)} <span class="muted">(${w.flagged})</span></td><td align="center">${rate(w.singleOk, w.single)}</td><td align="center">${rate(w.dcOk, w.dc)}</td></tr>`).join('') + `</table></div>`;
+  }
+  h += `<div class="small muted">Si un chiffre reste loin de l'attendu sur plusieurs semaines, la règle correspondante de l'appli devra être corrigée.</div>`;
+  el.innerHTML = h;
 }
 
 // ---------- REGLE « DOUBLE CHANCE DU FAVORI OU PAS DE NUL » ----------

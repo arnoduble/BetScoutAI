@@ -13,22 +13,25 @@ import http from 'node:http';
 import { chromium } from 'playwright-core';
 import { addTodayIfDue, couponStatus, dayKey, PDF_HOUR_UTC } from '../www/js/pdf.js';
 import { weekendWindow, addWeekendIfDue } from '../www/js/weekend.js';
+import { addSnapshot, journalStats } from '../www/js/journal.js';
 
-const [siteDir = 'site', histFile = 'pdf-history.json', weFile = 'weekend-history.json'] = process.argv.slice(2);
+const [siteDir = 'site', histFile = 'pdf-history.json', weFile = 'weekend-history.json', jFile = 'journal.json'] = process.argv.slice(2);
 const CHROME = process.env.CHROME_PATH || '/usr/bin/google-chrome';
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.csv': 'text/csv', '.jpg': 'image/jpeg', '.png': 'image/png', '.webmanifest': 'application/manifest+json', '.svg': 'image/svg+xml' };
 
 const history = fs.existsSync(histFile) ? JSON.parse(fs.readFileSync(histFile, 'utf8')) : [];
 const weHistory = fs.existsSync(weFile) ? JSON.parse(fs.readFileSync(weFile, 'utf8')) : [];
+const journal = fs.existsSync(jFile) ? JSON.parse(fs.readFileSync(jFile, 'utf8')) : [];
 const now = Number(process.env.PDF_NOW) || Date.now(); // PDF_NOW : tests uniquement
 const allCoupons = () => [...history.filter(c => !c.none), ...weHistory.flatMap(h => h.coupons).filter(c => !c.none)];
 const due = (l) => !l.status && now - l.date > 110 * 60000;
 const needSettle = allCoupons().some(c => c.legs.some(due));
+const jDue = journal.filter(j => !j.s && now - j.t > 110 * 60000 && now - j.t < 10 * 86400000);
 const needBuild = new Date(now).getUTCHours() >= PDF_HOUR_UTC && !history.some(c => c.day === dayKey(now));
 const force = process.env.WE_FORCE === '1'; // publication manuelle en retard du week-end en cours
 const win = weekendWindow(now, force);
 const needWeekend = !!win && !weHistory.some(h => h.weekend === win.key);
-if (!needSettle && !needBuild && !needWeekend) { console.log('Coupons : rien à faire.'); process.exit(0); }
+// le journal des pronostics demande un passage a chaque fois (instantane des matchs a venir)
 
 // petit serveur local pour le site
 const root = path.resolve(siteDir);
@@ -63,11 +66,11 @@ try {
   await page.goto(`http://localhost:${port}/index.html#/chat`);
   await page.waitForFunction(() => typeof window.__pdfBuild === 'function', null, { timeout: 60000 });
 
-  if (needSettle) {
+  if (needSettle || jDue.length) {
     const legs = allCoupons().flatMap(c => c.legs).filter(due);
     // 1) resultats officiels d'API-Football (via le relais de l'appli) ; 2) puis ESPN / football-data par le code de l'appli
     let apiRes = [];
-    if (RELAY) for (const d of [...new Set(legs.map(l => new Date(l.date).toISOString().slice(0, 10)))]) {
+    if (RELAY) for (const d of [...new Set([...legs.map(l => l.date), ...jDue.map(j => j.t)].map(t => new Date(t).toISOString().slice(0, 10)))]) {
       try { const j = await (await fetch(`${RELAY}/results?date=${d}`, { signal: AbortSignal.timeout(20000) })).json(); apiRes.push(...(j.matches || [])); if (j.error) console.log(`API-Football ${d} : ${j.error}`); }
       catch (e) { console.log(`API-Football ${d} : indisponible (${e.message})`); }
     }
@@ -75,6 +78,12 @@ try {
     const done = await page.evaluate(([s, res]) => window.__pdfSettle(s, res), [legs.map(l => ({ league: l.league, home: l.home, away: l.away, date: l.date, marketId: l.marketId })), apiRes]);
     done.forEach((d, i) => { if (d.status) { legs[i].status = d.status; legs[i].score = d.score; changed = true; } });
     for (const c of allCoupons()) { const st = couponStatus(c); if (st !== c.status) { c.status = st; changed = true; } }
+    // journal : score final de chaque match enregistre
+    if (jDue.length) {
+      const js = await page.evaluate(([s, res]) => window.__pdfSettle(s, res), [jDue.map(j => ({ league: j.lg, home: j.h, away: j.a, date: j.t, marketId: '1' })), apiRes]);
+      js.forEach((d, i) => { if (Array.isArray(d.score)) { jDue[i].s = d.score; changed = true; } });
+      console.log(`Journal : ${js.filter(d => Array.isArray(d.score)).length}/${jDue.length} résultat(s) ajouté(s).`);
+    }
     console.log(`Réglage : ${done.filter(d => d.status).length}/${legs.length} ligne(s) réglée(s).`);
     for (const [i, d] of done.entries()) if (!d.status) console.log(`  non réglé : ${legs[i].league} ${legs[i].home} - ${legs[i].away} (${new Date(legs[i].date).toISOString().slice(0, 16)})`);
     const diag = await page.evaluate((s) => window.__pdfDiag?.(s), legs.filter((l, i) => !done[i].status).slice(0, 4).map(l => ({ league: l.league, date: l.date })));
@@ -87,6 +96,11 @@ try {
       console.log(coupon.none ? `Pas de coupon aujourd'hui (${coupon.candidates} match(s) éligible(s)).` : `Coupon du ${coupon.day} : ${coupon.legs.map(l => `${l.home}-${l.away} ${l.label} @${l.odds}`).join(' | ')} -> @${coupon.odds}`);
     }
   }
+  {
+    const snap = await page.evaluate((t) => window.__journalSnap(t), now);
+    const n = addSnapshot(journal, snap);
+    if (n) { changed = true; console.log(`Journal : ${n} pronostic(s) enregistré(s) avant match.`); }
+  }
   if (needWeekend) {
     const built = await page.evaluate((a) => window.__weekendBuild(a[0], a[1]), [now, force]);
     if (addWeekendIfDue(weHistory, built)) {
@@ -98,5 +112,6 @@ try {
   await browser.close();
   server.close();
 }
-if (changed) { fs.writeFileSync(histFile, JSON.stringify(history, null, 1)); fs.writeFileSync(weFile, JSON.stringify(weHistory, null, 1)); }
+if (changed) { fs.writeFileSync(histFile, JSON.stringify(history, null, 1)); fs.writeFileSync(weFile, JSON.stringify(weHistory, null, 1)); fs.writeFileSync(jFile, JSON.stringify(journal)); }
+fs.writeFileSync(path.join(path.dirname(jFile), 'journal-stats.json'), JSON.stringify(journalStats(journal)));
 console.log(changed ? 'Historique mis à jour.' : 'Historique inchangé.');
