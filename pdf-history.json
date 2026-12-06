@@ -49,5 +49,50 @@
   "odds": 1.97,
   "p": 0.4290035489479659,
   "status": "pending"
+ },
+ {
+  "day": "2026-12-06",
+  "createdAt": "2026-12-06T09:29:53.476Z",
+  "legs": [
+   {
+    "key": "F1|Rennes|Brest|2026-12-06",
+    "league": "F1",
+    "home": "Rennes",
+    "away": "Brest",
+    "date": 1796573700000,
+    "marketId": "12",
+    "label": "Rennes ou Brest (pas de nul)",
+    "p": 0.7562886704490965,
+    "odds": 1.26,
+    "estimated": false
+   },
+   {
+    "key": "SP2|Ceuta|Albacete|2026-12-06",
+    "league": "SP2",
+    "home": "Ceuta",
+    "away": "Albacete",
+    "date": 1796578200000,
+    "marketId": "12",
+    "label": "Ceuta ou Albacete (pas de nul)",
+    "p": 0.749615552715308,
+    "odds": 1.25,
+    "estimated": false
+   },
+   {
+    "key": "P1|Estoril|Guimaraes|2026-12-06",
+    "league": "P1",
+    "home": "Estoril",
+    "away": "Guimaraes",
+    "date": 1796580000000,
+    "marketId": "12",
+    "label": "Estoril ou Guimaraes (pas de nul)",
+    "p": 0.754717146468647,
+    "odds": 1.26,
+    "estimated": false
+   }
+  ],
+  "odds": 1.98,
+  "p": 0.4278685840815031,
+  "status": "pending"
  }
 ]
