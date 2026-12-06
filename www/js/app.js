@@ -2984,7 +2984,18 @@ async function chatPdf() {
 }
 // Appels de la tache automatique du site (scripts/pdf-coupon.mjs, navigateur sans ecran)
 window.__pdfBuild = async (now) => { const top = await ensureTop(null, 'foot'); return buildPdfCoupon(top.entries, now ?? Date.now()); };
-window.__pdfSettle = async (sels) => { await settleSels(sels); return sels; };
+window.__pdfSettle = async (sels, apiRes = []) => {
+  // 1) resultats officiels fournis par la tache (API-Football) ; 2) le reste par ESPN / football-data
+  for (const x of sels) {
+    const r = apiRes.find(m => m.code === x.league && sameClub(m.home, x.home) && sameClub(m.away, x.away) && Math.abs(m.date - x.date) < 2 * DAY)
+      || apiRes.find(m => sameClub(m.home, x.home) && sameClub(m.away, x.away) && Math.abs(m.date - x.date) < 2 * DAY);
+    if (!r) continue;
+    const st = settle(x.marketId, r);
+    if (st) { x.status = st; x.score = [r.hg, r.ag]; }
+  }
+  await settleSels(sels);
+  return sels;
+};
 window.__pdfDiag = async (legs) => Promise.all(legs.map(async (l) => { try { const r = await espnResults(l.league, l.date); return { league: l.league, n: r.length, ex: r.slice(0, 3).map(m => m.home + ' ' + m.hg + '-' + m.ag + ' ' + m.away) }; } catch (e) { return { league: l.league, err: String(e?.message || e).slice(0, 200) }; } }));
 
 // ---------- RESULTATS (hier / aujourd'hui, en direct) de tous les championnats suivis ----------

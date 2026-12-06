@@ -32,6 +32,8 @@ if (!needSettle && !needBuild && !needWeekend) { console.log('Coupons : rien à 
 
 // petit serveur local pour le site
 const root = path.resolve(siteDir);
+let RELAY = '';
+try { RELAY = (JSON.parse(fs.readFileSync(path.join(root, 'relay.json'), 'utf8')).url || '').replace(/\/$/, ''); } catch { /* pas de relais */ }
 const server = http.createServer((req, res) => {
   const p = path.join(root, decodeURIComponent(new URL(req.url, 'http://x').pathname));
   if (!p.startsWith(root) || !fs.existsSync(p) || fs.statSync(p).isDirectory()) { res.writeHead(404); return res.end(); }
@@ -63,7 +65,14 @@ try {
 
   if (needSettle) {
     const legs = allCoupons().flatMap(c => c.legs).filter(due);
-    const done = await page.evaluate((s) => window.__pdfSettle(s), legs.map(l => ({ league: l.league, home: l.home, away: l.away, date: l.date, marketId: l.marketId })));
+    // 1) resultats officiels d'API-Football (via le relais de l'appli) ; 2) puis ESPN / football-data par le code de l'appli
+    let apiRes = [];
+    if (RELAY) for (const d of [...new Set(legs.map(l => new Date(l.date).toISOString().slice(0, 10)))]) {
+      try { const j = await (await fetch(`${RELAY}/results?date=${d}`, { signal: AbortSignal.timeout(20000) })).json(); apiRes.push(...(j.matches || [])); if (j.error) console.log(`API-Football ${d} : ${j.error}`); }
+      catch (e) { console.log(`API-Football ${d} : indisponible (${e.message})`); }
+    }
+    console.log(`API-Football : ${apiRes.length} résultat(s) lus.`);
+    const done = await page.evaluate(([s, res]) => window.__pdfSettle(s, res), [legs.map(l => ({ league: l.league, home: l.home, away: l.away, date: l.date, marketId: l.marketId })), apiRes]);
     done.forEach((d, i) => { if (d.status) { legs[i].status = d.status; legs[i].score = d.score; changed = true; } });
     for (const c of allCoupons()) { const st = couponStatus(c); if (st !== c.status) { c.status = st; changed = true; } }
     console.log(`Réglage : ${done.filter(d => d.status).length}/${legs.length} ligne(s) réglée(s).`);
