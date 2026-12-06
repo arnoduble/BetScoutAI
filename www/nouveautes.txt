@@ -1,1 +1,1 @@
-Événement le plus probable de chaque match (buts, les 2 marquent, corners, cartons), suivi dans le Bilan de l'IA. Résultats en direct, coupons du week-end, coupon du père de famille.
+Événement le plus probable de chaque match (buts, les 2 marquent, corners, cartons et maintenant tirs), suivi dans le Bilan de l'IA.

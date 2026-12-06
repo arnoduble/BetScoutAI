@@ -15,6 +15,7 @@ import { addTodayIfDue, couponStatus, dayKey, PDF_HOUR_UTC } from '../www/js/pdf
 import { weekendWindow, addWeekendIfDue } from '../www/js/weekend.js';
 import { addSnapshot, journalStats } from '../www/js/journal.js';
 import { settleLeg } from '../www/js/mycombi.js';
+import { settleEvent } from '../www/js/event.js';
 import { sameClub } from '../www/js/euro.js';
 
 const [siteDir = 'site', histFile = 'pdf-history.json', weFile = 'weekend-history.json', jFile = 'journal.json'] = process.argv.slice(2);
@@ -84,15 +85,15 @@ try {
       if (!j.s) { j.s = [ft.home, ft.away]; nS++; changed = true; }
       if (j.ev && j.ev.ok == null) {
         const r = { hg: ft.home, ag: ft.away, hthg: ht.home, htag: ht.away };
-        if (j.ev.f === 'ct' || j.ev.f === 'kt') {
+        if (['ct', 'kt', 'sh'].includes(j.ev.f)) {
           try {
             const st = (await api(`fixtures/statistics?fixture=${x.fixture.id}`)).response || [];
             const v = (team, type) => { const t = st.find(s => s.team?.id === team); const o = t?.statistics?.find(s => s.type === type); return o ? Number(o.value || 0) : NaN; };
             const hid = x.teams.home.id, aid = x.teams.away.id;
-            Object.assign(r, { hc: v(hid, 'Corner Kicks'), ac: v(aid, 'Corner Kicks'), hy: v(hid, 'Yellow Cards'), ay: v(aid, 'Yellow Cards'), hr: v(hid, 'Red Cards'), ar: v(aid, 'Red Cards') });
+            Object.assign(r, { hc: v(hid, 'Corner Kicks'), ac: v(aid, 'Corner Kicks'), hy: v(hid, 'Yellow Cards'), ay: v(aid, 'Yellow Cards'), hr: v(hid, 'Red Cards'), ar: v(aid, 'Red Cards'), hsh: v(hid, 'Total Shots'), ash: v(aid, 'Total Shots') });
           } catch { /* statistiques pas encore disponibles */ }
         }
-        const ok = settleLeg(j.ev.id, r);
+        const ok = settleEvent(j.ev.id, r);
         if (ok != null) { j.ev.ok = ok; nE++; changed = true; }
       }
     }
@@ -114,7 +115,7 @@ try {
     const jLeft = jDue.filter(j => !j.s);
     if (jLeft.length) {
       const js = await page.evaluate(([s, res]) => window.__pdfSettle(s, res), [jLeft.map(j => ({ league: j.lg, home: j.h, away: j.a, date: j.t, marketId: '1' })), apiRes]);
-      js.forEach((d, i) => { if (Array.isArray(d.score)) { jLeft[i].s = d.score; changed = true; if (jLeft[i].ev && !['ct', 'kt'].includes(jLeft[i].ev.f)) { const ok = settleLeg(jLeft[i].ev.id, { hg: d.score[0], ag: d.score[1] }); if (ok != null) jLeft[i].ev.ok = ok; } } });
+      js.forEach((d, i) => { if (Array.isArray(d.score)) { jLeft[i].s = d.score; changed = true; if (jLeft[i].ev && !['ct', 'kt', 'sh'].includes(jLeft[i].ev.f)) { const ok = settleLeg(jLeft[i].ev.id, { hg: d.score[0], ag: d.score[1] }); if (ok != null) jLeft[i].ev.ok = ok; } } });
       console.log(`Journal (secours) : ${js.filter(d => Array.isArray(d.score)).length}/${jLeft.length} score(s) ajouté(s).`);
     }
     console.log(`Réglage : ${done.filter(d => d.status).length}/${legs.length} ligne(s) réglée(s).`);

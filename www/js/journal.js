@@ -36,7 +36,7 @@ const hit = (pick, o) => pick.length === 1 ? pick === o : pick.includes(o);
 function evAgg(list) {
   const one = (l) => ({ n: l.length, ok: l.filter(j => j.ev.ok).length, pAvg: l.length ? l.reduce((s, j) => s + j.ev.p, 0) / l.length : 0, oAvg: l.length ? l.reduce((s, j) => s + j.ev.o, 0) / l.length : 0 });
   const fams = {};
-  for (const f of ['tot', 'btts', 'ct', 'kt']) { const l = list.filter(j => j.ev.f === f); if (l.length) fams[f] = one(l); }
+  for (const f of ['tot', 'btts', 'ct', 'kt', 'sh']) { const l = list.filter(j => j.ev.f === f); if (l.length) fams[f] = one(l); }
   return { ...one(list), fams };
 }
 
