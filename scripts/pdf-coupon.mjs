@@ -45,6 +45,16 @@ let changed = false;
 try {
   const page = await browser.newPage();
   page.on('pageerror', e => console.log('Erreur page :', e.message));
+  // Les sources externes (ESPN...) refusent les appels venant de localhost (CORS) : Node les recupere
+  // a la place du navigateur, comme l'appli le fait sur le vrai site.
+  await page.route(u => !/^https?:\/\/localhost/.test(u.href), async (route) => {
+    const req = route.request();
+    if (req.method() !== 'GET') return route.continue();
+    try {
+      const r = await fetch(req.url(), { headers: { 'user-agent': 'Mozilla/5.0 BetBot' }, signal: AbortSignal.timeout(20000) });
+      route.fulfill({ status: r.status, body: Buffer.from(await r.arrayBuffer()), headers: { 'content-type': r.headers.get('content-type') || 'application/octet-stream', 'access-control-allow-origin': '*' } });
+    } catch { route.abort(); }
+  });
   // diagnostic du reglement : requetes ESPN qui echouent
   page.on('requestfailed', r => { if (/espn/.test(r.url())) console.log('ESPN échec :', r.url().slice(0, 140), r.failure()?.errorText); });
   page.on('response', r => { if (/espn/.test(r.url()) && r.status() !== 200) console.log('ESPN statut', r.status(), r.url().slice(0, 140)); });
