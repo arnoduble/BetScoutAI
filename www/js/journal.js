@@ -14,10 +14,11 @@ export function aiPick(p1, pX, p2) {
 }
 
 /** Instantane des matchs a venir (football) : une ligne par match, jamais remplacee ensuite. */
-export function journalSnapshot(entries, now = Date.now()) {
+export function journalSnapshot(entries, now = Date.now(), evFn = null) {
   return entries.filter(e => !e.pred?.sport && e.pred?.final && e.fixture.date > now + 10 * 60000 && e.fixture.date <= now + JOURNAL_AHEAD).map(e => {
     const { h, d, a } = e.pred.final;
-    return { k: e.key, lg: e.league, h: e.fixture.home, a: e.fixture.away, t: e.fixture.date, p: [r3(h), r3(d), r3(a)], at: now };
+    const ev = evFn ? evFn(e) : null;
+    return { k: e.key, lg: e.league, h: e.fixture.home, a: e.fixture.away, t: e.fixture.date, p: [r3(h), r3(d), r3(a)], at: now, ...(ev ? { ev: { id: ev.id, f: ev.fam, l: ev.label, p: r3(ev.p), o: Math.round(ev.odds * 100) / 100 } } : {}) };
   });
 }
 
@@ -31,6 +32,14 @@ export function addSnapshot(journal, snap) {
 const outcome = (j) => (j.s[0] > j.s[1] ? '1' : j.s[0] < j.s[1] ? '2' : 'X');
 const hit = (pick, o) => pick.length === 1 ? pick === o : pick.includes(o);
 
+/** Bilan de l'evenement le plus probable : reussite reelle contre probabilite moyenne annoncee, par famille. */
+function evAgg(list) {
+  const one = (l) => ({ n: l.length, ok: l.filter(j => j.ev.ok).length, pAvg: l.length ? l.reduce((s, j) => s + j.ev.p, 0) / l.length : 0, oAvg: l.length ? l.reduce((s, j) => s + j.ev.o, 0) / l.length : 0 });
+  const fams = {};
+  for (const f of ['tot', 'btts', 'ct', 'kt']) { const l = list.filter(j => j.ev.f === f); if (l.length) fams[f] = one(l); }
+  return { ...one(list), fams };
+}
+
 /** Bilan : cumul et par semaine (lundi). */
 export function journalStats(journal) {
   const done = journal.filter(j => Array.isArray(j.s));
@@ -40,7 +49,8 @@ export function journalStats(journal) {
     const picks = list.map(j => ({ pk: aiPick(...j.p), o: outcome(j) }));
     const sg = picks.filter(x => x.pk.length === 1), dc = picks.filter(x => x.pk.length === 2);
     return { n, draws: dr, flagged: fl.length, flaggedDraws: fl.filter(j => outcome(j) === 'X').length, low: low.length, lowDraws: low.filter(j => outcome(j) === 'X').length,
-      single: sg.length, singleOk: sg.filter(x => hit(x.pk, x.o)).length, dc: dc.length, dcOk: dc.filter(x => hit(x.pk, x.o)).length };
+      single: sg.length, singleOk: sg.filter(x => hit(x.pk, x.o)).length, dc: dc.length, dcOk: dc.filter(x => hit(x.pk, x.o)).length,
+      ev: evAgg(list.filter(j => j.ev && typeof j.ev.ok === 'boolean')) };
   };
   const monday = (t) => { const d = new Date(t); d.setUTCHours(0, 0, 0, 0); d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7)); return d.toISOString().slice(0, 10); };
   const byWeek = {};

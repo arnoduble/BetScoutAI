@@ -14,6 +14,8 @@ import { chromium } from 'playwright-core';
 import { addTodayIfDue, couponStatus, dayKey, PDF_HOUR_UTC } from '../www/js/pdf.js';
 import { weekendWindow, addWeekendIfDue } from '../www/js/weekend.js';
 import { addSnapshot, journalStats } from '../www/js/journal.js';
+import { settleLeg } from '../www/js/mycombi.js';
+import { sameClub } from '../www/js/euro.js';
 
 const [siteDir = 'site', histFile = 'pdf-history.json', weFile = 'weekend-history.json', jFile = 'journal.json'] = process.argv.slice(2);
 const CHROME = process.env.CHROME_PATH || '/usr/bin/google-chrome';
@@ -26,7 +28,7 @@ const now = Number(process.env.PDF_NOW) || Date.now(); // PDF_NOW : tests unique
 const allCoupons = () => [...history.filter(c => !c.none), ...weHistory.flatMap(h => h.coupons).filter(c => !c.none)];
 const due = (l) => !l.status && now - l.date > 110 * 60000;
 const needSettle = allCoupons().some(c => c.legs.some(due));
-const jDue = journal.filter(j => !j.s && now - j.t > 110 * 60000 && now - j.t < 10 * 86400000);
+const jDue = journal.filter(j => (!j.s || (j.ev && j.ev.ok == null)) && now - j.t > 110 * 60000 && now - j.t < 10 * 86400000);
 const needBuild = new Date(now).getUTCHours() >= PDF_HOUR_UTC && !history.some(c => c.day === dayKey(now));
 const force = process.env.WE_FORCE === '1'; // publication manuelle en retard du week-end en cours
 const win = weekendWindow(now, force);
@@ -66,6 +68,36 @@ try {
   await page.goto(`http://localhost:${port}/index.html#/chat`);
   await page.waitForFunction(() => typeof window.__pdfBuild === 'function', null, { timeout: 60000 });
 
+  // Journal : resultats officiels d'API-Football avec la cle de la tache (score, mi-temps, corners, cartons)
+  if (jDue.length && process.env.APISPORTS_KEY) {
+    const api = (q) => fetch(`https://v3.football.api-sports.io/${q}`, { headers: { 'x-apisports-key': process.env.APISPORTS_KEY }, signal: AbortSignal.timeout(20000) }).then(r => r.json());
+    const fx = [];
+    for (const d of [...new Set(jDue.map(j => new Date(j.t).toISOString().slice(0, 10)))]) {
+      try { fx.push(...((await api(`fixtures?date=${d}&status=FT-AET-PEN`)).response || [])); } catch (e) { console.log(`Journal API ${d} : ${e.message}`); }
+    }
+    let nS = 0, nE = 0;
+    for (const j of jDue) {
+      const x = fx.find(m => sameClub(m.teams?.home?.name || '', j.h) && sameClub(m.teams?.away?.name || '', j.a) && Math.abs(m.fixture.timestamp * 1000 - j.t) < 2 * 86400000);
+      if (!x) continue;
+      const ft = x.score?.fulltime || {}, ht = x.score?.halftime || {};
+      if (!Number.isFinite(ft.home) || !Number.isFinite(ft.away)) continue;
+      if (!j.s) { j.s = [ft.home, ft.away]; nS++; changed = true; }
+      if (j.ev && j.ev.ok == null) {
+        const r = { hg: ft.home, ag: ft.away, hthg: ht.home, htag: ht.away };
+        if (j.ev.f === 'ct' || j.ev.f === 'kt') {
+          try {
+            const st = (await api(`fixtures/statistics?fixture=${x.fixture.id}`)).response || [];
+            const v = (team, type) => { const t = st.find(s => s.team?.id === team); const o = t?.statistics?.find(s => s.type === type); return o ? Number(o.value || 0) : NaN; };
+            const hid = x.teams.home.id, aid = x.teams.away.id;
+            Object.assign(r, { hc: v(hid, 'Corner Kicks'), ac: v(aid, 'Corner Kicks'), hy: v(hid, 'Yellow Cards'), ay: v(aid, 'Yellow Cards'), hr: v(hid, 'Red Cards'), ar: v(aid, 'Red Cards') });
+          } catch { /* statistiques pas encore disponibles */ }
+        }
+        const ok = settleLeg(j.ev.id, r);
+        if (ok != null) { j.ev.ok = ok; nE++; changed = true; }
+      }
+    }
+    console.log(`Journal (API-Football) : ${nS} score(s), ${nE} événement(s) réglé(s) sur ${jDue.length} en attente.`);
+  }
   if (needSettle || jDue.length) {
     const legs = allCoupons().flatMap(c => c.legs).filter(due);
     // 1) resultats officiels d'API-Football (via le relais de l'appli) ; 2) puis ESPN / football-data par le code de l'appli
@@ -79,10 +111,11 @@ try {
     done.forEach((d, i) => { if (d.status) { legs[i].status = d.status; legs[i].score = d.score; changed = true; } });
     for (const c of allCoupons()) { const st = couponStatus(c); if (st !== c.status) { c.status = st; changed = true; } }
     // journal : score final de chaque match enregistre
-    if (jDue.length) {
-      const js = await page.evaluate(([s, res]) => window.__pdfSettle(s, res), [jDue.map(j => ({ league: j.lg, home: j.h, away: j.a, date: j.t, marketId: '1' })), apiRes]);
-      js.forEach((d, i) => { if (Array.isArray(d.score)) { jDue[i].s = d.score; changed = true; } });
-      console.log(`Journal : ${js.filter(d => Array.isArray(d.score)).length}/${jDue.length} résultat(s) ajouté(s).`);
+    const jLeft = jDue.filter(j => !j.s);
+    if (jLeft.length) {
+      const js = await page.evaluate(([s, res]) => window.__pdfSettle(s, res), [jLeft.map(j => ({ league: j.lg, home: j.h, away: j.a, date: j.t, marketId: '1' })), apiRes]);
+      js.forEach((d, i) => { if (Array.isArray(d.score)) { jLeft[i].s = d.score; changed = true; if (jLeft[i].ev && !['ct', 'kt'].includes(jLeft[i].ev.f)) { const ok = settleLeg(jLeft[i].ev.id, { hg: d.score[0], ag: d.score[1] }); if (ok != null) jLeft[i].ev.ok = ok; } } });
+      console.log(`Journal (secours) : ${js.filter(d => Array.isArray(d.score)).length}/${jLeft.length} score(s) ajouté(s).`);
     }
     console.log(`Réglage : ${done.filter(d => d.status).length}/${legs.length} ligne(s) réglée(s).`);
     for (const [i, d] of done.entries()) if (!d.status) console.log(`  non réglé : ${legs[i].league} ${legs[i].home} - ${legs[i].away} (${new Date(legs[i].date).toISOString().slice(0, 16)})`);

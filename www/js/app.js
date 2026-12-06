@@ -16,6 +16,7 @@ import { buildWeekendCoupons, weekendStats, WE_STAKE } from './weekend.js';
 import { ruleFor, regleCoupons } from './regle.js';
 import { APP_BUILD } from './version.js';
 import { journalSnapshot } from './journal.js';
+import { bestEvents, EVENT_FAMS } from './event.js';
 import * as PREM from './premium.js';
 import { cardModel, expectedCards, cornerModel, expectedCorners, buildEngine, jointProb, legProbs, autoCombi, COMBI_PROFILES, COMBI_MARGIN, settleCombi, legLabel } from './mycombi.js';
 
@@ -575,6 +576,7 @@ function renderSimpleDetail(L, f) {
     ${!p.known ? '<div class="warn mt">Peu de matchs connus pour un des deux : prédiction moins fiable.</div>' : ''}
     ${inCoupon ? `<div class="small mt center">🎫 Dans ton coupon : <b>${esc(inCoupon.label)}</b></div>` : ''}
   </div>
+  ${!p.sport ? renderBestEvent(L, f, p) : ''}
   ${values.length ? `<h3>💰 Value bets détectés</h3><div class="card">${values.map(m => mkRow(m, inCoupon)).join('')}</div>` : ''}
   <h3>Probabilités par source</h3>
   <div class="card"><table><tr><th class="l">Source</th><th>${esc(short(f.home))}</th><th>${esc(short(f.away))}</th></tr>
@@ -671,6 +673,7 @@ function renderDetail(L, f) {
     ${inCoupon ? `<div class="small mt center">🎫 Dans ton coupon : <b>${esc(inCoupon.label)}</b></div>` : ''}
   </div>
 
+  ${!p.sport ? renderBestEvent(L, f, p) : ''}
   ${values.length ? `<h3>💰 Value bets détectés</h3><div class="card">${values.map(m => mkRow(m, inCoupon)).join('')}</div>` : ''}
 
   <div class="lineup-done" hidden></div>${renderInjuries(L, f)}${renderScorers(L, f, p)}${renderLineup(L, f)}
@@ -740,6 +743,17 @@ function bindOddsButtons(root, L) {
     root.querySelectorAll(`[data-pick^="${L.code}|${idx}|"]`).forEach(x => x.classList.toggle('on', store.coupon.some(c => c.matchKey === key && c.marketId === x.dataset.pick.split('|')[2])));
     updateBadge();
   });
+}
+
+// « Evenement le plus probable » hors 1N2 : buts, les 2 marquent, corners, cartons (cote estimee >= 1,25)
+function renderBestEvent(L, f, p) {
+  let ev;
+  try { ev = bestEvents(combiEngine(L, f, p), f.odds || {}); } catch { return ''; }
+  if (!ev.length) return '';
+  const top = ev[0], seen = new Set([top.fam]), more = ev.filter(e => !seen.has(e.fam) && seen.add(e.fam)).slice(0, 3);
+  const line = (e, big) => `<div class="row" style="justify-content:space-between;margin:3px 0"><span>${big ? '<b>' : ''}${esc(e.label)}${big ? '</b>' : ''} <span class="small muted">· ${esc(EVENT_FAMS[e.fam])}</span></span><span><b>${pct(e.p)}</b> <span class="odd">${e.estimated ? '~' : ''}${fmtOdds(e.odds)}</span></span></div>`;
+  return `<h3>🔎 Événement le plus probable</h3><div class="card">${line(top, true)}${more.length ? `<div class="small muted" style="margin-top:6px">Autres types de paris :</div>${more.map(e => line(e)).join('')}` : ''}
+    <div class="small muted" style="margin-top:6px">Hors 1N2 et double chance : le pari le plus probable parmi buts, les deux marquent, corners et cartons, avec une cote estimée d'au moins 1,25. Suivi dans 📊 Bilan de l'IA.</div></div>`;
 }
 
 // ---------- MYCOMBI (plusieurs paris sur le meme match) ----------
@@ -3000,7 +3014,11 @@ window.__pdfSettle = async (sels, apiRes = []) => {
   await settleSels(sels);
   return sels;
 };
-window.__journalSnap = async (now) => { const top = await ensureTop(null, 'foot'); return journalSnapshot(top.entries, now ?? Date.now()); };
+window.__journalSnap = async (now) => {
+  const top = await ensureTop(null, 'foot');
+  const evFn = (e) => { try { const L = state.leagues[e.league]; if (!L) return null; return bestEvents(combiEngine(L, e.fixture, e.pred), e.fixture.odds || {})[0] || null; } catch { return null; } };
+  return journalSnapshot(top.entries, now ?? Date.now(), evFn);
+};
 window.__pdfDiag = async (legs) => Promise.all(legs.map(async (l) => { try { const r = await espnResults(l.league, l.date); return { league: l.league, n: r.length, ex: r.slice(0, 3).map(m => m.home + ' ' + m.hg + '-' + m.ag + ' ' + m.away) }; } catch (e) { return { league: l.league, err: String(e?.message || e).slice(0, 200) }; } }));
 
 // ---------- RESULTATS (hier / aujourd'hui, en direct) de tous les championnats suivis ----------
@@ -3067,9 +3085,11 @@ async function viewBilan() {
       <div>Tous les matchs : ${rate(T.draws, T.n)} de nuls <span class="small muted">(attendu ~25,5 %)</span> · IA &lt; 22 % : ${rate(T.lowDraws, T.low)} <span class="small muted">(attendu ~16 %)</span></div>
       <div style="margin-top:6px">🎯 Pronostic 1N2 (un résultat dépasse 50 %) : <b>${rate(T.singleOk, T.single)}</b> de bons sur ${T.single}</div>
       <div>🛡️ Double chance (aucun ne dépasse 50 %) : <b>${rate(T.dcOk, T.dc)}</b> de bons sur ${T.dc}</div>
+      ${T.ev?.n ? `<div style="margin-top:6px">🔎 <b>Événement le plus probable</b> : <b>${rate(T.ev.ok, T.ev.n)}</b> de réussite sur ${T.ev.n} <span class="small muted">(annoncé ${pct(T.ev.pAvg)} en moyenne, cote moyenne ~${fmtOdds(T.ev.oAvg)})</span></div>
+        <div class="small muted">${Object.entries(T.ev.fams).map(([k, v]) => `${esc(EVENT_FAMS[k])} : ${rate(v.ok, v.n)} sur ${v.n} (annoncé ${pct(v.pAvg)})`).join(' · ')}</div>` : ''}
       ${T.flagged < 150 ? `<div class="small muted" style="margin-top:6px">⚠️ Moins de 150 matchs 🟰 : le hasard pèse encore beaucoup sur ces chiffres.</div>` : ''}</div>`;
-    h += `<h3>Par semaine</h3><div class="card"><table class="small" style="width:100%;border-collapse:collapse"><tr><th align="left">Semaine du</th><th>Matchs</th><th>Nuls 🟰</th><th>1N2</th><th>DC</th></tr>`
-      + st.weeks.map(w => `<tr style="border-top:1px solid var(--line,#eee)"><td>${esc(new Date(w.week).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }))}</td><td align="center">${w.n}</td><td align="center">${rate(w.flaggedDraws, w.flagged)} <span class="muted">(${w.flagged})</span></td><td align="center">${rate(w.singleOk, w.single)}</td><td align="center">${rate(w.dcOk, w.dc)}</td></tr>`).join('') + `</table></div>`;
+    h += `<h3>Par semaine</h3><div class="card"><table class="small" style="width:100%;border-collapse:collapse"><tr><th align="left">Semaine du</th><th>Matchs</th><th>Nuls 🟰</th><th>1N2</th><th>DC</th><th>🔎</th></tr>`
+      + st.weeks.map(w => `<tr style="border-top:1px solid var(--line,#eee)"><td>${esc(new Date(w.week).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }))}</td><td align="center">${w.n}</td><td align="center">${rate(w.flaggedDraws, w.flagged)} <span class="muted">(${w.flagged})</span></td><td align="center">${rate(w.singleOk, w.single)}</td><td align="center">${rate(w.dcOk, w.dc)}</td><td align="center">${rate(w.ev?.ok, w.ev?.n)}</td></tr>`).join('') + `</table></div>`;
   }
   h += `<div class="small muted">Si un chiffre reste loin de l'attendu sur plusieurs semaines, la règle correspondante de l'appli devra être corrigée.</div>`;
   el.innerHTML = h;

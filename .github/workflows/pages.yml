@@ -75,6 +75,8 @@ jobs:
           path: pdfh
 
       - name: Coupon du pere de famille (publication a 9 h + reglement des resultats)
+        env:
+          APISPORTS_KEY: ${{ secrets.APISPORTS_KEY }}
         run: |
           npm i --no-save --no-package-lock playwright-core@1 >/dev/null 2>&1 || true
           [ -f pdfh/weekend-history.json ] || echo '[]' > pdfh/weekend-history.json

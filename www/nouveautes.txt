@@ -1,1 +1,1 @@
-Bilan de l'IA : ses pronostics enregistrés avant chaque match et comparés aux vrais résultats. Rubrique Résultats, coupons du week-end, coupon du père de famille.
+Événement le plus probable de chaque match (buts, les 2 marquent, corners, cartons), suivi dans le Bilan de l'IA. Résultats en direct, coupons du week-end, coupon du père de famille.
