@@ -1,4 +1,4 @@
-import { LEAGUES, leagueByCode, loadLeague, loadFixtures, clearCache, diagnose, netLog, espnResults, loadPossession, espnLineup, loadOddsOpen, loadInjuries, loadPlayers, espnLive } from './data.js';
+import { LEAGUES, leagueByCode, loadLeague, loadFixtures, clearCache, diagnose, netLog, espnResults, loadPossession, espnLineup, loadOddsOpen, loadInjuries, loadPlayers, espnLive, ESPN_SLUG } from './data.js';
 import { fitModel, fitModelShots, predict, possAdjust, lineupAdjust } from './model.js';
 import { computeMarkets, topScores, confidence, mainTip, kelly, settle, fairOdds, marketDefs } from './markets.js';
 import { standings, seasonStart, teamForm, teamTrends, headToHead, backtest } from './stats.js';
@@ -195,7 +195,7 @@ function refitAll() {
 }
 
 // ---------- routeur ----------
-const routes = { premium: viewPremium, matchs: viewMatchs, match: viewMatch, top: viewTop, analyse: viewAnalyse, coupon: viewCoupon, suivi: viewSuivi, chat: viewChat, pdf: viewPdf, weekend: viewWeekend, regle: viewRegle };
+const routes = { premium: viewPremium, matchs: viewMatchs, match: viewMatch, top: viewTop, analyse: viewAnalyse, coupon: viewCoupon, suivi: viewSuivi, chat: viewChat, pdf: viewPdf, weekend: viewWeekend, regle: viewRegle, resultats: viewResults };
 async function route() {
   const parts = (location.hash.replace(/^#\/?/, '') || 'chat').split('/').map(decodeURIComponent);
   const name = routes[parts[0]] ? parts[0] : 'chat'; // Dublé est la page d'accueil
@@ -234,7 +234,7 @@ async function viewMatchs() {
   const code = state.league ||= DEFAULT_LEAGUE[sport()] || (store.settings.favorites.find(c => !leagueByCode(c)?.cup && !leagueByCode(c)?.sport) || 'F1');
   if (code === 'ALL') return viewAllMatches();
   const lg = leagueByCode(code);
-  $view.innerHTML = leagueChips(code) + `<div class="seg">${['matchs', 'classement', 'performance'].map(t => `<button data-sub="${t}" class="${state.sub === t ? 'on' : ''}">${{ matchs: 'Matchs', classement: 'Classement', performance: 'Fiabilité IA' }[t]}</button>`).join('')}</div><div id="sub">${loader(lg.cup && !state.leagues[code] ? `Chargement ${lg.name} et calibrage avec les championnats nationaux (1re fois : jusqu'à 30 s)...` : `Chargement ${lg.name}...`)}</div>`;
+  $view.innerHTML = `<a href="#/resultats" class="card pdf-banner" style="margin-top:0">📋 <b>Résultats</b><span class="small muted"> · tous les scores d'hier et d'aujourd'hui, en direct</span> ›</a>` + leagueChips(code) + `<div class="seg">${['matchs', 'classement', 'performance'].map(t => `<button data-sub="${t}" class="${state.sub === t ? 'on' : ''}">${{ matchs: 'Matchs', classement: 'Classement', performance: 'Fiabilité IA' }[t]}</button>`).join('')}</div><div id="sub">${loader(lg.cup && !state.leagues[code] ? `Chargement ${lg.name} et calibrage avec les championnats nationaux (1re fois : jusqu'à 30 s)...` : `Chargement ${lg.name}...`)}</div>`;
   $view.querySelector('.chip.on')?.scrollIntoView({ inline: 'center', block: 'nearest' });
   $view.querySelectorAll('[data-league]').forEach(b => b.onclick = () => { state.league = b.dataset.league; viewMatchs(); });
   $view.querySelectorAll('[data-sub]').forEach(b => b.onclick = () => { state.sub = b.dataset.sub; viewMatchs(); });
@@ -2328,6 +2328,7 @@ async function chatRecoupon(legs) {
 }
 
 async function chatAnswer(text) {
+  if (/r[ée]sultats?(?! exact)|qui a gagn|a fait combien|ont fait combien|score final|scores? (d'hier|de la veille|d'aujourd'hui|du match|de ce soir|en direct)|c'est termin|matchs? termin/i.test(text) && !/r[ée]sultat du match \(t/i.test(text)) return chatResults(text);
   if (/p[eè]re de famille|coupon du jour/i.test(text)) return chatPdf();
   if (/double chance ou (pas de )?nul|pas de nul ou double chance|r[eè]gle (dc|double chance|12)|1x ou 12|12 ou 1x/i.test(text)) return '🧭 Pour chaque match, je choisis entre la double chance du favori et « pas de nul » selon notre étude sur 24 373 matchs : <a href="#/regle">ouvrir la rubrique</a>.';
   if (/coupons? (du|de ce|ce) (week.?end|we)\b|coupons? week.?end/i.test(text)) return chatWeekend();
@@ -2984,6 +2985,55 @@ async function chatPdf() {
 // Appels de la tache automatique du site (scripts/pdf-coupon.mjs, navigateur sans ecran)
 window.__pdfBuild = async (now) => { const top = await ensureTop(null, 'foot'); return buildPdfCoupon(top.entries, now ?? Date.now()); };
 window.__pdfSettle = async (sels) => { await settleSels(sels); return sels; };
+
+// ---------- RESULTATS (hier / aujourd'hui, en direct) de tous les championnats suivis ----------
+const resLeagues = () => store.settings.favorites.filter(c => { const l = leagueByCode(c); return l && (l.sport ? ['hockey', 'basket'].includes(l.sport) : !!ESPN_SLUG[c]); });
+const ymdUTC = (t) => new Date(t).toISOString().slice(0, 10);
+/** Matchs d'un jour (0 = aujourd'hui, -1 = hier) : [{ code, home, away, hg, ag, state, clock, goals, date }] */
+async function dayResults(off) {
+  const day = Date.now() + off * DAY, key = ymdUTC(day);
+  const out = await Promise.all(resLeagues().map(async (code) => {
+    try {
+      const sp = leagueByCode(code)?.sport;
+      const list = (off === 0 && !sp) ? await espnLive(code) : (await espnResults(code, Date.parse(key + 'T12:00:00Z'))).map(m => ({ ...m, state: 'post' }));
+      return list.filter(m => ymdUTC(m.date) === key && (m.state === 'in' || m.state === 'post')).map(m => ({ ...m, code }));
+    } catch { return []; }
+  }));
+  return out.flat().sort((a, b) => a.date - b.date);
+}
+const resLine = (m, withGoals) => `<div class="sel"><div class="grow" style="min-width:0"><div class="ellipsis">${m.state === 'in' ? '🔴 ' : ''}${esc(short(m.home))} <b>${m.hg} - ${m.ag}</b> ${esc(short(m.away))}</div>
+  <div class="small muted ellipsis">${m.state === 'in' ? esc(m.clock || m.detail || 'en cours') : 'Terminé · ' + tFmt.format(new Date(m.date))}${withGoals && m.goals?.length ? ' · ⚽ ' + m.goals.map(g => `${esc(g.name.split(' ').slice(-1)[0])} ${esc(g.min)}${g.pen ? ' (pen.)' : g.og ? ' (csc)' : ''}`).join(', ') : ''}</div></div></div>`;
+let resTimer = null;
+async function viewResults() {
+  const off = state.resOff ?? 0;
+  $view.innerHTML = `<h2>📋 Résultats</h2><div class="seg">${[[-1, 'Hier'], [0, "Aujourd'hui"]].map(([o, l]) => `<button data-roff="${o}" class="${off === o ? 'on' : ''}">${l}</button>`).join('')}</div><div id="resc">${loader('Chargement des scores...')}</div>`;
+  $view.querySelectorAll('[data-roff]').forEach(b => b.onclick = () => { state.resOff = +b.dataset.roff; viewResults(); });
+  const list = await dayResults(off);
+  const el = document.getElementById('resc'); if (!el) return;
+  if (!list.length) el.innerHTML = `<div class="card">${off === 0 ? "Aucun match terminé ou en cours pour l'instant dans tes championnats." : "Aucun résultat hier dans tes championnats."}<div class="small muted">Les championnats suivis se choisissent dans ⚙️ Réglages.</div></div>`;
+  else {
+    const by = {}; list.forEach(m => (by[m.code] ||= []).push(m));
+    el.innerHTML = `<div class="small muted" style="margin-bottom:6px">${list.length} match${list.length > 1 ? 's' : ''}${list.some(m => m.state === 'in') ? ` · ${list.filter(m => m.state === 'in').length} en direct (mise à jour chaque minute)` : ''}. Source : ESPN.</div>`
+      + Object.entries(by).map(([c, ms]) => { const lg = leagueByCode(c); return `<h3>${lg?.flag || ''} ${esc(lg?.name || c)}</h3><div class="card">${ms.map(m => resLine(m, true)).join('')}</div>`; }).join('');
+  }
+  clearTimeout(resTimer);
+  if (off === 0) resTimer = setTimeout(() => { if (location.hash === '#/resultats' && !document.hidden) viewResults(); }, 60000);
+}
+async function chatResults(text) {
+  const q = text.toLowerCase();
+  const offs = /hier|veille/.test(q) ? [-1] : /aujourd|ce soir|ce matin|en direct|en cours/.test(q) ? [0] : [0, -1];
+  const lists = await Promise.all(offs.map(dayResults));
+  const all = lists.flat();
+  if (!all.length) return cantDo(`te donner de résultat ${offs.length === 1 ? (offs[0] ? "d'hier" : "d'aujourd'hui") : "d'hier ou d'aujourd'hui"} dans tes championnats.`, 'd\'ouvrir <a href="#/resultats">📋 Résultats</a> ou d\'ajouter des championnats dans ⚙️ Réglages.');
+  const f = findFixture(text, all) || findFixture(text, all, { fuzzy: true });
+  if (f) {
+    const lg = leagueByCode(f.code);
+    return `${lg?.flag || '⚽'} <b>${esc(f.home)} ${f.hg} - ${f.ag} ${esc(f.away)}</b><br>${f.state === 'in' ? `🔴 En cours : ${esc(f.clock || f.detail || '')}` : `✅ Terminé (${esc(dayLabel(f.date))})`}`
+      + (f.goals?.length ? `<br>⚽ ${f.goals.map(g => `${esc(g.name)} ${esc(g.min)}${g.pen ? ' (pen.)' : g.og ? ' (csc)' : ''}`).join(', ')}` : '') + `<br><a href="#/resultats">Tous les résultats</a>`;
+  }
+  const show = all.slice(-15).reverse();
+  return `📋 <b>Derniers résultats</b> de tes championnats :<div class="card chat-card">${show.map(m => resLine(m, false).replace('<div class="sel">', `<div class="sel"><span style="flex:none;margin-right:4px">${leagueByCode(m.code)?.flag || ''}</span>`)).join('')}</div>${all.length > 15 ? `<a href="#/resultats">Voir les ${all.length} résultats</a>` : '<a href="#/resultats">Ouvrir les résultats</a>'}`;
+}
 
 // ---------- REGLE « DOUBLE CHANCE DU FAVORI OU PAS DE NUL » ----------
 const REGLE_TABLE = [['80 % et plus', '17,7 %', '9,8 %', '1X / X2 (passe 90 %)'], ['70-80 %', '24,7 %', '19,4 %', '1X / X2 (passe 81 %)'], ['55-70 %', '~26-29 %', '~26-29 %', 'les deux se valent'], ['50-55 % (serré)', '29,2 %', '33,8 %', '12 « pas de nul » (passe 71 %)']];

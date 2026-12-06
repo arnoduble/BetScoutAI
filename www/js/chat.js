@@ -105,7 +105,7 @@ export function parseQuery(text) {
   else if (has(q, /c est quoi|qu est ce|que (veut dire|signifie)|explique|definition|comment (ca )?marche|ca veut dire|comment (on |je )?(fai[st]|utilise|partage|cree|installe|active)|^ou (est|sont|trouver|voir)|ou (je )?(trouve|vois)|a quoi sert/) && !has(q, /fais.?moi|donne.?moi|propose/)) out.intent = 'glossary';
   else if (has(q, /buteur|qui (va )?marque|marquera|scorer|goal ?scorer|qui va scorer|passeur|passe decisive|passes decisives|assist|decisif|decisive|decisifs/)) { out.intent = 'buteurs'; out.playerMode = has(q, /decisif|decisive|decisifs|but ou passe/) && !has(q, /passe decisive|passes decisives/) ? 'd' : has(q, /passeur|passe decisive|passes decisives|assist/) ? 'a' : 'g'; }
   else if (has(q, /piege|truque|suspect|arrange|mouvement de cote/)) out.intent = 'traps';
-  else if (has(q, /score exact|scores? exacts?|score final|resultat exact|scores? (les plus )?probables?|quel score|quels scores/)) out.intent = 'score';
+  else if (has(q, /score exact|scores? exacts?|resultat exact|scores? (les plus )?probables?|quel score|quels scores/)) out.intent = 'score';
   else if (has(q, /(victoire|gagne|gagnant) ou (les )?(2|deux)( equipes)? (se )?marquent|anti.?nuls?|evit\w* (le |les )?nuls?|sans (le |les )?nuls?|pas de nuls?|proteger|protege|remedier|surprises?/)) out.intent = 'antinul';
   else if (has(q, /btts|deux equipes (se )?marquent|2 equipes (se )?marquent|les (deux|2) (se )?marquent|ne marquent pas/)) out.intent = has(q, /\bnon\b|\bno\b|ne marquent pas|pas les (deux|2)/) ? 'bttsn' : 'btts';
   else if (has(q, /value/)) out.intent = 'value';
