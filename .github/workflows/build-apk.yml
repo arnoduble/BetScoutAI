@@ -3,6 +3,8 @@ name: Build APK
 on:
   push:
     branches: ['**']
+    # les scripts de test et les reglages des taches ne changent pas l'appli : pas de nouvelle version
+    paths-ignore: ['scripts/test-pro-*.mjs', 'scripts/pro-lib.mjs', '.github/workflows/test-*.yml', '.github/workflows/build-apk.yml']
   workflow_dispatch:
 
 permissions:
