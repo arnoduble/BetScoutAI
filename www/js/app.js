@@ -2985,6 +2985,7 @@ async function chatPdf() {
 // Appels de la tache automatique du site (scripts/pdf-coupon.mjs, navigateur sans ecran)
 window.__pdfBuild = async (now) => { const top = await ensureTop(null, 'foot'); return buildPdfCoupon(top.entries, now ?? Date.now()); };
 window.__pdfSettle = async (sels) => { await settleSels(sels); return sels; };
+window.__pdfDiag = async (legs) => Promise.all(legs.map(async (l) => { try { const r = await espnResults(l.league, l.date); return { league: l.league, n: r.length, ex: r.slice(0, 3).map(m => m.home + ' ' + m.hg + '-' + m.ag + ' ' + m.away) }; } catch (e) { return { league: l.league, err: String(e?.message || e).slice(0, 200) }; } }));
 
 // ---------- RESULTATS (hier / aujourd'hui, en direct) de tous les championnats suivis ----------
 const resLeagues = () => store.settings.favorites.filter(c => { const l = leagueByCode(c); return l && (l.sport ? ['hockey', 'basket'].includes(l.sport) : !!ESPN_SLUG[c]); });

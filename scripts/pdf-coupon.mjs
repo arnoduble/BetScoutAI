@@ -45,6 +45,9 @@ let changed = false;
 try {
   const page = await browser.newPage();
   page.on('pageerror', e => console.log('Erreur page :', e.message));
+  // diagnostic du reglement : requetes ESPN qui echouent
+  page.on('requestfailed', r => { if (/espn/.test(r.url())) console.log('ESPN échec :', r.url().slice(0, 140), r.failure()?.errorText); });
+  page.on('response', r => { if (/espn/.test(r.url()) && r.status() !== 200) console.log('ESPN statut', r.status(), r.url().slice(0, 140)); });
   await page.goto(`http://localhost:${port}/index.html#/chat`);
   await page.waitForFunction(() => typeof window.__pdfBuild === 'function', null, { timeout: 60000 });
 
@@ -54,6 +57,9 @@ try {
     done.forEach((d, i) => { if (d.status) { legs[i].status = d.status; legs[i].score = d.score; changed = true; } });
     for (const c of allCoupons()) { const st = couponStatus(c); if (st !== c.status) { c.status = st; changed = true; } }
     console.log(`Réglage : ${done.filter(d => d.status).length}/${legs.length} ligne(s) réglée(s).`);
+    for (const [i, d] of done.entries()) if (!d.status) console.log(`  non réglé : ${legs[i].league} ${legs[i].home} - ${legs[i].away} (${new Date(legs[i].date).toISOString().slice(0, 16)})`);
+    const diag = await page.evaluate((s) => window.__pdfDiag?.(s), legs.filter((l, i) => !done[i].status).slice(0, 4).map(l => ({ league: l.league, date: l.date })));
+    if (diag) console.log('  diagnostic ESPN :', JSON.stringify(diag).slice(0, 1500));
   }
   if (needBuild) {
     const coupon = await page.evaluate((t) => window.__pdfBuild(t), now);
