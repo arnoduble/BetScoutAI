@@ -36,6 +36,12 @@ jobs:
       - name: Tests du moteur de prediction
         run: npm test
 
+      - name: Numero de version de l'APK (avertissement de mise a jour dans l'appli)
+        run: |
+          sed -i "s/APP_BUILD = 0;/APP_BUILD = ${{ github.run_number }};/" www/js/version.js
+          grep APP_BUILD www/js/version.js
+          node -e "require('fs').writeFileSync('version.json', JSON.stringify({ build: ${{ github.run_number }}, date: new Date().toISOString(), notes: require('fs').readFileSync('www/nouveautes.txt', 'utf8').trim().slice(0, 300) }))"
+
       - name: Synchroniser l'app web dans le projet Android
         run: npx cap sync android
 
@@ -67,7 +73,9 @@ jobs:
           body: |
             APK Android de BetBot, compile automatiquement depuis la branche `${{ github.ref_name }}` (commit ${{ github.sha }}).
             Telecharge `IA-PronoBet.apk` depuis ton telephone, puis autorise l'installation depuis des sources inconnues.
-          files: IA-PronoBet.apk
+          files: |
+            IA-PronoBet.apk
+            version.json
           make_latest: true
 
       - name: Mettre a jour le site (copie de l'APK pour le telechargement direct)

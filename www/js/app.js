@@ -14,6 +14,7 @@ import { parseCouponText, rebuildCoupon, RECOUPON_MIN_ODDS, favSideOk } from './
 import { buildPdfCoupon, pdfStats, couponStatus, paidOdds, PDF_STAKE, PDF_LEGS, PDF_MIN_P, PDF_MIN_ODDS } from './pdf.js';
 import { buildWeekendCoupons, weekendStats, WE_STAKE } from './weekend.js';
 import { ruleFor, regleCoupons } from './regle.js';
+import { APP_BUILD } from './version.js';
 import * as PREM from './premium.js';
 import { cardModel, expectedCards, cornerModel, expectedCorners, buildEngine, jointProb, legProbs, autoCombi, COMBI_PROFILES, COMBI_MARGIN, settleCombi, legLabel } from './mycombi.js';
 
@@ -3124,6 +3125,29 @@ async function chatWeekend() {
   } catch { return `Je n'arrive pas à charger les coupons du week-end. Vérifie ta connexion. <a href="#/weekend">Réessayer</a>`; }
 }
 
+// ---------- Nouvelle version de l'APK disponible ----------
+const APK_URL = 'https://arnoduble.github.io/BetScoutAI/IA-PronoBet.apk';
+let updT = 0;
+/** Renvoie true si l'avertissement de mise a jour a ete affiche. */
+async function checkUpdate() {
+  if (!APP_BUILD || !isNativeApp() || Date.now() - updT < 6 * 3600000) return false;
+  updT = Date.now();
+  let v; try { v = await (await fetch('https://arnoduble.github.io/BetScoutAI/version.json?t=' + Math.floor(Date.now() / 600000), { cache: 'no-store' })).json(); } catch { return false; }
+  if (!(v?.build > APP_BUILD)) return false;
+  try { if (localStorage.getItem('bs_upd_later') === String(v.build) && Date.now() - +localStorage.getItem('bs_upd_t') < DAY) return false; } catch { /* */ }
+  if (document.querySelector('.duble-pop')) return false;
+  const d = document.createElement('div');
+  d.className = 'duble-pop';
+  d.innerHTML = `<img src="img/duble-avatar.jpg" alt=""><div class="grow"><b>🆕 Nouvelle version de BetBot</b><div class="small">${esc(v.notes || 'Nouvelles fonctions et corrections.')}</div>
+    <div class="small muted">Installe-la par-dessus l'ancienne, sans désinstaller : tu gardes tes paris et tes réglages.</div>
+    <div class="row" style="gap:6px;margin-top:8px"><a class="btn sm" href="${APK_URL}" target="_blank" rel="noopener" data-a="go">Télécharger</a><button class="btn sm secondary" data-a="x">Plus tard</button></div></div>`;
+  const close = () => { d.classList.add('out'); setTimeout(() => d.remove(), 300); };
+  d.querySelector('[data-a="x"]').onclick = () => { try { localStorage.setItem('bs_upd_later', String(v.build)); localStorage.setItem('bs_upd_t', String(Date.now())); } catch { /* */ } close(); };
+  d.querySelector('[data-a="go"]').onclick = () => setTimeout(close, 500);
+  document.body.appendChild(d);
+  return true;
+}
+
 // ---------- Dublé annonce les nouveaux coupons (pere de famille, week-end) ----------
 const seenKey = (k) => 'bs_seen_' + k;
 function markSeen(k, v) { if (!v) return; try { localStorage.setItem(seenKey(k), v); } catch { /* */ } refreshTopDot(); }
@@ -3164,7 +3188,7 @@ async function announceCoupons() {
   if (voiceOn()) speak(plain(it.txt));
   return true;
 }
-document.addEventListener('visibilitychange', () => { if (!document.hidden) announceCoupons().catch(() => {}); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) checkUpdate().catch(() => false).then(u => u || announceCoupons()).catch(() => {}); });
 window.__weekendBuild = async (now, force) => { const top = await ensureTop(null, 'foot'); return buildWeekendCoupons(top.entries, now ?? Date.now(), !!force); };
 
 // ---------- SUIVI ----------
@@ -3482,7 +3506,7 @@ try {
     // le geste « J'ai compris » autorise aussi la voix sur iPhone
     document.getElementById('ok').onclick = () => { try { localStorage.setItem('bs_ok', '1'); } catch { /* */ } closeSheet(); unlockSpeech(); welcomeDuble(); };
   } else if (!localStorage.getItem('bs_welcomed')) setTimeout(welcomeDuble, 300); // appli deja installee : Dublé se presente une fois
-  else setTimeout(() => announceCoupons().then(shown => { if (!shown) greetReturn(); }, () => greetReturn()), 1500); // nouveau coupon a annoncer, sinon accueil chaleureux
+  else setTimeout(() => checkUpdate().catch(() => false).then(u => u || announceCoupons()).then(shown => { if (!shown) greetReturn(); }, () => greetReturn()), 1500); // nouvelle version, sinon nouveau coupon, sinon accueil
 } catch { /* */ }
 
 // au demarrage : regle en arriere-plan les paris dont un match est termine

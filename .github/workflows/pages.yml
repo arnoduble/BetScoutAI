@@ -93,6 +93,7 @@ jobs:
         run: |
           curl -fsSL --retry 3 -o site/IA-PronoBet.apk https://github.com/arnoduble/BetScoutAI/releases/download/apk-latest/IA-PronoBet.apk \
             && ls -la site/IA-PronoBet.apk || echo "APK pas encore disponible"
+          curl -fsSL --retry 3 -o site/version.json https://github.com/arnoduble/BetScoutAI/releases/download/apk-latest/version.json || echo "version.json pas encore disponible"
 
       - uses: actions/configure-pages@v5
 
