@@ -47,3 +47,13 @@ test('désaccord IA / bookmaker : badge à 10 points, bilan de qui avait raison'
   const st = journalStats(j);
   assert.equal(st.total.dis.n, 2); assert.equal(st.total.dis.iaBetter, 1);
 });
+
+import { journalStats as jStats2 } from '../www/js/journal.js';
+test('désaccords IA / bookmaker : derniers matchs et bilan en jouant le choix de l’IA', () => {
+  const t = Date.parse('2026-12-01T20:00:00Z');
+  const j = [{ k: 'a', lg: 'F1', h: 'Rennes', a: 'Brest', t, p: [0.5, 0.25, 0.25], m: [0.62, 0.2, 0.18], b: [0.48, 0.27, 0.25], s: [4, 3] },
+    { k: 'b', lg: 'F1', h: 'Lens', a: 'Nice', t: t + 1, p: [0.5, 0.25, 0.25], m: [0.30, 0.3, 0.40], b: [0.50, 0.27, 0.23], s: [1, 0] }];
+  const st = jStats2(j);
+  assert.equal(st.total.dis.n, 2); assert.equal(st.total.dis.bets, 2); assert.equal(st.total.dis.won, 1);
+  assert.equal(st.disRecent.length, 2); assert.equal(st.disRecent[0].h, 'Lens'); assert.equal(st.disRecent[0].ok, false); assert.equal(st.disRecent[1].ok, true);
+});

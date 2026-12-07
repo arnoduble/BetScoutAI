@@ -50,7 +50,21 @@ function disAgg(list) {
   if (!l.length) return { n: 0 };
   let ia = 0, bk = 0, better = 0;
   for (const j of l) { const o = outcome(j), a = brier(j.m, o), b = brier(j.b, o); ia += a; bk += b; if (a < b) better++; }
-  return { n: l.length, iaBetter: better, iaBrier: ia / l.length, bkBrier: bk / l.length };
+  // jouer le resultat que l'IA voit plus probable que le bookmaker (cote ~ 1 / (proba bookmaker x 1,05), mise 1)
+  let bets = 0, won = 0, profit = 0;
+  for (const j of l) { const i = disSide(j); if (i < 0) continue; bets++; const odds = 1 / (j.b[i] * 1.05); if (outcome(j) === ['1', 'X', '2'][i]) { won++; profit += odds - 1; } else profit -= 1; }
+  return { n: l.length, iaBetter: better, iaBrier: ia / l.length, bkBrier: bk / l.length, bets, won, profit: Math.round(profit * 100) / 100 };
+}
+/** Resultat (0 = 1, 1 = nul, 2 = 2) que l'IA voit le plus au-dessus du bookmaker, ou -1. */
+export function disSide(j) {
+  let best = -1, g = 0.10 - 1e-9;
+  j.m.forEach((x, i) => { if (x - j.b[i] >= g) { g = x - j.b[i]; best = i; } });
+  return best;
+}
+/** Derniers desaccords termines, pour la rubrique (le plus recent d'abord). */
+export function disRecent(list, n = 40) {
+  return list.filter(j => Array.isArray(j.s) && j.m && j.b && disSide(j) >= 0).sort((a, b) => b.t - a.t).slice(0, n)
+    .map(j => ({ lg: j.lg, h: j.h, a: j.a, t: j.t, m: j.m, b: j.b, s: j.s, side: disSide(j), ok: outcome(j) === ['1', 'X', '2'][disSide(j)] }));
 }
 
 /** Bilan des MyCombi IA (Sur, Equilibre, Audacieux) : combine entier et selections une par une. */
@@ -83,5 +97,5 @@ export function journalStats(journal) {
   const byWeek = {};
   done.forEach(j => (byWeek[monday(j.t)] ||= []).push(j));
   return { updated: new Date().toISOString(), since: done.length ? new Date(Math.min(...done.map(j => j.t))).toISOString().slice(0, 10) : null,
-    total: agg(done), weeks: Object.keys(byWeek).sort().reverse().slice(0, 26).map(w => ({ week: w, ...agg(byWeek[w]) })) };
+    total: agg(done), disRecent: disRecent(done), weeks: Object.keys(byWeek).sort().reverse().slice(0, 26).map(w => ({ week: w, ...agg(byWeek[w]) })) };
 }

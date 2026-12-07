@@ -1,9 +1,9 @@
 // Service worker de la version web : l'appli s'ouvre meme sans reseau,
 // les donnees de matchs sont toujours prises en ligne en priorite.
-const VERSION = 'pronobet-v69';
+const VERSION = 'pronobet-v70';
 const SHELL = ['./', './index.html', './css/app.css', './manifest.webmanifest', './icons/apple-touch-icon.png', './icons/icon-192.png',
   './js/app.js', './js/data.js', './js/model.js', './js/markets.js', './js/stats.js', './js/picks.js', './js/store.js',
-  './js/euro.js', './js/mycombi.js', './js/systems.js', './js/hockey.js', './js/basket.js', './js/tennis.js', './js/chat.js', './js/premium.js', './js/recoupon.js', './js/pdf.js', './js/weekend.js', './js/regle.js', './js/version.js', './js/journal.js', './js/event.js', './js/retour.js', './img/duble-avatar.jpg', './img/duble.jpg'];
+  './js/euro.js', './js/mycombi.js', './js/systems.js', './js/hockey.js', './js/basket.js', './js/tennis.js', './js/chat.js', './js/premium.js', './js/recoupon.js', './js/pdf.js', './js/weekend.js', './js/regle.js', './js/version.js', './js/journal.js', './js/event.js', './js/retour.js', './js/noms-fr.js', './img/duble-avatar.jpg', './img/duble.jpg'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));

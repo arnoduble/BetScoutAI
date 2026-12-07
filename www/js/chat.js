@@ -1,6 +1,7 @@
 // Assistant IA gratuit, sans Internet ni cle API : il comprend des questions simples
 // sur les paris et repond avec les pronostics calcules par l'appli.
 import { canon } from './euro.js';
+import { frToData, lev } from './noms-fr.js';
 
 /** minuscules, sans accents ni ponctuation */
 export function norm(text) {
@@ -163,15 +164,8 @@ const GENERIC = new Set(['paris', 'pari', 'match', 'matchs', 'buts', 'cote', 'pl
  * Cherche dans la question les equipes d'un match a venir.
  * fixtures : [{ home, away, ...}] ; renvoie le meilleur match ou null.
  */
-function lev(a, b) {
-  if (Math.abs(a.length - b.length) > 1) return 9;
-  const d = Array.from({ length: a.length + 1 }, (_, i) => [i]);
-  for (let j = 1; j <= b.length; j++) d[0][j] = j;
-  for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
-  return d[a.length][b.length];
-}
 export function findFixture(text, fixtures, { fuzzy = false } = {}) {
-  const plain = norm(text).replace(/[.,+\-]/g, ' ').split(' ').map(w => NICK[w] || w).join(' ');
+  const plain = frToData(norm(text).replace(/[.,+\-']/g, ' ').replace(/\s+/g, ' ').trim()).split(' ').map(w => NICK[w] || w).join(' ');
   // chaque mot passe aussi par les alias (psg -> paris saint germain, inter -> internazionale...)
   const q = ' ' + canon(plain) + ' ' + plain.split(' ').map(w => canon(w)).join(' ') + ' ';
   const qn = ' ' + plain + ' ';
@@ -181,7 +175,7 @@ export function findFixture(text, fixtures, { fuzzy = false } = {}) {
     const words = c.split(' ').filter(w => w.length >= 4 && !GENERIC.has(w));
     if (words.some(w => q.includes(' ' + w + ' '))) return 2;
     // fautes de frappe (« arsnal », « chelse ») : une lettre de difference, mots de 5 lettres ou plus
-    if (fuzzy) { const qw = q.split(' ').filter(w => w.length >= 5 && !GENERIC.has(w)); if (words.some(w => w.length >= 5 && qw.some(x => lev(x, w) <= 1))) return 1; }
+    if (fuzzy) { const qw = q.split(' ').filter(w => w.length >= 5 && !GENERIC.has(w)); if (words.some(w => w.length >= 5 && qw.some(x => lev(x, w) <= (w.length >= 8 ? 2 : 1)))) return 1; }
     return 0;
   };
   let best = null;

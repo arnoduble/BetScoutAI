@@ -202,11 +202,11 @@ function refitAll() {
 }
 
 // ---------- routeur ----------
-const routes = { premium: viewPremium, matchs: viewMatchs, match: viewMatch, top: viewTop, analyse: viewAnalyse, coupon: viewCoupon, suivi: viewSuivi, chat: viewChat, pdf: viewPdf, weekend: viewWeekend, regle: viewRegle, resultats: viewResults, bilan: viewBilan };
+const routes = { premium: viewPremium, matchs: viewMatchs, match: viewMatch, top: viewTop, analyse: viewAnalyse, coupon: viewCoupon, suivi: viewSuivi, chat: viewChat, pdf: viewPdf, weekend: viewWeekend, regle: viewRegle, desaccord: viewDesaccord, resultats: viewResults, bilan: viewBilan };
 async function route() {
   const parts = (location.hash.replace(/^#\/?/, '') || 'chat').split('/').map(decodeURIComponent);
   const name = routes[parts[0]] ? parts[0] : 'chat'; // Dublé est la page d'accueil
-  const tab = name === 'match' ? 'matchs' : (name === 'pdf' || name === 'weekend' || name === 'regle' || name === 'bilan') ? 'top' : name;
+  const tab = name === 'match' ? 'matchs' : (name === 'pdf' || name === 'weekend' || name === 'regle' || name === 'desaccord' || name === 'bilan') ? 'top' : name;
   renderSportBar(['matchs', 'top', 'analyse'].includes(name), name === 'top');
   document.querySelectorAll('.tabbar a').forEach(a => a.classList.toggle('active', a.dataset.tab === tab));
   window.scrollTo(0, 0);
@@ -1004,6 +1004,7 @@ async function viewTop() {
   const ranges = [[1, "Aujourd'hui"], [2, '48 h'], [3, '3 jours'], [7, '7 jours']];
   $view.innerHTML = `<h2 class="row" style="gap:8px"><span class="robot-big">${ROBOT}</span> Sélections de l'IA</h2>
     <a href="#/bilan" class="card pdf-banner">📊 <b>Bilan de l'IA</b><span class="small muted"> · ses pronostics enregistrés avant match, comparés aux vrais résultats</span> ›</a>
+    <a href="#/desaccord" class="card pdf-banner">⚖️ <b>IA contre bookmaker</b><span class="small muted"> · les matchs où ils ne sont pas d'accord, et qui a raison</span> ›</a>
     <a href="#/regle" class="card pdf-banner">🧭 <b>Double chance ou pas de nul ?</b><span class="small muted"> · la bonne protection pour chaque match</span> ›</a>
     <a href="#/weekend" class="card pdf-banner">🗓️ <b>Coupons du week-end</b><span class="small muted"> · Safe, Standard, Ambitieux, Millionnaire, avec l'historique</span> ›</a>
     <a href="#/pdf" class="card pdf-banner">👨‍👧 <b>Coupon du père de famille</b><span class="small muted"> · le coupon du jour pour tous, avec l'historique des résultats</span> ›</a>
@@ -2442,6 +2443,7 @@ async function chatRecoupon(legs) {
 async function chatAnswer(text) {
   if (/p[eè]re de famille|coupon du jour/i.test(text)) return chatPdf();
   if (/bilan de l.?ia|journal des pronos|fiabilit[ée] de l.?ia|taux de r[ée]ussite de l.?ia/i.test(text)) return '📊 Le bilan de mes pronostics, enregistrés avant chaque match et comparés aux vrais résultats : <a href="#/bilan">ouvrir le bilan</a>.';
+  if (/d[eé]saccord|pas d.accord avec (le )?bookmaker|ia contre (le )?bookmaker/i.test(text)) return '⚖️ Les matchs où l\'IA et le bookmaker ne sont pas d\'accord, avec le bilan de qui a raison : <a href="#/desaccord">ouvrir la rubrique</a>.';
   if (/double chance ou (pas de )?nul|pas de nul ou double chance|r[eè]gle (dc|double chance|12)|1x ou 12|12 ou 1x/i.test(text)) return '🧭 Pour chaque match, je choisis entre la double chance du favori et « pas de nul » selon notre étude sur 24 373 matchs : <a href="#/regle">ouvrir la rubrique</a>.';
   if (/coupons? (du|de ce|ce) (week.?end|we)\b|coupons? week.?end/i.test(text)) return chatWeekend();
   const legs = parseCouponText(text);
@@ -3223,6 +3225,44 @@ async function viewBilan() {
 
 // ---------- REGLE « DOUBLE CHANCE DU FAVORI OU PAS DE NUL » ----------
 const REGLE_TABLE = [['80 % et plus', '17,7 %', '9,8 %', '1X / X2 (passe 90 %)'], ['70-80 %', '24,7 %', '19,4 %', '1X / X2 (passe 81 %)'], ['55-70 %', '~26-29 %', '~26-29 %', 'les deux se valent'], ['50-55 % (serré)', '29,2 %', '33,8 %', '12 « pas de nul » (passe 71 %)']];
+// ---------- ⚖️ IA contre bookmaker : matchs en desaccord a suivre ----------
+async function viewDesaccord() {
+  const days = state.disDays ||= 3;
+  $view.innerHTML = `<h2>⚖️ IA contre bookmaker</h2>
+    <div class="card small">L'IA seule (buts, Elo, possession, blessés, match retour) estime chaque résultat <b>sans regarder les cotes</b>. Quand son estimation s'écarte d'au moins 10 points de celle du bookmaker, le match arrive ici.
+      <div class="muted" style="margin-top:6px">⚠️ Le bookmaker a souvent raison : ces matchs sont à <b>suivre</b>, pas à jouer les yeux fermés. Le bilan en bas dit qui a eu raison jusqu'ici.</div></div>
+    <div class="chips">${[[1, "Aujourd'hui"], [3, '3 jours'], [7, '7 jours']].map(([d, l]) => `<button class="chip ${days === d ? 'on' : ''}" data-ddays="${d}">${l}</button>`).join('')}</div>
+    <div id="disc">${loader('Recherche des désaccords...')}</div><div id="disb"></div>`;
+  $view.querySelectorAll('[data-ddays]').forEach(b => b.onclick = () => { state.disDays = +b.dataset.ddays; viewDesaccord(); });
+  const LAB = { '1': (f) => 'Victoire ' + short(f.home), N: () => 'Match nul', '2': (f) => 'Victoire ' + short(f.away) };
+  // bilan (serveur) en parallele
+  loadPdfHistory('journal-stats.json').then(st => {
+    const el = document.getElementById('disb'); if (!el) return;
+    const d = st?.total?.dis, rec = st?.disRecent || [];
+    const LB = ['Victoire domicile', 'Match nul', 'Victoire extérieur'];
+    el.innerHTML = `<h3 style="margin-top:16px">📊 Qui a raison ?</h3><div class="card small">${d?.n ? `Sur <b>${d.n}</b> désaccords terminés depuis le ${esc(st.since || '')} :<br>
+      • L'IA a été plus juste que le bookmaker dans <b>${Math.round(100 * d.iaBetter / d.n)} %</b> des cas (score d'erreur IA ${d.iaBrier.toFixed(3)}, bookmaker ${d.bkBrier.toFixed(3)} : le plus bas gagne).<br>
+      ${d.bets ? `• En jouant à chaque fois le résultat préféré par l'IA (1 000 F par match) : ${d.won}/${d.bets} gagnés, <b style="color:${d.profit >= 0 ? 'var(--accent)' : 'var(--danger, #c0392b)'}">${d.profit >= 0 ? '+' : ''}${Math.round(d.profit * 1000).toLocaleString('fr-FR')} F</b> <span class="muted">(cotes estimées)</span>.` : ''}
+      <div class="muted" style="margin-top:4px">${d.n < 100 ? 'Moins de 100 matchs : trop tôt pour conclure.' : ''}</div>` : 'Pas encore de désaccord terminé : le bilan se remplit au fil des matchs.'}</div>
+      ${rec.length ? `<h3>🕘 Derniers désaccords</h3><div class="card">${rec.slice(0, 25).map(r => { const lg = leagueByCode(r.lg) || { flag: '⚽' };
+        return `<div class="sel"><div class="grow" style="min-width:0"><div class="small muted ellipsis">${lg.flag} ${esc(short(r.h))} - ${esc(short(r.a))} · ${esc(dayLabel(r.t))} · <b>${r.s[0]}-${r.s[1]}</b></div>
+          <div class="ellipsis">${r.ok ? '✅' : '❌'} ${LB[r.side]} : IA ${pct(r.m[r.side])} · bookmaker ${pct(r.b[r.side])}</div></div></div>`; }).join('')}</div>` : ''}`;
+  }).catch(() => {});
+  const top = await ensureTop(null, 'foot').catch(() => null);
+  const el = document.getElementById('disc'); if (!el) return;
+  const now = Date.now() - 2 * 3600000, end = days === 1 ? new Date().setHours(23, 59, 59, 999) : Date.now() + days * DAY;
+  const list = (top?.entries || []).filter(e => !e.pred.sport && e.fixture.date > now && e.fixture.date <= end)
+    .map(e => ({ e, dg: disagreement(e.pred) })).filter(x => x.dg).sort((a, b) => Math.abs(b.dg.gap) - Math.abs(a.dg.gap));
+  if (!list.length) { el.innerHTML = `<div class="card">Aucun désaccord sur cette période : l'IA et le bookmaker voient les matchs pareil.</div>`; return; }
+  el.innerHTML = `<div class="small muted" style="margin:4px 0">${list.length} match(s), du plus gros écart au plus petit.</div><div class="card">${list.map(({ e, dg }) => {
+    const f = e.fixture, lg = leagueByCode(e.league) || { flag: '⚽' }, k = dg.side === '1' ? 'h' : dg.side === 'N' ? 'd' : 'a', up = dg.gap > 0;
+    const live = f.date <= Date.now();
+    return `<div class="sel" data-open="${esc(e.league + '§' + e.key)}" style="cursor:pointer"><div class="grow" style="min-width:0">
+      <div class="small muted ellipsis">${lg.flag} ${esc(short(f.home))} - ${esc(short(f.away))} · ${esc(dayLabel(f.date))} ${tFmt.format(new Date(f.date))}${live ? ' · 🔴 en cours' : ''}${e.pred.retour ? ' · 🔁 retour' : ''}</div>
+      <div class="ellipsis">${up ? '📈' : '📉'} <b>${esc(LAB[dg.side](f))}</b> : IA ${pct(dg.ia[k])} · bookmaker ${pct(dg.bk[k])}</div>
+      <div class="small muted">${up ? "L'IA y croit plus que le bookmaker" : "L'IA y croit moins que le bookmaker"} (${up ? '+' : '−'}${Math.round(Math.abs(dg.gap) * 100)} points)</div></div></div>`; }).join('')}</div>`;
+  el.querySelectorAll('[data-open]').forEach(d => d.onclick = () => { const [code, k] = d.dataset.open.split('§'); const idx = state.leagues[code]?.data.fixtures.findIndex(f => matchKey(code, f) === k); if (idx >= 0) location.hash = `#/match/${code}/${idx}`; });
+}
 async function viewRegle() {
   const days = state.regleDays ||= 3;
   $view.innerHTML = `<h2>🧭 Double chance ou pas de nul ?</h2>
