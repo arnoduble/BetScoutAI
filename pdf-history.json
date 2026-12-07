@@ -124,5 +124,39 @@
   "odds": 1.98,
   "p": 0.4278685840815031,
   "status": "lost"
+ },
+ {
+  "day": "2026-12-07",
+  "createdAt": "2026-12-07T09:12:34.996Z",
+  "legs": [
+   {
+    "key": "ROU|Dinamo Bucuresti|Otelul|2026-12-07",
+    "league": "ROU",
+    "home": "Dinamo Bucuresti",
+    "away": "Otelul",
+    "date": 1796666400000,
+    "marketId": "12",
+    "label": "Dinamo Bucuresti ou Otelul (pas de nul)",
+    "p": 0.799120604596842,
+    "odds": 1.17,
+    "estimated": false
+   },
+   {
+    "key": "I1|Fiorentina|Cagliari|2026-12-07",
+    "league": "I1",
+    "home": "Fiorentina",
+    "away": "Cagliari",
+    "date": 1796672700000,
+    "marketId": "1X",
+    "label": "Fiorentina ou nul",
+    "p": 0.7954166025929417,
+    "odds": 1.16,
+    "estimated": false
+   }
+  ],
+  "odds": 1.36,
+  "p": 0.6356337963704375,
+  "status": "pending",
+  "formula": "cote ~1,40, matchs sans surprise"
  }
 ]
