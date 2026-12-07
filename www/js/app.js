@@ -11,7 +11,7 @@ import { fitTennis, predictTennis, buildTennisEngine, tennisRanking, tennisMarke
 import { systemStats, systemReturn, montanteCoupon, montantePlan } from './systems.js';
 import { parseQuery, parseSport, periodRange, glossaryFor, findFixture, GLOSSARY, GUIDE, parseAnswer } from './chat.js';
 import { parseCouponText, rebuildCoupon, RECOUPON_MIN_ODDS, favSideOk } from './recoupon.js';
-import { buildPdfCoupon, pdfStats, couponStatus, paidOdds, PDF_STAKE, PDF_LEGS, PDF_MIN_P, PDF_MIN_ODDS } from './pdf.js';
+import { buildPdfCoupon, pdfStats, couponStatus, paidOdds, PDF_STAKE, PDF_LEGS, PDF_MIN_P, PDF_MIN_ODDS, PDF_MAX_LEGS } from './pdf.js';
 import { buildWeekendCoupons, weekendStats, WE_STAKE } from './weekend.js';
 import { ruleFor, regleCoupons } from './regle.js';
 import { APP_BUILD } from './version.js';
@@ -3043,7 +3043,7 @@ async function viewPdf() {
   const list = [...hist].sort((a, b) => b.day.localeCompare(a.day));
   const cur = list.find(c => c.day === today);
   const s = pdfStats(hist);
-  let h = `<div class="small muted" style="margin-bottom:8px">Chaque matin vers 9 h, l'IA choisit les ${PDF_LEGS} paris les plus sûrs du jour (double chance, les deux marquent, plus/moins de buts), avec au moins ${pct(PDF_MIN_P)} de chances et une cote d'au moins ${fmtOdds(PDF_MIN_ODDS)} chacun. Le même coupon pour tout le monde.</div>`;
+  let h = `<div class="small muted" style="margin-bottom:8px">Chaque matin vers 9 h, l'IA choisit ${PDF_LEGS} paris (${PDF_MAX_LEGS} au plus) pour une cote totale d'environ 1,40 : chaque pari a au moins ${pct(PDF_MIN_P)} de chances, une vraie cote du bookmaker d'au moins ${fmtOdds(PDF_MIN_ODDS)}, et l'IA doit être d'accord avec le bookmaker. Pas de match à surprise : s'il n'y en a pas assez, pas de coupon. Le même coupon pour tout le monde.</div>`;
   if (!cur) h += `<div class="card">⏳ Le coupon d'aujourd'hui sera publié vers 9 h.</div>`;
   else if (cur.none) h += `<div class="card">🚫 <b>Pas de coupon aujourd'hui.</b> Aucun match du jour n'était assez sûr. Mieux vaut ne pas jouer que jouer un mauvais coupon.</div>`;
   else {

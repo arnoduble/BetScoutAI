@@ -7,20 +7,18 @@ const NOW = Date.parse('2026-12-05T09:17:00Z');
 const H = 3600000;
 const entry = (home, away, lh, la, date) => ({ league: 'E0', key: home + away, fixture: { home, away, date, odds: {} }, pred: { home, away, lh, la, matrix: scoreMatrix(lh, la) } });
 
-test('père de famille : 3 matchs du jour, cote >= 1,25 et chance >= 70 % par ligne', () => {
-  const entries = [
-    entry('A', 'B', 1.8, 0.9, NOW + 3 * H), entry('C', 'D', 1.6, 1.0, NOW + 5 * H),
-    entry('E', 'F', 1.5, 1.2, NOW + 8 * H), entry('G', 'H', 1.2, 1.0, NOW + 10 * H),
-    entry('M', 'N', 2.4, 0.5, NOW + 6 * H), // meilleure chance < 70 % : exclu
-    entry('I', 'J', 1.6, 1.0, NOW + 20 * H),  // demain : exclu
-    entry('K', 'L', 1.6, 1.0, NOW + 10 * 60000), // commence dans 10 min : exclu
-  ];
+test('père de famille (cote ~1,40) : 2 à 3 paris sûrs, vraies cotes, IA d accord avec le bookmaker', () => {
+  const real = (home, away, lh, la, date) => { const e = entry(home, away, lh, la, date); const m = e.pred.matrix; let h = 0, d = 0, a = 0;
+    m.forEach((r, i) => r.forEach((v, j) => { if (i > j) h += v; else if (i === j) d += v; else a += v; }));
+    e.fixture.odds = { h: 1 / (h * 1.05), d: 1 / (d * 1.05), a: 1 / (a * 1.05) }; return e; };
+  const entries = [real('A', 'B', 2.6, 0.5, NOW + 3 * H), real('C', 'D', 2.4, 0.6, NOW + 5 * H), real('E', 'F', 2.2, 0.6, NOW + 8 * H),
+    real('G', 'H', 2.5, 0.5, NOW + 10 * H), real('I', 'J', 2.5, 0.5, NOW + 20 * H), entry('K', 'L', 2.6, 0.4, NOW + 4 * H)];
   const c = buildPdfCoupon(entries, NOW);
-  assert.equal(c.day, '2026-12-05');
-  assert.equal(c.legs.length, PDF_LEGS);
-  for (const l of c.legs) { assert.ok(l.odds >= 1.25); assert.ok(l.p >= 0.7); assert.ok(!['I', 'K', 'M'].includes(l.home)); }
-  assert.ok(c.legs[0].date <= c.legs[1].date && c.legs[1].date <= c.legs[2].date);
-  assert.equal(c.status, 'pending');
+  assert.ok(!c.none, 'un coupon doit sortir');
+  assert.ok(c.legs.length >= 2 && c.legs.length <= 3);
+  assert.ok(c.odds >= 1.33 && c.odds <= 1.55);
+  for (const l of c.legs) { assert.ok(l.p >= 0.78); assert.ok(l.odds >= 1.12); assert.equal(l.estimated, false); assert.ok(!['I', 'K'].includes(l.home)); }
+  assert.equal(c.formula, 'cote ~1,40, matchs sans surprise');
 });
 
 test('père de famille : pas de coupon sans 3 matchs assez sûrs', () => {

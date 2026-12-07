@@ -5,9 +5,17 @@ import { computeMarkets } from './markets.js';
 import { bookOdds } from './picks.js';
 import { RECOUPON_MARKETS, favSideOk } from './recoupon.js';
 
-export const PDF_LEGS = 3;
-export const PDF_MIN_ODDS = 1.25;
-export const PDF_MIN_P = 0.70;
+// Formule 2 (depuis le 7/12/2026, choix de Dublé) : cote totale ~1,40 avec des matchs « sans surprise ».
+// 2 paris de preference (moins de marge du bookmaker), 3 au plus ; chaque pari >= 78 % et cote reelle du bookmaker ;
+// l'IA et le bookmaker doivent etre d'accord (ecart <= 6 points) : pas de match ou l'un des deux voit autre chose.
+export const PDF_FORMULA = 'cote ~1,40, matchs sans surprise';
+export const PDF_LEGS = 2;             // nombre de paris vise (3 au plus si 2 ne suffisent pas)
+export const PDF_MAX_LEGS = 3;
+export const PDF_MIN_ODDS = 1.12;      // cote minimum par pari
+export const PDF_MIN_P = 0.78;         // chance minimum par pari
+export const PDF_TARGET = [1.33, 1.55]; // cote totale visee
+export const PDF_MAX_GAP = 0.06;       // ecart maximum IA / bookmaker sur le pari
+export const PDF_MARKETS = [...RECOUPON_MARKETS, '1', '2']; // + victoire seche du gros favori
 export const PDF_HOUR_UTC = 9;           // 9 h à Abidjan (UTC+0)
 export const PDF_LEAD = 30 * 60000;      // pas de match qui commence dans moins de 30 min
 export const PDF_STAKE = 1000;           // mise fictive de l'historique (F CFA)
@@ -25,35 +33,36 @@ export const PDF_MAX_12 = 1;   // au plus 1 « pas de nul » par coupon : pas 3 
 /** Paris possibles d'un match, du plus probable au moins probable (cote >= 1,25, chance >= 70 %). */
 export function legOptions(e) {
   const all = computeMarkets(e.pred, e.fixture.odds || {});
-  return all.filter(m => RECOUPON_MARKETS.includes(m.id) && favSideOk(m.id, all) && (m.id !== '12' || twelveOk(e.pred)))
-    .map(m => ({ m, ...bookOdds(m) })).filter(o => o.odds >= PDF_MIN_ODDS && o.m.p >= PDF_MIN_P).sort((a, b) => b.m.p - a.m.p)
+  return all.filter(m => PDF_MARKETS.includes(m.id) && favSideOk(m.id, all) && (m.id !== '12' || twelveOk(e.pred)))
+    .map(m => ({ m, ...bookOdds(m) }))
+    // « sans surprise » : cote reelle du bookmaker, et l'IA d'accord avec elle
+    .filter(o => !o.estimated && o.odds >= PDF_MIN_ODDS && o.m.p >= PDF_MIN_P && Math.abs(o.m.p - 1 / o.odds / 1.05) <= PDF_MAX_GAP)
+    .sort((a, b) => b.m.p - a.m.p)
     .map(o => ({ key: e.key, league: e.league, home: e.fixture.home, away: e.fixture.away, date: e.fixture.date, marketId: o.m.id, label: o.m.label, p: o.m.p, odds: Math.round(o.odds * 100) / 100, estimated: !!o.estimated }));
 }
 export const bestLeg = (e) => legOptions(e)[0] || null;
 
-/** Coupon du jour à partir des matchs à venir. Renvoie { day, none: true } s'il n'y a pas 3 matchs assez sûrs. */
+/** Coupon du jour : la combinaison de 2 paris (3 au plus) la plus sure dont la cote totale tombe dans PDF_TARGET.
+ * Renvoie { day, none: true } si aucune combinaison ne convient : pas de coupon plutot qu'un mauvais coupon. */
 export function buildPdfCoupon(entries, now = Date.now()) {
   const day = dayKey(now), end = Date.parse(day + 'T23:59:59Z');
-  const opts = entries
+  const best = entries
     .filter(e => !e.pred?.sport && e.fixture.date > now + PDF_LEAD && e.fixture.date <= end)
-    .map(legOptions).filter(o => o.length)
-    .sort((a, b) => b[0].p - a[0].p);
-  const seen = new Set(), pick = [];
-  let n12 = 0;
-  for (const o of opts) {
-    const k = o[0].home + '|' + o[0].away;
-    if (seen.has(k)) continue;
-    const l = o.find(x => x.marketId !== '12' || n12 < PDF_MAX_12);
-    if (!l) continue;
-    seen.add(k); pick.push(l); if (l.marketId === '12') n12++;
-    if (pick.length === PDF_LEGS) break;
-  }
+    .map(e => legOptions(e)[0]).filter(Boolean)
+    .sort((a, b) => b.p - a.p).slice(0, 14);
   const createdAt = new Date(now).toISOString();
-  if (pick.length < PDF_LEGS) return { day, createdAt, none: true, candidates: opts.length };
-  pick.sort((a, b) => a.date - b.date);
-  const odds = Math.round(pick.reduce((x, l) => x * l.odds, 1) * 100) / 100;
-  const p = pick.reduce((x, l) => x * l.p, 1);
-  return { day, createdAt, legs: pick, odds, p, status: 'pending' };
+  let top = null;
+  const consider = (legs) => {
+    if (legs.filter(l => l.marketId === '12').length > PDF_MAX_12) return;
+    const odds = legs.reduce((x, l) => x * l.odds, 1), p = legs.reduce((x, l) => x * l.p, 1);
+    if (odds < PDF_TARGET[0] || odds > PDF_TARGET[1]) return;
+    if (!top || p > top.p) top = { legs, odds, p };
+  };
+  for (let a = 0; a < best.length; a++) for (let b = a + 1; b < best.length; b++) consider([best[a], best[b]]);
+  if (!top) for (let a = 0; a < best.length; a++) for (let b = a + 1; b < best.length; b++) for (let c = b + 1; c < best.length; c++) consider([best[a], best[b], best[c]]);
+  if (!top) return { day, createdAt, none: true, candidates: best.length, formula: PDF_FORMULA };
+  const legs = [...top.legs].sort((x, y) => x.date - y.date);
+  return { day, createdAt, legs, odds: Math.round(top.odds * 100) / 100, p: top.p, status: 'pending', formula: PDF_FORMULA };
 }
 
 /** Statut d'un coupon à partir de ses lignes ('won' | 'lost' | 'void' | 'pending'). */

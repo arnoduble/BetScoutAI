@@ -138,6 +138,10 @@ try {
     const n = addSnapshot(journal, snap);
     if (n) { changed = true; console.log(`Journal : ${n} pronostic(s) enregistré(s) avant match.`); }
   }
+  if (process.env.PDF_PREVIEW === '1') { // apercu du coupon du jour, sans rien publier
+    const c = await page.evaluate((t) => window.__pdfBuild(t), now);
+    console.log('APERÇU père de famille :', c.none ? `aucun (${c.candidates} candidat(s))` : c.legs.map(l => `${l.home}-${l.away} ${l.label} @${l.odds} (${Math.round(l.p * 100)} %)`).join(' | ') + ` -> @${c.odds}`);
+  }
   if (needWeekend) {
     const built = await page.evaluate((a) => window.__weekendBuild(a[0], a[1]), [now, force]);
     if (addWeekendIfDue(weHistory, built)) {
