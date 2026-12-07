@@ -9,7 +9,7 @@ import { predictHockey, calibrateTies, buildHockeyEngine, hockeyStandings, hocke
 import { fitBasket, predictBasket, buildBasketEngine, basketStandings, basketMarketName, backtestBasket } from './basket.js';
 import { fitTennis, predictTennis, buildTennisEngine, tennisRanking, tennisMarketName, backtestTennis } from './tennis.js';
 import { systemStats, systemReturn, montanteCoupon, montantePlan } from './systems.js';
-import { parseQuery, parseSport, periodRange, glossaryFor, findFixture, GLOSSARY, GUIDE, parseAnswer } from './chat.js';
+import { parseQuery, parseSport, periodRange, glossaryFor, findFixture, GLOSSARY, GUIDE, parseAnswer, norm } from './chat.js';
 import { parseCouponText, rebuildCoupon, RECOUPON_MIN_ODDS, favSideOk } from './recoupon.js';
 import { buildPdfCoupon, pdfStats, couponStatus, paidOdds, PDF_STAKE, PDF_LEGS, PDF_MIN_P, PDF_MIN_ODDS, PDF_MAX_LEGS } from './pdf.js';
 import { buildWeekendCoupons, weekendStats, WE_STAKE } from './weekend.js';
@@ -2459,6 +2459,8 @@ async function chatRecoupon(legs) {
 }
 
 async function chatAnswer(text) {
+  // dictee vocale : « République match » -> « rubrique matchs »
+  text = text.replace(/r[ée]publique(?=\s*(des\s+)?match)/gi, 'rubrique');
   if (/p[eè]re de famille|coupon du jour/i.test(text)) return chatPdf();
   if (/bilan de l.?ia|journal des pronos|fiabilit[ée] de l.?ia|taux de r[ée]ussite de l.?ia/i.test(text)) return '📊 Le bilan de mes pronostics, enregistrés avant chaque match et comparés aux vrais résultats : <a href="#/bilan">ouvrir le bilan</a>.';
   if (/d[eé]saccord|pas d.accord avec (le )?bookmaker|ia contre (le )?bookmaker/i.test(text)) return '⚖️ Les matchs où l\'IA et le bookmaker ne sont pas d\'accord, avec le bilan de qui a raison : <a href="#/desaccord">ouvrir la rubrique</a>.';
@@ -2501,6 +2503,8 @@ async function chatAnswer(text) {
   }
   const now = Date.now() + 5 * 60000;
   const all = top.entries.filter(e => e.fixture.date > now);
+  // liste complete des matchs (calculee par l'appli, sans Claude), puis un coupon propose sur ces matchs
+  if (/\b(tous|toutes) les (matchs?|affiches|rencontres)\b|\b(la )?liste des? (matchs?|affiches|rencontres)\b|\brubrique matchs?\b|\bquels? (sont les )?matchs? (il y a|ya|de|d|du|ce|cet|aujourd)/.test(q) && !Q.n && !Q.target) return chatList(q, all, per, sp, now);
   // analyse d'un match cite
   if (Q.intent === 'score') {
     const fx = all.map(e => e.fixture), f = findFixture(text, fx) || findFixture(text, fx, { fuzzy: true });
@@ -2688,6 +2692,24 @@ function chatFallback(all) {
  */
 const loadFailMsg = (codes) => cantDo(`charger les matchs ${codes.map(c => (leagueByCode(c)?.flag || '') + ' ' + (leagueByCode(c)?.name || c)).join(', ')} pour l'instant : la source des données (ESPN) ne répond pas ou ta connexion est trop lente.`,
   'de réessayer dans quelques minutes, ou de demander du football :' + chipsHtml(['Combiné de 5 matchs ce week-end', 'Les paris les plus sûrs']));
+// « Tous les matchs de demain », « liste des matchs de Serie B »... : liste complete groupee par championnat + coupon propose
+function chatList(q, all, per, sp, now) {
+  const range = per || { from: now, to: now + 2 * DAY, label: 'dans les 48 h' };
+  const lgs = [...new Set(all.map(e => e.league))].filter(c => { const L = leagueByCode(c); if (!L) return false;
+    const n = norm(L.name); return n.length > 3 && q.includes(n); });
+  const ents = all.filter(e => e.fixture.date >= range.from && e.fixture.date < range.to && (!lgs.length || lgs.includes(e.league))).sort((a, b) => a.fixture.date - b.fixture.date);
+  const where = (lgs.length ? lgs.map(c => leagueByCode(c).name).join(', ') + ' ' : '') + range.label;
+  if (!ents.length) return `Aucun match ${esc(where)} dans mes données. Essaie « tous les matchs de la semaine » ou ouvre la <a href="#/matchs">rubrique Matchs</a>.`;
+  const MAX = 60, shown = ents.slice(0, MAX), by = {};
+  shown.forEach(e => (by[e.league] ||= []).push(e));
+  const blocks = Object.entries(by).map(([c, l]) => { const L = leagueByCode(c) || { flag: '⚽', name: c };
+    return `<div class="small" style="margin:10px 0 4px"><b>${L.flag || ''} ${esc(L.name)}</b> · ${l.length} match${l.length > 1 ? 's' : ''}</div><div class="card chat-card">${l.map(e => { const fp = e.pred.final;
+      return `<div class="sel" data-open="${esc(e.league + '§' + e.key)}" style="cursor:pointer"><div class="grow" style="min-width:0"><div class="small muted">${esc(dayLabel(e.fixture.date))} ${tFmt.format(new Date(e.fixture.date))}</div><div class="ellipsis"><b>${esc(short(e.fixture.home))}</b> - <b>${esc(short(e.fixture.away))}</b></div></div>${fp ? `<div class="small" style="text-align:right;flex:none">1 ${pct(fp.h)}<br>N ${pct(fp.d)} · 2 ${pct(fp.a)}</div>` : ''}</div>`; }).join('')}</div>`; }).join('');
+  const more = ents.length > MAX ? `<div class="small muted" style="margin-top:6px">… et ${ents.length - MAX} autres : <a href="#/matchs">rubrique Matchs</a>.</div>` : '';
+  let coupon = '';
+  try { coupon = `<h3 style="margin-top:14px">🎯 Mon coupon sur ces matchs</h3>` + chatCoupon(parseQuery('fais moi un coupon'), ents, range, sp, now); } catch { /* pas de coupon possible */ }
+  return `📋 <b>${ents.length} match${ents.length > 1 ? 's' : ''} ${esc(where)}</b>, du plus proche au plus lointain (touche un match pour son analyse) :${blocks}${more}${coupon}`;
+}
 function chatCoupon(Q, all, per, sp, now, failedSport = []) {
   // gratuit : coupons de 5 matchs au plus, le reste en Premium
   const want = Q.nAsked || Q.n || 0;
