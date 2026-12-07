@@ -17,6 +17,7 @@ import { ruleFor, regleCoupons } from './regle.js';
 import { APP_BUILD } from './version.js';
 import { firstLeg, retourInfo, adjustModel } from './retour.js';
 import { matchType } from './ouverture.js';
+import { shareCouponImage } from './share-img.js';
 import { journalSnapshot } from './journal.js';
 import { bestEvents, EVENT_FAMS, shotModel, expectedShots, SHOT_LEAGUES } from './event.js';
 import * as PREM from './premium.js';
@@ -3118,8 +3119,21 @@ function pdfCouponCard(c, today, title) {
   return `<div class="card"><div class="row" style="justify-content:space-between"><b>${title || (today ? "Coupon d'aujourd'hui" : esc(dayLabel(Date.parse(c.day + 'T12:00:00Z'))))}</b><span>${ico} ${lab}</span></div>
     ${c.legs.map(pdfLegRow).join('')}
     <div class="row" style="justify-content:space-between;margin-top:6px"><span>Cote <b>${fmtOdds(c.odds)}</b> · chance ${pct(c.p)}</span>${st === 'won' ? `<span>+${Math.round(PDF_STAKE * (paidOdds(c) - 1)).toLocaleString('fr-FR')} F</span>` : st === 'lost' ? `<span>-${PDF_STAKE.toLocaleString('fr-FR')} F</span>` : ''}</div>
-    ${c.createdAt ? `<div class="small muted">Publié le ${esc(when.toLocaleDateString('fr-FR'))} à ${tFmt.format(when)}, avant le premier match. Jamais modifié ensuite.</div>` : ''}</div>`;
+    ${c.createdAt ? `<div class="small muted">Publié le ${esc(when.toLocaleDateString('fr-FR'))} à ${tFmt.format(when)}, avant le premier match. Jamais modifié ensuite.</div>` : ''}
+    <button class="btn sm block wa" style="margin-top:8px" data-shareimg="${regShareImg({ title: String(title || (today ? 'Coupon du père de famille' : 'Coupon du ' + dayLabel(Date.parse(c.day + 'T12:00:00Z')))).replace(/<[^>]+>/g, '').replace(/&[a-z]+;/g, ' ').trim(), legs: c.legs, odds: c.odds, stake: PDF_STAKE, status: st, sub: c.createdAt ? 'publié le ' + when.toLocaleDateString('fr-FR') + ' à ' + tFmt.format(when) : '' })}">📸 Partager en image (WhatsApp)</button></div>`;
 }
+// Partage d'un coupon en image : les coupons affiches sont enregistres ici, un clic sur [data-shareimg] cree l'image
+const shareImgs = new Map();
+function regShareImg(c) { const id = 's' + shareImgs.size + '_' + Date.now().toString(36); shareImgs.set(id, c); if (shareImgs.size > 300) shareImgs.delete(shareImgs.keys().next().value); return id; }
+document.addEventListener('click', async (ev) => {
+  const b = ev.target.closest?.('[data-shareimg]'); if (!b) return;
+  const c = shareImgs.get(b.dataset.shareimg); if (!c) return;
+  ev.preventDefault(); ev.stopPropagation();
+  const old = b.textContent; b.disabled = true; b.textContent = '⏳ Image en préparation...';
+  try { const r = await shareCouponImage(c, 'Coupon proposé par BetBot 🤖⚽ https://arnoduble.github.io/BetScoutAI/'); if (r === 'downloaded') toast('Image enregistrée : envoie-la sur WhatsApp'); }
+  catch (e) { if (!/cancel|annul|abort/i.test(String(e?.message || e))) toast('Partage impossible sur cet appareil'); }
+  finally { b.disabled = false; b.textContent = old; }
+}, true);
 async function viewPdf() {
   $view.innerHTML = `<h2>👨‍👧 Coupon du père de famille</h2><div id="pdfc">${loader('Chargement du coupon du jour...')}</div>`;
   let hist;
@@ -3565,6 +3579,7 @@ function betCard(b) {
       <div class="row between"><span class="lbl">Cote totale</span><span class="odd big">${fmtOdds(b.odds)}</span></div>
       <div class="row between"><span class="lbl">Mise</span><b>${money(b.stake)}</b></div>
       <div class="row between"><span class="lbl">${gainLabel}</span><b class="gain ${b.status === 'lost' ? 'lost' : ''}">${money(gain)}</b></div>
+      <button class="btn block wa" data-shareimg="${regShareImg({ title: b.system ? 'Mon coupon (système)' : `Mon coupon · ${b.selections.length} sélection${b.selections.length > 1 ? 's' : ''}`, legs: b.selections, odds: b.odds, stake: b.stake, status: b.status })}">📸 Partager en image (WhatsApp)</button>
       <button class="btn gray block" data-share="${b.id}"><svg viewBox="0 0 24 24" width="22" height="22"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4" stroke="#111" stroke-width="2"/></svg> Partager</button>
       ${b.status === 'pending' ? `<button class="btn black block" data-check="1">↻ Vérifier le résultat</button>` : `<button class="btn black block" data-again="${b.id}">⧉ Placer à nouveau</button>`}
     </div>
