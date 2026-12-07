@@ -1,5 +1,5 @@
 // Offre Premium : essai de 3 jours, limites du gratuit, activation par code.
-// Le paiement se fait par Mobile Money (Wave, Orange Money, MTN MoMo, Moov Money) ; le vendeur
+// Le paiement se fait par Wave uniquement ; le vendeur
 // envoie ensuite un code lie a l'appareil, verifie par le relais Cloudflare (la cle de signature n'est jamais dans l'appli).
 
 export const TRIAL_DAYS = 3;
@@ -10,10 +10,7 @@ export const PLANS = [
   { id: '30', days: 30, label: '1 mois', price: 3000, best: true },
 ];
 export const PAY_METHODS = [
-  { id: 'wave', name: 'Wave', color: '#1dc4ff' },
-  { id: 'orange', name: 'Orange Money', color: '#ff7900' },
-  { id: 'mtn', name: 'MTN MoMo', color: '#ffcb05' },
-  { id: 'moov', name: 'Moov Money', color: '#0066b3' },
+  { id: 'wave', name: 'Wave', color: '#1dc4ff', logo: 'img/wave.png' },
 ];
 const DAY = 86400000;
 const get = (k, d) => { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } };

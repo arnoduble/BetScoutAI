@@ -509,3 +509,6 @@ body.on-chat .chat-fab, body.has-slip .chat-fab { display: none; }
 #msearch { background: var(--card2); border: 1px solid transparent; border-radius: 12px; padding: 12px; outline: none; }
 #msearch:focus { border-color: var(--navy); background: #fff; }
 .disagree-flag { display: inline-block; background: #eef3ff; color: #1d3c8f; border-radius: 8px; padding: 2px 8px; font-weight: 600; }
+.wave-pay { display: flex; gap: 14px; align-items: center; border-left: 6px solid #1dc4ff; }
+.wave-logo { width: 64px; height: 64px; border-radius: 50%; flex: none; }
+.wave-num { font-size: 26px; font-weight: 900; letter-spacing: 1px; margin-top: 2px; }

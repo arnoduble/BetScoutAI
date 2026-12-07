@@ -1350,9 +1350,11 @@ async function viewPremium() {
       <div class="small muted">Toujours gratuits : matchs, cotes, scores en direct et suivi de tes paris.</div></div>
     <h3>1. Choisis ta formule</h3>
     <div class="plans">${PREM.PLANS.map(p => `<button class="plan ${p.id === plan.id ? 'on' : ''}" data-plan="${p.id}">${p.best ? '<span class="best">Meilleur prix</span>' : ''}<b>${p.label}</b><span class="price">${money(p.price)}</span>${p.days >= 7 ? `<span class="small muted">${money(Math.round(p.price / p.days))} / jour</span>` : '<span class="small muted">pour essayer</span>'}</button>`).join('')}</div>
-    <h3>2. Paie par Mobile Money</h3>
-    <div class="pays">${PREM.PAY_METHODS.map(m => `<button class="pay ${m.id === pay.id ? 'on' : ''}" data-pay-m="${m.id}" style="--c:${m.color}">${m.name}</button>`).join('')}</div>
-    <div class="card">${num ? `Envoie <b>${money(plan.price)}</b> par <b>${pay.name}</b> au <b style="font-size:18px">${esc(num)}</b>${cfg.nom ? ` (${esc(cfg.nom)})` : ''}.` : `<span class="muted">Le numéro ${pay.name} du vendeur sera bientôt affiché ici. En attendant, écris-nous sur WhatsApp.</span>`}</div>
+    <h3>2. Paie par Wave</h3>
+    <div class="card wave-pay"><img src="img/wave.png" alt="Wave" class="wave-logo">
+      <div class="grow">${num ? `Envoie <b>${money(plan.price)}</b> par <b>Wave</b> au<div class="wave-num">${esc(num)}</div>${cfg.nom ? `<div class="small muted">au nom de ${esc(cfg.nom)}</div>` : ''}
+        <button class="btn sm secondary" id="copy-num" style="margin-top:6px">Copier le numéro</button>`
+        : `<span class="muted">Le numéro Wave du vendeur sera bientôt affiché ici.</span>`}</div></div>
     <h3>3. Envoie ta preuve de paiement</h3>
     <div class="card">Ton identifiant d'appareil : <b class="devid">${dev}</b> <button class="btn sm secondary" id="copy-dev">Copier</button>
       <div class="small muted" style="margin-top:6px">Envoie la capture du paiement avec cet identifiant. Tu reçois un code Premium valable sur ce téléphone.</div>
@@ -1364,6 +1366,7 @@ async function viewPremium() {
   $view.querySelectorAll('[data-plan]').forEach(b => b.onclick = () => { state.premPlan = b.dataset.plan; viewPremium(); });
   $view.querySelectorAll('[data-pay-m]').forEach(b => b.onclick = () => { state.premPay = b.dataset.payM; viewPremium(); });
   document.getElementById('copy-dev').onclick = () => copyText(dev, 'Identifiant copié');
+  const cn = document.getElementById('copy-num'); if (cn) cn.onclick = () => copyText(String(num).replace(/\s/g, ''), 'Numéro Wave copié');
   document.getElementById('prem-go').onclick = async (e) => {
     const code = document.getElementById('prem-code').value;
     if (!PREM.parseCode(code)) { toast('Code incomplet : il ressemble à PB-30-XXX-XXXXXX'); return; }
