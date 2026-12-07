@@ -226,6 +226,15 @@ export const CREATOR_MARKETS = {
 /** Probabilite de nul de l'IA quand elle est elevee (>= 28 %), sinon null.
  *  Teste sur 5 675 matchs : IA >= 28 % -> nul reel ~29 % (moyenne 25,5 %, IA < 22 % -> 16 %). */
 export const DRAW_ALERT = 0.28;
+/** Desaccord IA / bookmaker : ecart d'au moins 10 points sur 1, N ou 2 entre le modele seul et les cotes.
+ * Renvoie { gap, side, ia, bk } ou null. Le pronostic affiche reste celui de l'appli (90 % cotes). */
+export const DISAGREE_GAP = 0.10;
+export function disagreement(pred) {
+  const ia = pred?.model, bk = pred?.market;
+  if (!ia || !bk || !(bk.h > 0)) return null;
+  const d = [['1', ia.h - bk.h], ['N', ia.d - bk.d], ['2', ia.a - bk.a]].sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]))[0];
+  return Math.abs(d[1]) >= DISAGREE_GAP ? { gap: d[1], side: d[0], ia, bk } : null;
+}
 export const drawRisk = (pred) => (pred?.final?.d != null && pred.final.d >= DRAW_ALERT ? pred.final.d : null);
 
 export function targetCoupon(cands, { n = 5, target = null, minP = 0.45, markets = 'all', minOdds = 1, avoidDraw = false } = {}) {

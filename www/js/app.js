@@ -2,7 +2,7 @@ import { LEAGUES, leagueByCode, loadLeague, loadFixtures, clearCache, diagnose, 
 import { fitModel, fitModelShots, predict, possAdjust, lineupAdjust } from './model.js';
 import { computeMarkets, topScores, confidence, mainTip, kelly, settle, fairOdds, marketDefs } from './markets.js';
 import { standings, seasonStart, teamForm, teamTrends, headToHead, backtest } from './stats.js';
-import { candidates, safest, valueBets, PROFILES, buildCoupon, bookOdds, tipsterPicks, buildC10, C10_MIXES, targetCoupon, subCoupons, subCouponsKeep, prudentP, drawRisk } from './picks.js';
+import { candidates, safest, valueBets, PROFILES, buildCoupon, bookOdds, tipsterPicks, buildC10, C10_MIXES, targetCoupon, subCoupons, subCouponsKeep, prudentP, drawRisk, disagreement } from './picks.js';
 import { store, matchKey, DEFAULT_SETTINGS } from './store.js';
 import { euroPriors, DOMESTIC_FOR_CUPS, sameClub } from './euro.js';
 import { predictHockey, calibrateTies, buildHockeyEngine, hockeyStandings, hockeyMarketName } from './hockey.js';
@@ -380,6 +380,7 @@ function renderFixtures(L) {
       ${(() => { const t = sp === 'foot' ? trapInfo(L, f, p) : null; return t ? `<div class="small center" style="margin-top:6px;color:${t.level > 1 ? 'var(--red)' : 'var(--amber)'};font-weight:700">⚠️ Match piège : ${esc(t.reasons[0].split(' : ')[0].split('.')[0])}</div>` : ''; })()}
       ${(() => { const b = sp === 'foot' ? bttsRule(p) : null; return b?.ok ? `<div class="small center" style="margin-top:6px;color:var(--accent)">💡 BTTS Oui ${pct(b.pB)} plus sûr que la victoire de ${esc(short(b.fav))} (${pct(b.pFav)})</div>` : ''; })()}
       ${(() => { const inj = sp === 'foot' ? injuriesFor(L, f) : null; const nh = inj?.home.filter(x => x.t === 'A').length || 0, na = inj?.away.filter(x => x.t === 'A').length || 0; return nh + na >= 2 ? `<div class="small center" style="margin-top:6px;color:var(--amber)">🚑 Absents : ${esc(short(f.home))} ${nh} · ${esc(short(f.away))} ${na}</div>` : ''; })()}
+      ${(() => { const dg = sp === 'foot' ? disagreement(p) : null; return dg ? `<div class="small center" style="margin-top:6px"><span class="disagree-flag">⚖️ IA ≠ bookmaker sur « ${dg.side === 'N' ? 'Nul' : esc(short(dg.side === '1' ? f.home : f.away))} » : ${pct(dg.ia[{ '1': 'h', N: 'd', '2': 'a' }[dg.side]])} contre ${pct(dg.bk[{ '1': 'h', N: 'd', '2': 'a' }[dg.side]])}</span></div>` : ''; })()}
       ${sp === 'foot' && p.final?.d >= 0.28 ? `<div class="small center" style="margin-top:6px"><span class="draw-flag">🟰 Fort risque de match nul : ${pct(p.final.d)}</span></div>` : ''}
       ${sp === 'foot' && p.matrix?.[0]?.[0] >= 0.1 ? `<div class="small center" style="margin-top:6px;color:var(--red)">⚠️ Match fermé : risque de 0-0 ${pct(p.matrix[0][0])}</div>` : ''}
       <a class="ev-tip" data-lock="${esc(matchKey(L.code, f))}" href="#/match/${L.code}/${idx}"><span class="pill ${c >= 65 ? 'green' : c >= 45 ? 'amber' : 'red'}">${c}</span><span class="grow ellipsis">IA : <b>${esc(tip.text)}</b></span><b>${pct(tip.p)}</b></a>
@@ -606,7 +607,7 @@ function renderSimpleDetail(L, f) {
     ${!p.known ? '<div class="warn mt">Peu de matchs connus pour un des deux : prédiction moins fiable.</div>' : ''}
     ${inCoupon ? `<div class="small mt center">🎫 Dans ton coupon : <b>${esc(inCoupon.label)}</b></div>` : ''}
   </div>
-  ${!p.sport ? renderBestEvent(L, f, p) : ''}
+  ${!p.sport ? renderDisagree(f, p) + renderBestEvent(L, f, p) : ''}
   ${values.length ? `<h3>💰 Value bets détectés</h3><div class="card">${values.map(m => mkRow(m, inCoupon)).join('')}</div>` : ''}
   <h3>Probabilités par source</h3>
   <div class="card"><table><tr><th class="l">Source</th><th>${esc(short(f.home))}</th><th>${esc(short(f.away))}</th></tr>
@@ -703,7 +704,7 @@ function renderDetail(L, f) {
     ${inCoupon ? `<div class="small mt center">🎫 Dans ton coupon : <b>${esc(inCoupon.label)}</b></div>` : ''}
   </div>
 
-  ${!p.sport ? renderBestEvent(L, f, p) : ''}
+  ${!p.sport ? renderDisagree(f, p) + renderBestEvent(L, f, p) : ''}
   ${values.length ? `<h3>💰 Value bets détectés</h3><div class="card">${values.map(m => mkRow(m, inCoupon)).join('')}</div>` : ''}
 
   <div class="lineup-done" hidden></div>${renderInjuries(L, f)}${renderScorers(L, f, p)}${renderLineup(L, f)}
@@ -775,6 +776,15 @@ function bindOddsButtons(root, L) {
   });
 }
 
+// Desaccord IA / bookmaker sur la page du match
+function renderDisagree(f, p) {
+  const dg = disagreement(p);
+  if (!dg) return '';
+  const row = (n, k) => `<tr><td>${n}</td><td align="center"><b>${pct(dg.ia[k])}</b></td><td align="center">${pct(dg.bk[k])}</td></tr>`;
+  return `<h3>⚖️ L'IA n'est pas d'accord avec le bookmaker</h3><div class="card"><table class="small" style="width:100%;border-collapse:collapse"><tr><th align="left"></th><th>IA seule</th><th>Bookmaker</th></tr>${row(esc(short(f.home)), 'h')}${row('Nul', 'd')}${row(esc(short(f.away)), 'a')}</table>
+    <div class="small" style="margin-top:6px">Écart de <b>${Math.round(Math.abs(dg.gap) * 100)} points</b> sur « ${dg.side === 'N' ? 'Nul' : esc(dg.side === '1' ? f.home : f.away)} » : ${dg.gap > 0 ? "l'IA y croit plus que le bookmaker" : "l'IA y croit moins que le bookmaker"}.</div>
+    <div class="small muted" style="margin-top:4px">Le pronostic de l'appli s'appuie à 90 % sur les cotes. Un désaccord peut être une bonne affaire… ou une info que l'IA n'a pas (blessé, rotation). Match exclu du coupon du père de famille. Qui a raison sur ces matchs : voir 📊 Bilan de l'IA.</div></div>`;
+}
 // Tirs attendus (5 grands championnats seulement : modele teste uniquement la)
 const shotCache = new Map();
 function shotsFor(L, f) {
@@ -3167,6 +3177,7 @@ async function viewBilan() {
       <div>🛡️ Double chance (aucun ne dépasse 50 %) : <b>${rate(T.dcOk, T.dc)}</b> de bons sur ${T.dc}</div>
       ${T.ev?.n ? `<div style="margin-top:6px">🔎 <b>Événement le plus probable</b> : <b>${rate(T.ev.ok, T.ev.n)}</b> de réussite sur ${T.ev.n} <span class="small muted">(annoncé ${pct(T.ev.pAvg)} en moyenne, cote moyenne ~${fmtOdds(T.ev.oAvg)})</span></div>
         <div class="small muted">${Object.entries(T.ev.fams).map(([k, v]) => `${esc(EVENT_FAMS[k])} : ${rate(v.ok, v.n)} sur ${v.n} (annoncé ${pct(v.pAvg)})`).join(' · ')}</div>` : ''}
+      ${T.dis?.n ? `<div style="margin-top:6px">⚖️ <b>Désaccords IA / bookmaker</b> (${T.dis.n} matchs) : l'IA seule avait raison ${rate(T.dis.iaBetter, T.dis.n)} du temps <span class="small muted">(score d'erreur IA ${T.dis.iaBrier.toFixed(3)}, bookmaker ${T.dis.bkBrier.toFixed(3)} : le plus bas gagne)</span></div>` : ''}
       ${T.mc && Object.keys(T.mc).length ? `<div style="margin-top:6px">🎯 <b>MyCombi IA</b> (combiné entier, puis sélections une par une) :</div>` + Object.entries(T.mc).map(([k, v]) => `<div class="small">• ${{ sur: 'IA Sûr', equilibre: 'IA Équilibré', audacieux: 'IA Audacieux' }[k]} : <b>${rate(v.ok, v.n)}</b> passés sur ${v.n} <span class="muted">(annoncé ${pct(v.pAvg)})</span> · sélections ${rate(v.legsOk, v.legs)}</div>`).join('') : ''}
       ${T.flagged < 150 ? `<div class="small muted" style="margin-top:6px">⚠️ Moins de 150 matchs 🟰 : le hasard pèse encore beaucoup sur ces chiffres.</div>` : ''}</div>`;
     h += `<h3>Par semaine</h3><div class="card"><table class="small" style="width:100%;border-collapse:collapse"><tr><th align="left">Semaine du</th><th>Matchs</th><th>Nuls 🟰</th><th>1N2</th><th>DC</th><th>🔎</th></tr>`

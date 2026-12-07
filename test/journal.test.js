@@ -36,3 +36,14 @@ test('journal : MyCombi IA, combiné entier et sélections', () => {
   assert.equal(st.total.mc.sur.ok, 1); assert.equal(st.total.mc.equilibre.ok, 0);
   assert.equal(st.total.mc.equilibre.legs, 3); assert.equal(st.total.mc.equilibre.legsOk, 2);
 });
+
+import { disagreement } from '../www/js/picks.js';
+test('désaccord IA / bookmaker : badge à 10 points, bilan de qui avait raison', () => {
+  assert.equal(disagreement({ model: { h: 0.5, d: 0.25, a: 0.25 }, market: { h: 0.45, d: 0.28, a: 0.27 } }), null);
+  const dg = disagreement({ model: { h: 0.62, d: 0.2, a: 0.18 }, market: { h: 0.48, d: 0.27, a: 0.25 } });
+  assert.equal(dg.side, '1'); assert.ok(dg.gap > 0.13);
+  const j = [{ k: 'a', t: Date.parse('2026-12-08T20:00:00Z'), p: [0.5, 0.3, 0.2], m: [0.62, 0.2, 0.18], b: [0.48, 0.27, 0.25], s: [2, 0] },
+    { k: 'b', t: Date.parse('2026-12-08T20:00:00Z'), p: [0.5, 0.3, 0.2], m: [0.6, 0.2, 0.2], b: [0.45, 0.3, 0.25], s: [0, 1] }];
+  const st = journalStats(j);
+  assert.equal(st.total.dis.n, 2); assert.equal(st.total.dis.iaBetter, 1);
+});

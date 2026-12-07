@@ -508,3 +508,4 @@ body.on-chat .chat-fab, body.has-slip .chat-fab { display: none; }
 .mc-legs { margin: 4px 0 2px; } .mc-leg { font-size: 14px; margin: 2px 0; } .mc-leg.lost { color: var(--brand); } .mc-leg.won { color: #0a8f4e; }
 #msearch { background: var(--card2); border: 1px solid transparent; border-radius: 12px; padding: 12px; outline: none; }
 #msearch:focus { border-color: var(--navy); background: #fff; }
+.disagree-flag { display: inline-block; background: #eef3ff; color: #1d3c8f; border-radius: 8px; padding: 2px 8px; font-weight: 600; }

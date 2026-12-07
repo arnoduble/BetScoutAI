@@ -38,4 +38,6 @@ jobs:
           key: hist-pro-v1-${{ github.run_id }}
       - name: Lancer le test
         if: inputs.test != ''
+        env:
+          APISPORTS_KEY: ${{ secrets.APISPORTS_KEY }}
         run: node scripts/${{ inputs.test }} hist

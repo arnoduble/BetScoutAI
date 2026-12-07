@@ -19,7 +19,9 @@ export function journalSnapshot(entries, now = Date.now(), evFn = null, mcFn = n
     const { h, d, a } = e.pred.final;
     const ev = evFn ? evFn(e) : null;
     const mc = mcFn ? mcFn(e) : null;
-    return { k: e.key, lg: e.league, h: e.fixture.home, a: e.fixture.away, t: e.fixture.date, p: [r3(h), r3(d), r3(a)], at: now, ...(ev ? { ev: { id: ev.id, f: ev.fam, l: ev.label, p: r3(ev.p), o: Math.round(ev.odds * 100) / 100 } } : {}), ...(mc ? { mc } : {}) };
+    const md = e.pred.model, mk = e.pred.market;
+    const ia = md && mk?.h > 0 ? { m: [r3(md.h), r3(md.d), r3(md.a)], b: [r3(mk.h), r3(mk.d), r3(mk.a)] } : {};
+    return { k: e.key, lg: e.league, h: e.fixture.home, a: e.fixture.away, t: e.fixture.date, p: [r3(h), r3(d), r3(a)], at: now, ...ia, ...(ev ? { ev: { id: ev.id, f: ev.fam, l: ev.label, p: r3(ev.p), o: Math.round(ev.odds * 100) / 100 } } : {}), ...(mc ? { mc } : {}) };
   });
 }
 
@@ -39,6 +41,16 @@ function evAgg(list) {
   const fams = {};
   for (const f of ['tot', 'btts', 'ct', 'kt', 'sh']) { const l = list.filter(j => j.ev.f === f); if (l.length) fams[f] = one(l); }
   return { ...one(list), fams };
+}
+
+/** Matchs ou l'IA seule et le bookmaker s'ecartent d'au moins 10 points : qui avait raison (score de Brier sur 1N2) ? */
+function disAgg(list) {
+  const brier = (q, o) => ['1', 'X', '2'].reduce((s, k, i) => s + (q[i] - (o === k ? 1 : 0)) ** 2, 0);
+  const l = list.filter(j => j.m && j.b && Math.max(...j.m.map((x, i) => Math.abs(x - j.b[i]))) >= 0.10);
+  if (!l.length) return { n: 0 };
+  let ia = 0, bk = 0, better = 0;
+  for (const j of l) { const o = outcome(j), a = brier(j.m, o), b = brier(j.b, o); ia += a; bk += b; if (a < b) better++; }
+  return { n: l.length, iaBetter: better, iaBrier: ia / l.length, bkBrier: bk / l.length };
 }
 
 /** Bilan des MyCombi IA (Sur, Equilibre, Audacieux) : combine entier et selections une par une. */
@@ -65,7 +77,7 @@ export function journalStats(journal) {
     const sg = picks.filter(x => x.pk.length === 1), dc = picks.filter(x => x.pk.length === 2);
     return { n, draws: dr, flagged: fl.length, flaggedDraws: fl.filter(j => outcome(j) === 'X').length, low: low.length, lowDraws: low.filter(j => outcome(j) === 'X').length,
       single: sg.length, singleOk: sg.filter(x => hit(x.pk, x.o)).length, dc: dc.length, dcOk: dc.filter(x => hit(x.pk, x.o)).length,
-      ev: evAgg(list.filter(j => j.ev && typeof j.ev.ok === 'boolean')), mc: mcAgg(list) };
+      ev: evAgg(list.filter(j => j.ev && typeof j.ev.ok === 'boolean')), mc: mcAgg(list), dis: disAgg(list) };
   };
   const monday = (t) => { const d = new Date(t); d.setUTCHours(0, 0, 0, 0); d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7)); return d.toISOString().slice(0, 10); };
   const byWeek = {};
