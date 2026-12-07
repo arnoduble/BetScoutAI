@@ -49,3 +49,14 @@ test('père de famille : statut et bilan', () => {
   assert.equal(s.played, 2); assert.equal(s.won, 1); assert.equal(s.lost, 1);
   assert.equal(s.profit, Math.round(1000 * 1.25 * 1.25 - 2000));
 });
+
+import { twelveOk, legOptions } from '../www/js/pdf.js';
+test('père de famille : « pas de nul » seulement sur un match ouvert, 1 seul par coupon', () => {
+  assert.equal(twelveOk({ lh: 1.1, la: 0.9, matrix: scoreMatrix(1.1, 0.9) }), false);  // match fermé
+  assert.equal(twelveOk({ lh: 1.6, la: 1.4, matrix: scoreMatrix(1.6, 1.4) }), true);
+  const closed = entry('X', 'Y', 1.2, 1.0, NOW + 3 * H);
+  assert.ok(!legOptions(closed).some(l => l.marketId === '12'));
+  const open = []; for (let i = 0; i < 5; i++) open.push(entry('O' + i, 'P' + i, 1.75, 1.55, NOW + (2 + i) * H));
+  const c = buildPdfCoupon(open, NOW);
+  if (!c.none) assert.ok(c.legs.filter(l => l.marketId === '12').length <= 1);
+});

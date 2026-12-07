@@ -63,7 +63,8 @@ export function rebuildLeg(leg, entry, { minOdds = RECOUPON_MIN_ODDS, minP = REC
   const all = computeMarkets(entry.pred, entry.fixture.odds || {});
   const oid = originalId(leg);
   const origP = oid ? all.find(m => m.id === oid)?.p ?? null : null;
-  const options = all.filter(m => RECOUPON_MARKETS.includes(m.id) && favSideOk(m.id, all)).map(m => ({ market: m, ...bookOdds(m) }))
+  const open = (entry.pred?.lh || 0) + (entry.pred?.la || 0) >= 2.6 && (entry.pred?.matrix?.[0]?.[0] ?? 1) < 0.08;
+  const options = all.filter(m => RECOUPON_MARKETS.includes(m.id) && favSideOk(m.id, all) && (m.id !== '12' || open)).map(m => ({ market: m, ...bookOdds(m) }))
     .filter(o => o.odds >= minOdds).sort((a, b) => b.market.p - a.market.p);
   const best = options[0];
   if (!best || best.market.p < minP) return { status: 'drop', origP, best: best || null };

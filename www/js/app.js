@@ -232,14 +232,44 @@ function leagueChips(active, onAttr = 'data-league') {
   return `<div class="chips">${all}${list.map(l => `<button class="chip ${l.code === active ? 'on' : ''}" ${onAttr}="${l.code}">${l.flag} ${esc(l.name)}</button>`).join('')}</div>`;
 }
 
+// ---------- Recherche d'un match (texte ou voix) dans tous les championnats suivis ----------
+function bindMatchSearch() {
+  const inp = document.getElementById('msearch'), out = document.getElementById('msearch-res'), mic = document.getElementById('msearch-mic');
+  if (!inp) return;
+  let t = null;
+  const run = async () => {
+    const q = inp.value.trim();
+    if (q.length < 3) { out.innerHTML = ''; return; }
+    out.innerHTML = loader('Recherche…');
+    const top = await ensureTop(null, 'mixte').catch(() => null);
+    if (inp.value.trim() !== q) return;
+    const all = (top?.entries || []).filter(e => e.fixture.date > Date.now() - 2 * 3600000);
+    const words = q.toLowerCase().split(/\s+|-/).filter(w => w.length >= 3);
+    // classement : d'abord les matchs ou tous les mots trouvent une equipe, puis les autres
+    const score = (e) => words.filter(w => findFixture(w, [e.fixture], { fuzzy: true })).length;
+    const hit = all.map(e => ({ e, n: score(e) })).filter(x => x.n > 0).sort((a, b) => b.n - a.n || a.e.fixture.date - b.e.fixture.date).slice(0, 12).map(x => x.e);
+    const partial = words.length > 1 && hit.length && score(hit[0]) < words.length;
+    out.innerHTML = hit.length ? `${partial ? `<div class="small muted" style="margin-bottom:4px">Pas de match « ${esc(q)} » à venir. Voici les matchs des équipes trouvées :</div>` : ''}<div class="card">${hit.map(e => { const lg = leagueByCode(e.league) || {}; const fp = e.pred.final;
+        return `<div class="sel" data-open="${esc(e.league + '§' + e.key)}" style="cursor:pointer"><div class="grow" style="min-width:0"><div class="small muted ellipsis">${lg.flag || ''} ${esc(lg.name || e.league)} · ${esc(dayLabel(e.fixture.date))} ${tFmt.format(new Date(e.fixture.date))}</div><div class="ellipsis"><b>${esc(e.fixture.home)}</b> - <b>${esc(e.fixture.away)}</b></div></div>${fp ? `<div class="small" style="text-align:right;flex:none">1 ${pct(fp.h)}<br>N ${pct(fp.d)} · 2 ${pct(fp.a)}</div>` : ''}</div>`; }).join('')}</div>`
+      : `<div class="card small">Aucun match à venir trouvé pour « ${esc(q)} » dans tes championnats. Vérifie l'orthographe, ou ajoute le championnat dans ⚙️ Réglages.</div>`;
+    out.querySelectorAll('[data-open]').forEach(d => d.onclick = () => { const [code, k] = d.dataset.open.split('§'); const idx = state.leagues[code]?.data.fixtures.findIndex(f => matchKey(code, f) === k); if (idx >= 0) location.hash = `#/match/${code}/${idx}`; });
+  };
+  inp.oninput = () => { clearTimeout(t); t = setTimeout(run, 350); };
+  inp.onkeydown = (e) => { if (e.key === 'Enter') { clearTimeout(t); run(); inp.blur(); } };
+  mic.onclick = async () => {
+    try { const said = await listenVoice(on => { mic.textContent = on ? '⏺️' : '🎤'; }); if (said) { inp.value = said.replace(/^(cherche|trouve|le match|match)\s+/i, ''); run(); } }
+    catch (e) { toast(e.message || 'Micro indisponible'); }
+  };
+}
 async function viewMatchs() {
   // a l'ouverture : premier championnat national (les coupes sont plus longues a charger)
   const code = state.league ||= DEFAULT_LEAGUE[sport()] || (store.settings.favorites.find(c => !leagueByCode(c)?.cup && !leagueByCode(c)?.sport) || 'F1');
   if (code === 'ALL') return viewAllMatches();
   const lg = leagueByCode(code);
-  $view.innerHTML = `<a href="#/resultats" class="card pdf-banner" style="margin-top:0">📋 <b>Résultats</b><span class="small muted"> · tous les scores d'hier et d'aujourd'hui, en direct</span> ›</a>` + leagueChips(code) + `<div class="seg">${['matchs', 'classement', 'performance'].map(t => `<button data-sub="${t}" class="${state.sub === t ? 'on' : ''}">${{ matchs: 'Matchs', classement: 'Classement', performance: 'Fiabilité IA' }[t]}</button>`).join('')}</div><div id="sub">${loader(lg.cup && !state.leagues[code] ? `Chargement ${lg.name} et calibrage avec les championnats nationaux (1re fois : jusqu'à 30 s)...` : `Chargement ${lg.name}...`)}</div>`;
+  $view.innerHTML = `<div class="row" style="gap:6px;margin-bottom:8px"><input id="msearch" class="grow" type="search" placeholder="🔎 Chercher un match ou une équipe" autocomplete="off" enterkeyhint="search"><button class="btn secondary" id="msearch-mic" aria-label="Chercher à la voix">🎤</button></div><div id="msearch-res"></div><a href="#/resultats" class="card pdf-banner" style="margin-top:0">📋 <b>Résultats</b><span class="small muted"> · tous les scores d'hier et d'aujourd'hui, en direct</span> ›</a>` + leagueChips(code) + `<div class="seg">${['matchs', 'classement', 'performance'].map(t => `<button data-sub="${t}" class="${state.sub === t ? 'on' : ''}">${{ matchs: 'Matchs', classement: 'Classement', performance: 'Fiabilité IA' }[t]}</button>`).join('')}</div><div id="sub">${loader(lg.cup && !state.leagues[code] ? `Chargement ${lg.name} et calibrage avec les championnats nationaux (1re fois : jusqu'à 30 s)...` : `Chargement ${lg.name}...`)}</div>`;
   $view.querySelector('.chip.on')?.scrollIntoView({ inline: 'center', block: 'nearest' });
   $view.querySelectorAll('[data-league]').forEach(b => b.onclick = () => { state.league = b.dataset.league; viewMatchs(); });
+  bindMatchSearch();
   $view.querySelectorAll('[data-sub]').forEach(b => b.onclick = () => { state.sub = b.dataset.sub; viewMatchs(); });
   const sub = document.getElementById('sub');
   let L;

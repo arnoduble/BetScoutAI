@@ -506,3 +506,5 @@ body.on-chat .chat-fab, body.has-slip .chat-fab { display: none; }
 .pdf-banner { display: block; text-decoration: none; color: inherit; margin: 6px 0 10px; border: 1px solid var(--brand); }
 .new-dot { position: absolute; top: 4px; left: 58%; width: 10px; height: 10px; border-radius: 50%; background: var(--brand); border: 2px solid #fff; }
 .mc-legs { margin: 4px 0 2px; } .mc-leg { font-size: 14px; margin: 2px 0; } .mc-leg.lost { color: var(--brand); } .mc-leg.won { color: #0a8f4e; }
+#msearch { background: var(--card2); border: 1px solid transparent; border-radius: 12px; padding: 12px; outline: none; }
+#msearch:focus { border-color: var(--navy); background: #fff; }

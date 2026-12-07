@@ -14,32 +14,42 @@ export const PDF_STAKE = 1000;           // mise fictive de l'historique (F CFA)
 
 export const dayKey = (t) => new Date(t).toISOString().slice(0, 10);
 
-/** Meilleur pari d'un match : le plus probable parmi double chance, BTTS, plus/moins de buts, cote >= 1,25. */
-export function bestLeg(e) {
-  const all = computeMarkets(e.pred, e.fixture.odds || {});
-  const opts = all.filter(m => RECOUPON_MARKETS.includes(m.id) && favSideOk(m.id, all))
-    .map(m => ({ m, ...bookOdds(m) })).filter(o => o.odds >= PDF_MIN_ODDS).sort((a, b) => b.m.p - a.m.p);
-  const o = opts[0];
-  if (!o) return null;
-  return { key: e.key, league: e.league, home: e.fixture.home, away: e.fixture.away, date: e.fixture.date, marketId: o.m.id, label: o.m.label, p: o.m.p, odds: Math.round(o.odds * 100) / 100, estimated: !!o.estimated };
+/** « Pas de nul » seulement sur un match ouvert : au moins 2,6 buts attendus et moins de 8 % de 0-0
+ * (sur un match ferme, le nul est le grand risque : 0-0 Ceuta - Albacete le 6/12). */
+export function twelveOk(pred) {
+  const g = (pred?.lh || 0) + (pred?.la || 0), z = pred?.matrix?.[0]?.[0] ?? 1;
+  return g >= 2.6 && z < 0.08;
 }
+export const PDF_MAX_12 = 1;   // au plus 1 « pas de nul » par coupon : pas 3 fois le meme risque (le nul)
+
+/** Paris possibles d'un match, du plus probable au moins probable (cote >= 1,25, chance >= 70 %). */
+export function legOptions(e) {
+  const all = computeMarkets(e.pred, e.fixture.odds || {});
+  return all.filter(m => RECOUPON_MARKETS.includes(m.id) && favSideOk(m.id, all) && (m.id !== '12' || twelveOk(e.pred)))
+    .map(m => ({ m, ...bookOdds(m) })).filter(o => o.odds >= PDF_MIN_ODDS && o.m.p >= PDF_MIN_P).sort((a, b) => b.m.p - a.m.p)
+    .map(o => ({ key: e.key, league: e.league, home: e.fixture.home, away: e.fixture.away, date: e.fixture.date, marketId: o.m.id, label: o.m.label, p: o.m.p, odds: Math.round(o.odds * 100) / 100, estimated: !!o.estimated }));
+}
+export const bestLeg = (e) => legOptions(e)[0] || null;
 
 /** Coupon du jour à partir des matchs à venir. Renvoie { day, none: true } s'il n'y a pas 3 matchs assez sûrs. */
 export function buildPdfCoupon(entries, now = Date.now()) {
   const day = dayKey(now), end = Date.parse(day + 'T23:59:59Z');
-  const legs = entries
+  const opts = entries
     .filter(e => !e.pred?.sport && e.fixture.date > now + PDF_LEAD && e.fixture.date <= end)
-    .map(bestLeg).filter(l => l && l.p >= PDF_MIN_P)
-    .sort((a, b) => b.p - a.p);
+    .map(legOptions).filter(o => o.length)
+    .sort((a, b) => b[0].p - a[0].p);
   const seen = new Set(), pick = [];
-  for (const l of legs) {
-    const k = l.home + '|' + l.away;
+  let n12 = 0;
+  for (const o of opts) {
+    const k = o[0].home + '|' + o[0].away;
     if (seen.has(k)) continue;
-    seen.add(k); pick.push(l);
+    const l = o.find(x => x.marketId !== '12' || n12 < PDF_MAX_12);
+    if (!l) continue;
+    seen.add(k); pick.push(l); if (l.marketId === '12') n12++;
     if (pick.length === PDF_LEGS) break;
   }
   const createdAt = new Date(now).toISOString();
-  if (pick.length < PDF_LEGS) return { day, createdAt, none: true, candidates: legs.length };
+  if (pick.length < PDF_LEGS) return { day, createdAt, none: true, candidates: opts.length };
   pick.sort((a, b) => a.date - b.date);
   const odds = Math.round(pick.reduce((x, l) => x * l.odds, 1) * 100) / 100;
   const p = pick.reduce((x, l) => x * l.p, 1);
