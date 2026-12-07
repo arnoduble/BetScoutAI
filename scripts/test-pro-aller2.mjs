@@ -20,7 +20,7 @@ for (const lid of COMPS) for (const s of SEASONS) {
 }
 all.sort((x, y) => x.ts - y.ts);
 // role de chaque match : 'leg2' (retour, avec l'ecart de l'aller), sinon match « neutre »
-const ko = all.filter(m => !/group|league stage|regular|qualif/i.test(m.round));
+const ko = all.filter(m => !/group|league stage|regular/i.test(m.round)); // tours de qualification compris (aller-retour)
 const pairs = {};
 for (const m of ko) (pairs[[m.h, m.a].sort().join('-') + '|' + m.round + '|' + m.season + '|' + m.comp] ||= []).push(m);
 const lead = new Map();
@@ -57,6 +57,6 @@ for (const [lab, f] of groups) {
   console.log(`${lab} [${l.length}] : victoire domicile ${s('w', r => r.hg > r.ag)} | nul ${s('dr', r => r.hg === r.ag)} ±${se(0.22)} | buts ${s('g', r => r.hg + r.ag)} | + de 2,5 ${s('o25', r => r.hg + r.ag > 2)}`);
 }
 // controle : les matchs aller doivent coller aux attendus (sinon l'Elo est mal calibre)
-const legs1 = usable.filter(r => r.lead == null && !/group|league stage|regular|qualif/i.test(r.round) && ref[bin(r.d)]);
+const legs1 = usable.filter(r => r.lead == null && !/group|league stage|regular/i.test(r.round) && ref[bin(r.d)]);
 const ctl = (k, real) => `${(legs1.reduce((x, r) => x + real(r), 0) / legs1.length * 100).toFixed(1)} % (attendu ${(legs1.reduce((x, r) => x + expOf(r, k), 0) / legs1.length * 100).toFixed(1)})`;
 console.log(`CONTRÔLE matchs aller [${legs1.length}] : victoire domicile ${ctl('w', r => r.hg > r.ag)} | nul ${ctl('dr', r => r.hg === r.ag)}`);
