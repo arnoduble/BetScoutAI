@@ -60,13 +60,15 @@ async function dayResults(env, date) {
   const r = await fetch(`https://v3.football.api-sports.io/fixtures?date=${date}&status=FT-AET-PEN`, { headers: { 'x-apisports-key': env.APISPORTS_KEY } });
   if (!r.ok) throw new Error(`HTTP ${r.status}`);
   const j = await r.json();
+  const errs = j.errors && (Array.isArray(j.errors) ? j.errors.length : Object.keys(j.errors).length);
+  if (errs) throw new Error('api ' + JSON.stringify(j.errors).slice(0, 120));
   const matches = (j.response || []).filter(x => LIVE_LEAGUES[x.league?.id]).map(x => {
     const ft = x.score?.fulltime || {}, ht = x.score?.halftime || {};
     return { code: LIVE_LEAGUES[x.league.id], date: (x.fixture?.timestamp || 0) * 1000, home: x.teams?.home?.name, away: x.teams?.away?.name,
       hg: ft.home ?? x.goals?.home, ag: ft.away ?? x.goals?.away, hthg: ht.home ?? null, htag: ht.away ?? null };
   }).filter(x => x.home && Number.isFinite(x.hg) && Number.isFinite(x.ag));
   const body = JSON.stringify({ date, matches });
-  resMemo.set(date, { t: Date.now(), body });
+  if (matches.length) resMemo.set(date, { t: Date.now(), body });
   return body;
 }
 
@@ -180,7 +182,7 @@ export default {
       if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return json({ error: 'date', matches: [] }, 400, h);
       if (!env.APISPORTS_KEY) return json({ error: 'config', matches: [] }, 200, h);
       try { return new Response(await dayResults(env, date), { status: 200, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'max-age=300', ...h } }); }
-      catch { return json({ error: 'results', matches: [] }, 200, h); }
+      catch (e) { return json({ error: 'results: ' + String(e?.message || e).slice(0, 150), matches: [] }, 200, h); }
     }
     if (request.method === 'GET' && url.pathname === '/live') {
       if (origin && !ALLOWED_ORIGINS.some(o => origin === o || origin.startsWith(o + ':'))) return json({ error: 'origin' }, 403, h);

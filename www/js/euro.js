@@ -38,13 +38,24 @@ const ALIAS = {
   'buyuksehyr': 'istanbul basaksehir', 'basaksehir': 'istanbul basaksehir', 'oud heverlee leuven': 'oh leuven',
   'sheffield weds': 'sheffield wednesday', 'sheffield united': 'sheffield united', 'wolves': 'wolves',
   'nottingham forest': 'nottingham forest', 'betis': 'real betis', 'sociedad': 'real sociedad', 'vallecano': 'rayo vallecano',
+  // noms football-data.co.uk <-> API-Football (audit du 07/12/2026 sur 31 championnats)
+  'sheffield utd': 'sheffield united', 'peterboro': 'peterborough', 'bristol rvs': 'bristol rovers', 'raith rvs': 'raith rovers',
+  'sp gijon': 'sporting gijon', 'sociedad b': 'real sociedad ii', 'celta b': 'celta vigo ii', 'hamburger': 'hamburg', 'karlsruher': 'karlsruhe',
+  'stade brestois 29': 'brest', 'stade brestois': 'brest', 'brestois 29': 'brest', 'vitoria': 'guimaraes', 'vitoria guimaraes': 'guimaraes',
+  'inverness c': 'inverness', 'inverness ct': 'inverness', 'inverness caledonian thistle': 'inverness', 'queen s park': 'queens park',
+  'wsg wattens': 'tirol', 'wsg tirol': 'tirol', 'a lustenau': 'austria lustenau', 'blau weiss linz': 'bw linz', 'bruk bet termalica': 'termalica', 'termalica b b': 'termalica',
+  'u cluj': 'universitatea cluj', 'din bucuresti': 'dinamo bucuresti', 'sepsi sf gheorghe': 'sepsi', 'sepsi osk sfantu gheorghe': 'sepsi', 'sepsi osk': 'sepsi',
+  'ham kam': 'hamkam', 'djurgardens': 'djurgarden', 'athletico pr': 'athletico paranaense', 'atletico paranaense': 'athletico paranaense',
+  'ind rivadavia': 'independiente rivadavia', 'independ rivadavia': 'independiente rivadavia', 'gimnasia m': 'gimnasia mendoza',
+  'atl tucuman': 'atletico tucuman', 'dep riestra': 'deportivo riestra', 'atl san luis': 'atletico san luis', 'unam pumas': 'pumas', 'u n a m pumas': 'pumas',
+  'atlanta utd': 'atlanta united',
 };
 const STOP = new Set(['fc', 'cf', 'ac', 'afc', 'sc', 'fk', 'sk', 'bk', 'as', 'ss', 'ssc', 'us', 'rc', 'cd', 'ud', 'sv', 'vfb', 'vfl',
   'tsg', 'club', 'calcio', 'de', 'the', 'kv', 'krc', 'osc', 'ogc', 'aj', 'rcd', 'sd', 'ca', 'if', 'aif', 'ff', '1', '1899', '1901', '1907', '1909', '04', '05', '96']);
 
 export function canon(name) {
   let n = String(name).toLowerCase()
-    .replace(/æ/g, 'ae').replace(/ø/g, 'o').replace(/å/g, 'a').replace(/ß/g, 'ss')
+    .replace(/æ/g, 'ae').replace(/ø/g, 'o').replace(/å/g, 'a').replace(/ß/g, 'ss').replace(/ı/g, 'i').replace(/ł/g, 'l').replace(/đ/g, 'd')
     .normalize('NFD').replace(/[̀-ͯ]/g, '')
     .replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
   if (ALIAS[n]) return ALIAS[n];

@@ -3037,9 +3037,29 @@ const PDF_PROOF = 'https://github.com/arnoduble/BetScoutAI/commits/pdf-history';
 async function loadPdfHistory(file = 'pdf-history.json') {
   const urls = isNativeApp() ? [PDF_URL.replace('pdf-history.json', file)] : ['data/' + file, PDF_URL.replace('pdf-history.json', file)];
   for (const u of urls) {
-    try { const r = await fetch(u + '?t=' + Math.floor(Date.now() / 300000), { cache: 'no-store' }); if (r.ok) return await r.json(); } catch { /* source suivante */ }
+    try { const r = await fetch(u + '?t=' + Math.floor(Date.now() / 300000), { cache: 'no-store' }); if (r.ok) { const h = await r.json(); await liveSettleHist(h); return h; } } catch { /* source suivante */ }
   }
   throw new Error('historique indisponible');
+}
+// Coupons publics : resultat affiche des la fin du match, sans attendre le passage du serveur (toutes les 3 h)
+const apiDayMemo = new Map();
+async function apiDayResults(d) {
+  const m = apiDayMemo.get(d); if (m && Date.now() - m.t < 300000) return m.list;
+  if (!(await loadRelay())) return [];
+  try { const j = await (await fetch(`${relayUrl}/results?date=${d}`, { cache: 'no-store' })).json(); const list = j.matches || []; if (list.length) apiDayMemo.set(d, { t: Date.now(), list }); return list; } catch { return []; }
+}
+async function liveSettleHist(hist) {
+  if (!Array.isArray(hist)) return;
+  const coupons = hist.flatMap(h => h.coupons || [h]).filter(c => c && Array.isArray(c.legs));
+  const legs = coupons.flatMap(c => c.legs).filter(l => !l.status && Date.now() - l.date > FINISHED_AFTER && Date.now() - l.date < 5 * DAY);
+  if (!legs.length) return;
+  const res = (await Promise.all([...new Set(legs.map(l => new Date(l.date).toISOString().slice(0, 10)))].map(apiDayResults))).flat();
+  for (const l of legs) {
+    const r = res.find(m => m.code === l.league && sameClub(m.home, l.home) && sameClub(m.away, l.away) && Math.abs(m.date - l.date) < 2 * DAY);
+    const st = r && settle(l.marketId, r);
+    if (st) { l.status = st; l.score = [r.hg, r.ag]; }
+  }
+  for (const c of coupons) if (c.legs.some(l => l.status)) c.status = couponStatus(c);
 }
 const isNativeApp = () => !!window.Capacitor?.isNativePlatform?.();
 const PDF_ST = { won: ['✅', 'Gagné'], lost: ['❌', 'Perdu'], void: ['↩️', 'Remboursé'], pending: ['⏳', 'En cours'] };

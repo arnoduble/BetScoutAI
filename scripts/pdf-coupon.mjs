@@ -110,6 +110,13 @@ try {
       try { const j = await (await fetch(`${RELAY}/results?date=${d}`, { signal: AbortSignal.timeout(20000) })).json(); apiRes.push(...(j.matches || [])); if (j.error) console.log(`API-Football ${d} : ${j.error}`); }
       catch (e) { console.log(`API-Football ${d} : indisponible (${e.message})`); }
     }
+    if (process.env.APISPORTS_KEY) for (const d of [...new Set(legs.map(l => new Date(l.date).toISOString().slice(0, 10)))]) {
+      try {
+        const j = await (await fetch(`https://v3.football.api-sports.io/fixtures?date=${d}&status=FT-AET-PEN`, { headers: { 'x-apisports-key': process.env.APISPORTS_KEY }, signal: AbortSignal.timeout(20000) })).json();
+        for (const x of j.response || []) { const ft = x.score?.fulltime || {}, ht = x.score?.halftime || {};
+          if (Number.isFinite(ft.home) && Number.isFinite(ft.away)) apiRes.push({ code: null, date: x.fixture.timestamp * 1000, home: x.teams.home.name, away: x.teams.away.name, hg: ft.home, ag: ft.away, hthg: ht.home ?? null, htag: ht.away ?? null }); }
+      } catch (e) { console.log(`API-Football direct ${d} : ${e.message}`); }
+    }
     console.log(`API-Football : ${apiRes.length} résultat(s) lus.`);
     const done = await page.evaluate(([s, res]) => window.__pdfSettle(s, res), [legs.map(l => ({ league: l.league, home: l.home, away: l.away, date: l.date, marketId: l.marketId })), apiRes]);
     done.forEach((d, i) => { if (d.status) { legs[i].status = d.status; legs[i].score = d.score; changed = true; } });
