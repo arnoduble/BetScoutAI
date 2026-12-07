@@ -6,7 +6,7 @@ export const TRIAL_DAYS = 3;
 export const FREE = { pronos: 3, duble: 5, creatorMax: 5, scorers: 3 };
 export const PLANS = [
   { id: '3', days: 3, label: '3 jours', price: 500 },
-  { id: '7', days: 7, label: '1 semaine', price: 1000 },
+  { id: '7', days: 7, label: '1 semaine', price: 700 },
   { id: '30', days: 30, label: '1 mois', price: 2000, best: true },
 ];
 export const PAY_METHODS = [

@@ -108,7 +108,7 @@ const ADMIN_HTML = `<!doctype html><html lang="fr"><head><meta charset="utf-8"><
 <body><h1>💎 BetBot : créer un code Premium</h1><p class="m">Réservé au vendeur. Le code ne marche que sur l'appareil indiqué.</p>
 <label>Mot de passe vendeur</label><input id="pw" type="password" autocomplete="current-password">
 <label>Identifiant de l'appareil du client (6 caractères)</label><input id="dev" maxlength="6" autocapitalize="characters" placeholder="ex. K7Q3FA">
-<label>Durée</label><select id="days"><option value="3">3 jours (500 F ou parrainage)</option><option value="7">1 semaine (1 000 F)</option><option value="30" selected>1 mois (2 000 F)</option></select>
+<label>Durée</label><select id="days"><option value="3">3 jours (500 F ou parrainage)</option><option value="7">1 semaine (700 F)</option><option value="30" selected>1 mois (2 000 F)</option></select>
 <button id="go">Créer le code</button><div id="out"></div><p class="m" id="msg"></p>
 <script>
 document.getElementById('go').onclick=async()=>{const o=document.getElementById('out'),m=document.getElementById('msg');o.textContent='…';m.textContent='';
