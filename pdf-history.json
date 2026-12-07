@@ -79,7 +79,12 @@
     "label": "Rennes ou Brest (pas de nul)",
     "p": 0.7562886704490965,
     "odds": 1.26,
-    "estimated": false
+    "estimated": false,
+    "status": "won",
+    "score": [
+     4,
+     3
+    ]
    },
    {
     "key": "SP2|Ceuta|Albacete|2026-12-06",
@@ -108,7 +113,12 @@
     "label": "Estoril ou Guimaraes (pas de nul)",
     "p": 0.754717146468647,
     "odds": 1.26,
-    "estimated": false
+    "estimated": false,
+    "status": "lost",
+    "score": [
+     0,
+     0
+    ]
    }
   ],
   "odds": 1.98,

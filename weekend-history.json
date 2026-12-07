@@ -329,7 +329,12 @@
       "label": "Victoire Rennes",
       "p": 0.4863624942711709,
       "odds": 2,
-      "estimated": false
+      "estimated": false,
+      "status": "won",
+      "score": [
+       4,
+       3
+      ]
      },
      {
       "key": "USA|Charlotte|FC Cincinnati|2026-12-06",
@@ -368,7 +373,7 @@
     ],
     "odds": 73.03,
     "p": 0.011172615440120897,
-    "status": "pending"
+    "status": "won"
    }
   ]
  }
