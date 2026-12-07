@@ -1,2 +1,1 @@
-⚖️ Nouvelle rubrique « IA contre bookmaker » dans Top IA : les matchs en désaccord et qui a raison.
-🔎 Noms en français reconnus (Naples, Séville, Munich...) et fautes de frappe tolérées.
+🔒 Match fermé / 🔓 Match ouvert sur chaque match (test sur 40 701 matchs). Plus de victoire sèche sur un match fermé dans les coupons de l'IA.

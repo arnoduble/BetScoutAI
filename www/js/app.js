@@ -16,6 +16,7 @@ import { buildWeekendCoupons, weekendStats, WE_STAKE } from './weekend.js';
 import { ruleFor, regleCoupons } from './regle.js';
 import { APP_BUILD } from './version.js';
 import { firstLeg, retourInfo, adjustModel } from './retour.js';
+import { matchType } from './ouverture.js';
 import { journalSnapshot } from './journal.js';
 import { bestEvents, EVENT_FAMS, shotModel, expectedShots, SHOT_LEAGUES } from './event.js';
 import * as PREM from './premium.js';
@@ -384,6 +385,7 @@ function renderFixtures(L) {
       ${(() => { const t = sp === 'foot' ? trapInfo(L, f, p) : null; return t ? `<div class="small center" style="margin-top:6px;color:${t.level > 1 ? 'var(--red)' : 'var(--amber)'};font-weight:700">⚠️ Match piège : ${esc(t.reasons[0].split(' : ')[0].split('.')[0])}</div>` : ''; })()}
       ${(() => { const b = sp === 'foot' ? bttsRule(p) : null; return b?.ok ? `<div class="small center" style="margin-top:6px;color:var(--accent)">💡 BTTS Oui ${pct(b.pB)} plus sûr que la victoire de ${esc(short(b.fav))} (${pct(b.pFav)})</div>` : ''; })()}
       ${(() => { const inj = sp === 'foot' ? injuriesFor(L, f) : null; const nh = inj?.home.filter(x => x.t === 'A').length || 0, na = inj?.away.filter(x => x.t === 'A').length || 0; return nh + na >= 2 ? `<div class="small center" style="margin-top:6px;color:var(--amber)">🚑 Absents : ${esc(short(f.home))} ${nh} · ${esc(short(f.away))} ${na}</div>` : ''; })()}
+      ${(() => { const mt = sp === 'foot' ? matchType(p, f.odds || {}) : null; return mt ? `<div class="small center" style="margin-top:6px"><span class="disagree-flag">${mt.type === 'ferme' ? `🔒 Match fermé · nul ${pct(mt.pD)}` : `🔓 Match ouvert · +2,5 buts ${pct(mt.pO)}`}</span></div>` : ''; })()}
       ${p.retour ? `<div class="small center" style="margin-top:6px"><span class="disagree-flag">🔁 Retour · aller : ${esc(short(f.away))} ${p.retour.hg}-${p.retour.ag} ${esc(short(f.home))}${p.retour.effect ? ' · ' + esc(p.retour.effect.txt.split(' (')[0]) : ''}</span></div>` : ''}
       ${(() => { const dg = sp === 'foot' ? disagreement(p) : null; return dg ? `<div class="small center" style="margin-top:6px"><span class="disagree-flag">⚖️ IA ≠ bookmaker sur « ${dg.side === 'N' ? 'Nul' : esc(short(dg.side === '1' ? f.home : f.away))} » : ${pct(dg.ia[{ '1': 'h', N: 'd', '2': 'a' }[dg.side]])} contre ${pct(dg.bk[{ '1': 'h', N: 'd', '2': 'a' }[dg.side]])}</span></div>` : ''; })()}
       ${sp === 'foot' && p.final?.d >= 0.28 ? `<div class="small center" style="margin-top:6px"><span class="draw-flag">🟰 Fort risque de match nul : ${pct(p.final.d)}</span></div>` : ''}
@@ -612,7 +614,7 @@ function renderSimpleDetail(L, f) {
     ${!p.known ? '<div class="warn mt">Peu de matchs connus pour un des deux : prédiction moins fiable.</div>' : ''}
     ${inCoupon ? `<div class="small mt center">🎫 Dans ton coupon : <b>${esc(inCoupon.label)}</b></div>` : ''}
   </div>
-  ${!p.sport ? renderRetour(f, p) + renderDisagree(f, p) + renderBestEvent(L, f, p) : ''}
+  ${!p.sport ? renderOuverture(f, p) + renderRetour(f, p) + renderDisagree(f, p) + renderBestEvent(L, f, p) : ''}
   ${values.length ? `<h3>💰 Value bets détectés</h3><div class="card">${values.map(m => mkRow(m, inCoupon)).join('')}</div>` : ''}
   <h3>Probabilités par source</h3>
   <div class="card"><table><tr><th class="l">Source</th><th>${esc(short(f.home))}</th><th>${esc(short(f.away))}</th></tr>
@@ -709,7 +711,7 @@ function renderDetail(L, f) {
     ${inCoupon ? `<div class="small mt center">🎫 Dans ton coupon : <b>${esc(inCoupon.label)}</b></div>` : ''}
   </div>
 
-  ${!p.sport ? renderRetour(f, p) + renderDisagree(f, p) + renderBestEvent(L, f, p) : ''}
+  ${!p.sport ? renderOuverture(f, p) + renderRetour(f, p) + renderDisagree(f, p) + renderBestEvent(L, f, p) : ''}
   ${values.length ? `<h3>💰 Value bets détectés</h3><div class="card">${values.map(m => mkRow(m, inCoupon)).join('')}</div>` : ''}
 
   <div class="lineup-done" hidden></div>${renderInjuries(L, f)}${renderScorers(L, f, p)}${renderLineup(L, f)}
@@ -781,6 +783,19 @@ function bindOddsButtons(root, L) {
   });
 }
 
+// Match ferme / ouvert sur la page du match
+function renderOuverture(f, p) {
+  const mt = matchType(p, f.odds || {});
+  if (!mt) return '';
+  const z = mt.p00 != null ? ` · 0-0 ${pct(mt.p00)}` : '';
+  return mt.type === 'ferme'
+    ? `<h3>🔒 Match fermé</h3><div class="card"><div>Peu de buts attendus : +2,5 buts ${pct(mt.pO)} · nul ${pct(mt.pD)}${z}</div>
+      <div class="small" style="margin-top:6px">📊 Sur 5 044 matchs de ce type (2019-2026) : 2,2 buts par match, 12 % de 0-0 et <b>33,5 % de nuls alors que les cotes en annonçaient 31,3 %</b>. Le nul y est sous-estimé.</div>
+      <div class="small" style="margin-top:6px">👉 Pas de victoire sèche ici : plutôt la double chance du favori ou moins de 3,5 buts. Les coupons de l'IA appliquent cette règle.</div></div>`
+    : `<h3>🔓 Match ouvert</h3><div class="card"><div>Beaucoup de buts attendus : +2,5 buts ${pct(mt.pO)} · nul ${pct(mt.pD)}${z}</div>
+      <div class="small" style="margin-top:6px">📊 Sur 4 848 matchs de ce type (2019-2026) : 3,3 à 3,6 buts par match, 2 à 4 % de 0-0, 14 à 21 % de nuls.</div>
+      <div class="small" style="margin-top:6px">👉 Bon terrain pour « pas de nul » et « plus de buts ». Attention : « les 2 marquent » ne dépasse pas ~57 % même ici, souvent une seule équipe marque beaucoup.</div></div>`;
+}
 // Match retour : score de l'aller et effet mesure
 function renderRetour(f, p) {
   const r = p.retour;

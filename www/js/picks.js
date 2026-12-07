@@ -1,5 +1,6 @@
 // Sélection automatique : paris les plus sûrs, value bets, coupons IA.
 import { computeMarkets, expectedValue, confidence } from './markets.js';
+import { isClosed } from './ouverture.js';
 
 // marchés retenus pour les coupons (les plus lisibles / disponibles partout)
 const COUPON_MARKETS = ['1', '2', '1X', 'X2', '12', 'O1.5', 'O2.5', 'U2.5', 'U3.5', 'U4.5', 'BTTS_Y', 'BTTS_N', 'H_O0.5', 'A_O0.5', 'DNB1', 'DNB2', 'HT_O0.5',
@@ -29,9 +30,12 @@ export function candidates(entries) {
   const out = [];
   for (const e of entries) {
     const mks = computeMarkets(e.pred, e.fixture.odds || {});
+    const closed = isClosed(e.pred, e.fixture.odds || {});
     for (const mk of mks) {
       // match piege : pas de pari sur la victoire du favori (les paris sur les buts restent)
       if (e.trap && favMarket(mk.id, e.trap.favH)) continue;
+      // match ferme (le nul y est sous-estime) : pas de victoire seche
+      if ((mk.id === '1' || mk.id === '2') && closed) continue;
       const { odds, estimated } = bookOdds(mk);
       out.push({ ...e, market: mk, odds, estimated, ev: expectedValue(mk.p, odds) });
     }
