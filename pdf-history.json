@@ -139,7 +139,12 @@
     "label": "Dinamo Bucuresti ou Otelul (pas de nul)",
     "p": 0.799120604596842,
     "odds": 1.17,
-    "estimated": false
+    "estimated": false,
+    "status": "won",
+    "score": [
+     3,
+     0
+    ]
    },
    {
     "key": "I1|Fiorentina|Cagliari|2026-12-07",
@@ -151,12 +156,17 @@
     "label": "Fiorentina ou nul",
     "p": 0.7954166025929417,
     "odds": 1.16,
-    "estimated": false
+    "estimated": false,
+    "status": "won",
+    "score": [
+     3,
+     1
+    ]
    }
   ],
   "odds": 1.36,
   "p": 0.6356337963704375,
-  "status": "pending",
+  "status": "won",
   "formula": "cote ~1,40, matchs sans surprise"
  }
 ]
