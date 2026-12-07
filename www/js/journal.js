@@ -21,7 +21,7 @@ export function journalSnapshot(entries, now = Date.now(), evFn = null, mcFn = n
     const mc = mcFn ? mcFn(e) : null;
     const md = e.pred.model, mk = e.pred.market;
     const ia = md && mk?.h > 0 ? { m: [r3(md.h), r3(md.d), r3(md.a)], b: [r3(mk.h), r3(mk.d), r3(mk.a)] } : {};
-    return { k: e.key, lg: e.league, h: e.fixture.home, a: e.fixture.away, t: e.fixture.date, p: [r3(h), r3(d), r3(a)], at: now, ...ia, ...(ev ? { ev: { id: ev.id, f: ev.fam, l: ev.label, p: r3(ev.p), o: Math.round(ev.odds * 100) / 100 } } : {}), ...(mc ? { mc } : {}) };
+    return { k: e.key, lg: e.league, h: e.fixture.home, a: e.fixture.away, t: e.fixture.date, p: [r3(h), r3(d), r3(a)], at: now, ...ia, ...(e.pred.retour ? { rl: e.pred.retour.lead } : {}), ...(ev ? { ev: { id: ev.id, f: ev.fam, l: ev.label, p: r3(ev.p), o: Math.round(ev.odds * 100) / 100 } } : {}), ...(mc ? { mc } : {}) };
   });
 }
 

@@ -15,6 +15,7 @@ import { buildPdfCoupon, pdfStats, couponStatus, paidOdds, PDF_STAKE, PDF_LEGS, 
 import { buildWeekendCoupons, weekendStats, WE_STAKE } from './weekend.js';
 import { ruleFor, regleCoupons } from './regle.js';
 import { APP_BUILD } from './version.js';
+import { firstLeg, retourInfo, adjustModel } from './retour.js';
 import { journalSnapshot } from './journal.js';
 import { bestEvents, EVENT_FAMS, shotModel, expectedShots, SHOT_LEAGUES } from './event.js';
 import * as PREM from './premium.js';
@@ -188,7 +189,10 @@ function predictFixture(L, f) {
     const inj = injuriesFor(L, f);
     if (inj && (inj.freshH || inj.freshA)) model = lineupAdjust(model, f.home, f.away, Math.min(0.6, INJ_EFFECT * inj.freshH), Math.min(0.6, INJ_EFFECT * inj.freshA), 1);
   }
-  return predict(model, f.home, f.away, { eloWeight: s.eloWeight, marketWeight: s.marketWeight, odds, neutral: f.neutral });
+  const pr = predict(model, f.home, f.away, { eloWeight: s.eloWeight, marketWeight: s.marketWeight, odds, neutral: f.neutral });
+  // coupes : match retour -> effet du score de l'aller sur l'IA seule (le pronostic final reste celui des cotes)
+  if (L.cup && L.data?.results) { const info = retourInfo(firstLeg(L.data.results, f)); if (info) { pr.retour = info; pr.model = adjustModel(pr.model, info); } }
+  return pr;
 }
 
 function refitAll() {
@@ -380,6 +384,7 @@ function renderFixtures(L) {
       ${(() => { const t = sp === 'foot' ? trapInfo(L, f, p) : null; return t ? `<div class="small center" style="margin-top:6px;color:${t.level > 1 ? 'var(--red)' : 'var(--amber)'};font-weight:700">⚠️ Match piège : ${esc(t.reasons[0].split(' : ')[0].split('.')[0])}</div>` : ''; })()}
       ${(() => { const b = sp === 'foot' ? bttsRule(p) : null; return b?.ok ? `<div class="small center" style="margin-top:6px;color:var(--accent)">💡 BTTS Oui ${pct(b.pB)} plus sûr que la victoire de ${esc(short(b.fav))} (${pct(b.pFav)})</div>` : ''; })()}
       ${(() => { const inj = sp === 'foot' ? injuriesFor(L, f) : null; const nh = inj?.home.filter(x => x.t === 'A').length || 0, na = inj?.away.filter(x => x.t === 'A').length || 0; return nh + na >= 2 ? `<div class="small center" style="margin-top:6px;color:var(--amber)">🚑 Absents : ${esc(short(f.home))} ${nh} · ${esc(short(f.away))} ${na}</div>` : ''; })()}
+      ${p.retour ? `<div class="small center" style="margin-top:6px"><span class="disagree-flag">🔁 Retour · aller : ${esc(short(f.away))} ${p.retour.hg}-${p.retour.ag} ${esc(short(f.home))}${p.retour.effect ? ' · ' + esc(p.retour.effect.txt.split(' (')[0]) : ''}</span></div>` : ''}
       ${(() => { const dg = sp === 'foot' ? disagreement(p) : null; return dg ? `<div class="small center" style="margin-top:6px"><span class="disagree-flag">⚖️ IA ≠ bookmaker sur « ${dg.side === 'N' ? 'Nul' : esc(short(dg.side === '1' ? f.home : f.away))} » : ${pct(dg.ia[{ '1': 'h', N: 'd', '2': 'a' }[dg.side]])} contre ${pct(dg.bk[{ '1': 'h', N: 'd', '2': 'a' }[dg.side]])}</span></div>` : ''; })()}
       ${sp === 'foot' && p.final?.d >= 0.28 ? `<div class="small center" style="margin-top:6px"><span class="draw-flag">🟰 Fort risque de match nul : ${pct(p.final.d)}</span></div>` : ''}
       ${sp === 'foot' && p.matrix?.[0]?.[0] >= 0.1 ? `<div class="small center" style="margin-top:6px;color:var(--red)">⚠️ Match fermé : risque de 0-0 ${pct(p.matrix[0][0])}</div>` : ''}
@@ -607,7 +612,7 @@ function renderSimpleDetail(L, f) {
     ${!p.known ? '<div class="warn mt">Peu de matchs connus pour un des deux : prédiction moins fiable.</div>' : ''}
     ${inCoupon ? `<div class="small mt center">🎫 Dans ton coupon : <b>${esc(inCoupon.label)}</b></div>` : ''}
   </div>
-  ${!p.sport ? renderDisagree(f, p) + renderBestEvent(L, f, p) : ''}
+  ${!p.sport ? renderRetour(f, p) + renderDisagree(f, p) + renderBestEvent(L, f, p) : ''}
   ${values.length ? `<h3>💰 Value bets détectés</h3><div class="card">${values.map(m => mkRow(m, inCoupon)).join('')}</div>` : ''}
   <h3>Probabilités par source</h3>
   <div class="card"><table><tr><th class="l">Source</th><th>${esc(short(f.home))}</th><th>${esc(short(f.away))}</th></tr>
@@ -704,7 +709,7 @@ function renderDetail(L, f) {
     ${inCoupon ? `<div class="small mt center">🎫 Dans ton coupon : <b>${esc(inCoupon.label)}</b></div>` : ''}
   </div>
 
-  ${!p.sport ? renderDisagree(f, p) + renderBestEvent(L, f, p) : ''}
+  ${!p.sport ? renderRetour(f, p) + renderDisagree(f, p) + renderBestEvent(L, f, p) : ''}
   ${values.length ? `<h3>💰 Value bets détectés</h3><div class="card">${values.map(m => mkRow(m, inCoupon)).join('')}</div>` : ''}
 
   <div class="lineup-done" hidden></div>${renderInjuries(L, f)}${renderScorers(L, f, p)}${renderLineup(L, f)}
@@ -776,6 +781,15 @@ function bindOddsButtons(root, L) {
   });
 }
 
+// Match retour : score de l'aller et effet mesure
+function renderRetour(f, p) {
+  const r = p.retour;
+  if (!r) return '';
+  return `<h3>🔁 Match retour</h3><div class="card"><div>Match aller (${esc(dayLabel(r.date))}) : <b>${esc(f.away)} ${r.hg} - ${r.ag} ${esc(f.home)}</b></div>
+    <div class="small" style="margin-top:4px">${esc(f.home)} reçoit et ${esc(r.sit)}.</div>
+    ${r.effect ? `<div class="small" style="margin-top:6px">📊 Dans cette situation, l'équipe qui reçoit ${esc(r.effect.txt)}. L'IA seule en tient compte ; si le bookmaker non, le badge ⚖️ s'allume.</div>`
+      : `<div class="small muted" style="margin-top:6px">Dans cette situation, notre test n'a pas trouvé d'effet net du score de l'aller : pas de correction.</div>`}</div>`;
+}
 // Desaccord IA / bookmaker sur la page du match
 function renderDisagree(f, p) {
   const dg = disagreement(p);
