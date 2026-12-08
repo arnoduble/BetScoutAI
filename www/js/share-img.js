@@ -56,7 +56,7 @@ export async function couponImage(coupon, { logo = 'icons/icon-192.png', site = 
     const s = ST[l.status]; ctx.beginPath(); ctx.arc(PAD + 38, y, 20, 0, 7);
     if (s) { ctx.fillStyle = s[1]; ctx.fill(); ctx.fillStyle = '#fff'; ctx.font = F('900', 26); ctx.textAlign = 'center'; ctx.fillText(s[0], PAD + 38, y + 1); ctx.textAlign = 'left'; }
     else { ctx.strokeStyle = GREY; ctx.lineWidth = 3; ctx.stroke(); }
-    ctx.fillStyle = l.status === 'lost' ? RED : GREEN; ctx.font = F('800', 40);
+    ctx.fillStyle = l.status === 'lost' ? RED : l.status === 'won' ? GREEN : INK; ctx.font = F('800', 40); // vert seulement quand c'est gagne
     ctx.fillText(fit(ctx, l.label, W - 2 * PAD - 300), PAD + 80, y);
     ctx.fillStyle = INK; ctx.font = F('800', 44); ctx.textAlign = 'right'; ctx.fillText((l.estimated ? '~' : '') + fmtO(l.odds), W - PAD - 20, y); ctx.textAlign = 'left';
     if (l.legs?.length) for (const g of l.legs) { y += 56; ctx.fillStyle = GREY; ctx.font = F('600', 32); ctx.fillText(fit(ctx, '• ' + (g.label || g.marketId), W - 2 * PAD - 200), PAD + 100, y); }

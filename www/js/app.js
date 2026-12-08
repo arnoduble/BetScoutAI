@@ -3599,6 +3599,36 @@ const scorerCol = (goals, side) => {
   return Object.entries(by).map(([n, m]) => { const w = n.split(' '); return `<div>${esc(w.length > 1 ? `${w[0][0]}. ${w.slice(1).join(' ')}` : n)} ${esc(m.join(' , '))}</div>`; }).join('');
 };
 
+// Suivi : toucher une selection -> les donnees d'analyse (fiche du match si elle est encore la, sinon les chiffres du moment du pari)
+async function selAnalysis(x) {
+  if (!x) return;
+  const pop = document.createElement('div'); pop.className = 'sheet-bg';
+  const close = () => pop.remove();
+  pop.innerHTML = `<div class="sheet"><div class="row between"><b>🔎 Pourquoi ce choix ?</b><button class="btn sm gray" data-x>Fermer</button></div><div id="sheet-in">${loader('Analyse du match...')}</div></div>`;
+  pop.onclick = (e) => { if (e.target === pop || e.target.closest('[data-x]')) close(); };
+  document.body.appendChild(pop);
+  const sp = leagueByCode(x.league)?.sport || 'foot';
+  let e = null;
+  try { const top = await ensureTop(null, sp); e = top.entries.find(en => en.league === x.league && sameClub(en.fixture.home, x.home) && sameClub(en.fixture.away, x.away) && Math.abs(en.fixture.date - x.date) < 36 * 3600000); } catch { /* hors ligne */ }
+  const box = pop.querySelector('#sheet-in'); if (!box) return;
+  const bk = x.odds > 1 ? 1 / (x.odds * 1.05) : null, val = x.p && x.odds > 1 ? x.p * x.odds - 1 : null;
+  const res = x.status === 'won' ? '✅ Gagné' : x.status === 'lost' ? '❌ Perdu' : x.status === 'void' ? '↩️ Annulé' : '⏳ Pas encore joué ou résultat pas encore connu';
+  let html = `<div class="card"><div class="small muted">${esc(leagueByCode(x.league)?.name || '')} · ${esc(kickoff(x.date))}</div>
+    <div style="margin:4px 0"><b>${esc(x.home)}</b> - <b>${esc(x.away)}</b>${x.score ? ` · <b>${x.score[0]}-${x.score[1]}</b>` : ''}</div>
+    <div>Ton pari : <b>${esc(x.label)}</b> à ${fmtOdds(x.odds)}</div><div class="small" style="margin-top:4px">${res}</div></div>
+    <div class="card small">${x.p ? `🤖 Au moment du pari, l'IA donnait <b>${pct(x.p)}</b> de chances.` : "🤖 Ce pari a été ajouté sans probabilité de l'IA (pari manuel ou coupon recopié)."}
+      ${bk ? `<br>🏦 La cote ${fmtOdds(x.odds)} veut dire environ <b>${pct(bk)}</b> pour le bookmaker.` : ''}
+      ${val != null ? `<br>${val > 0.02 ? `💰 L'IA y croyait <b>plus</b> que le bookmaker (valeur +${Math.round(val * 100)} %).` : val < -0.05 ? "⚠️ L'IA y croyait <b>moins</b> que le bookmaker : pari risqué." : '⚖️ IA et bookmaker étaient à peu près d\'accord.'}` : ''}
+      ${x.p ? `<div class="muted" style="margin-top:6px">À ${pct(x.p)}, ce pari passe environ ${Math.round(x.p * 10)} fois sur 10 : ${x.status === 'lost' ? "une défaite fait partie des " + (10 - Math.round(x.p * 10)) + " fois sur 10 prévues, ce n'est pas forcément une erreur de l'IA." : 'aucun pari n\'est sûr à 100 %.'}</div>` : ''}</div>`;
+  if (e) {
+    const fx = state.leagues[e.league]?.data.fixtures || [], idx = fx.indexOf(e.fixture), fp = e.pred.final, mt = !e.pred.sport ? matchType(e.pred, e.fixture.odds || {}) : null, dg = !e.pred.sport ? disagreement(e.pred) : null;
+    html += `<div class="card small"><b>📊 Analyse actuelle du match</b>${fp ? `<br>1 ${pct(fp.h)} · N ${pct(fp.d)} · 2 ${pct(fp.a)}` : ''}
+      ${mt ? `<br>${mt.type === 'ferme' ? '🔒 Match fermé : peu de buts, nul plus fréquent' : '🔓 Match ouvert : beaucoup de buts attendus'}` : ''}
+      ${dg ? '<br>⚖️ L\'IA et le bookmaker ne sont pas d\'accord sur ce match.' : ''}${e.pred.retour ? '<br>🔁 Match retour de coupe d\'Europe.' : ''}</div>
+      ${idx >= 0 ? `<a class="btn block" href="#/match/${e.league}/${idx}" data-x>Voir toute l'analyse du match ›</a>` : ''}`;
+  } else html += `<div class="small muted">La fiche complète n'est plus disponible (match terminé ou trop ancien) : voici les chiffres enregistrés au moment du pari.</div>`;
+  box.innerHTML = html;
+}
 function betCard(b) {
   const n = b.selections.length;
   const sels = byKickoff(b.selections); // du match le plus tot au plus tard
@@ -3608,11 +3638,11 @@ function betCard(b) {
   const open = state.openBets?.has(String(b.id));
   const gainLabel = b.status === 'pending' ? 'Gains possibles' : 'Gains';
   const gain = b.status === 'pending' ? b.stake * b.odds : betReturn(b);
-  const detail = sels.map(x => {
+  const detail = sels.map((x, si) => {
     const L = betLine(x);
     const sc = x.score;
     const hw = sc && sc[0] > sc[1], aw = sc && sc[1] > sc[0];
-    return `<div class="bsel ${isLiveSel(x) ? 'is-live' : ''}"><div class="row between" style="align-items:flex-start">${BALL}<div class="grow" style="min-width:0">
+    return `<div class="bsel ${isLiveSel(x) ? 'is-live' : ''}" data-selan="${b.id}|${si}" style="cursor:pointer"><div class="row between" style="align-items:flex-start">${BALL}<div class="grow" style="min-width:0">
         <div class="pick ${x.status || ''}">${esc(L.pick)}</div>${x.marketId === 'MC' ? mcLegsHtml(x) : `<div class="mkt">${esc(L.market)}</div>`}</div><b class="o">${fmtOdds(x.odds)}</b></div>
       ${!x.status && x.league ? liveSlot(x.league, x).replace('<div class="live-slot', '<div data-keep="1" class="live-slot') : ''}<div class="mbox"><div class="mdate">${esc(kickoff(x.date))}</div>
         <div class="mscore"><span class="t ${sc && !hw ? 'dim' : ''}">${esc(x.home)}</span><span class="sc">${sc ? `${sc[0]} - ${sc[1]}${x.ot ? ` <small>${x.ot === 'SO' ? 'TAB' : 'Prol.'}</small>` : ''}` : '-'}</span><span class="t r ${sc && !aw ? 'dim' : ''}">${esc(x.away)}</span></div>
@@ -3653,6 +3683,11 @@ function viewSuivi() {
     ${list.length ? list.map(betCard).join('') : `<div class="empty"><div class="big">📒</div><p>${tab === 'pending' ? 'Aucun pari en cours.' : tab === 'won' ? 'Aucun pari gagné pour le moment.' : 'Aucun pari terminé.'}</p><p class="small">Les résultats sont vérifiés automatiquement à partir des scores officiels.</p></div>`}`;
   const rerender = () => viewSuivi();
   $view.querySelectorAll('[data-st]').forEach(b => b.onclick = () => { state.suiviTab = b.dataset.st; rerender(); });
+  $view.querySelectorAll('[data-selan]').forEach(el => el.onclick = (e) => {
+    if (e.target.closest('a,button,input')) return;
+    const [id, i] = el.dataset.selan.split('|'), b = store.bets.find(x => String(x.id) === id);
+    if (b) selAnalysis(byKickoff(b.selections)[+i]);
+  });
   $view.querySelectorAll('[data-toggle]').forEach(h => h.onclick = (e) => {
     e.stopPropagation();
     const id = h.dataset.toggle;

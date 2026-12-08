@@ -512,3 +512,6 @@ body.on-chat .chat-fab, body.has-slip .chat-fab { display: none; }
 .wave-pay { display: flex; gap: 14px; align-items: center; border-left: 6px solid #1dc4ff; }
 .wave-logo { width: 64px; height: 64px; border-radius: 50%; flex: none; }
 .wave-num { font-size: 26px; font-weight: 900; letter-spacing: 1px; margin-top: 2px; }
+.sheet-bg { position: fixed; inset: 0; background: rgba(0,0,0,.45); z-index: 60; display: flex; align-items: flex-end; }
+.sheet { background: var(--bg, #f3f4f6); width: 100%; max-height: 85vh; overflow: auto; border-radius: 20px 20px 0 0; padding: 16px 14px calc(16px + env(safe-area-inset-bottom)); }
+.sheet .card { margin-top: 10px; }
