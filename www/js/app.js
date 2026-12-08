@@ -2093,7 +2093,7 @@ function viewChat() {
   $view.innerHTML = `<div class="chat-head row" style="gap:10px">${BOT_AVATAR}<div class="grow" style="min-width:0"><b>${ASSISTANT_NAME}</b><div class="small muted" id="bot-status">Ton assistant BetBot</div></div><button class="btn sm secondary" id="chat-voice" aria-label="Voix">${voiceOn() ? '🔊 Voix' : '🔇 Muet'}</button><button class="btn sm secondary" id="chat-clear">Effacer</button></div>
     <div id="chat-log" class="chat-log">${state.chat.map(chatBubble).join('')}</div>
     <div class="chat-bar"><div class="chips scroll" id="chat-sug">${CHAT_SUGGEST.map(t => `<button class="chip" data-sug="${esc(t)}">${esc(t)}</button>`).join('')}</div>
-      <form id="chat-form" class="row" style="gap:8px"><button type="button" class="btn secondary" id="chat-mic" aria-label="Parler">🎤</button><button type="button" class="btn secondary" id="chat-cam" aria-label="Envoyer une capture de coupon">📷</button><input type="file" id="chat-file" accept="image/*" hidden><textarea id="chat-in" class="grow" rows="1" placeholder="Écris, colle un coupon, 📷 ou 🎤" autocomplete="off" enterkeyhint="send"></textarea><button class="btn" id="chat-send" aria-label="Envoyer">➤</button></form></div>`;
+      <form id="chat-form" class="row" style="gap:8px"><button type="button" class="btn secondary" id="chat-mic" aria-label="Parler">🎤</button><button type="button" class="btn secondary" id="chat-cam" aria-label="Envoyer une capture de coupon ou de liste de matchs">📷</button><input type="file" id="chat-file" accept="image/*" multiple hidden><textarea id="chat-in" class="grow" rows="1" placeholder="Écris, colle un coupon, 📷 ou 🎤" autocomplete="off" enterkeyhint="send"></textarea><button class="btn" id="chat-send" aria-label="Envoyer">➤</button></form></div>`;
   const log = document.getElementById('chat-log');
   const scrollEnd = () => { window.scrollTo(0, document.body.scrollHeight); };
   bindChat(log); scrollEnd();
@@ -2118,14 +2118,17 @@ function viewChat() {
   const cam = document.getElementById('chat-cam'), file = document.getElementById('chat-file');
   cam.onclick = () => file.click();
   file.onchange = async () => {
-    const f = file.files?.[0]; file.value = '';
-    if (!f) return;
+    const files = [...(file.files || [])].slice(0, 6); file.value = '';
+    if (!files.length) return;
     if (!(await loadRelay())) { toast('La lecture des captures n\'est pas disponible pour le moment'); return; }
-    cam.disabled = true; cam.textContent = '⏳'; toast('Je lis ta capture de coupon…');
+    cam.disabled = true; cam.textContent = '⏳'; toast(files.length > 1 ? `Je lis tes ${files.length} captures…` : 'Je lis ta capture…');
     try {
-      const text = await readCouponImage(f);
-      if (!text || /AUCUN COUPON/i.test(text) || !parseCouponText(text)) toast('Je n\'ai pas trouvé de coupon sur cette image. Essaie une capture plus nette.');
-      else send(text);
+      const texts = []; for (const f of files) { try { texts.push(await readCouponImage(f)); } catch (e) { if (files.length === 1) throw e; } }
+      // programme(s) de matchs : on fusionne les captures en une seule liste
+      const progs = texts.map(t => parseProgramme(t || '')).filter(Boolean).flat();
+      if (progs.length) send('Programme du jour !\n' + progs.map((m, i) => `${i + 1}. ${m.home} - ${m.away}${m.time ? ` (${m.time})` : ''} | ${m.odds.map(o => o ? String(o).replace('.', ',') : '').join(' | ')}`).join('\n'));
+      else { const t = texts.find(x => x && !/AUCUN COUPON/i.test(x) && parseCouponText(x));
+        if (t) send(t); else toast('Je n\'ai trouvé ni coupon ni liste de matchs sur cette image. Essaie une capture plus nette.'); }
     } catch (e) { toast(e.message || 'Lecture impossible, réessaie'); }
     finally { cam.disabled = false; cam.textContent = '📷'; }
   };
@@ -2425,6 +2428,38 @@ async function wizardStep(text) {
 
 // ---------- Lecture d'une capture de coupon ----------
 /** Reduit l'image (1600 px max, JPEG) puis l'envoie au relais, qui renvoie le coupon en texte. */
+// Programme de matchs lu sur une capture (liste d'un bookmaker) : analyse de chaque match + coupons proposes
+function parseProgramme(text) {
+  if (!/^\s*programme du jour/i.test(text)) return null;
+  const out = [];
+  for (const ln of text.split(/\n/)) {
+    const m = ln.match(/^\s*\d+[.)]\s*(.+?)\s+-\s+(.+?)\s*(?:\(([^)]*)\))?\s*(?:\|\s*([\d.,]*)\s*\|\s*([\d.,]*)\s*\|\s*([\d.,]*))?\s*$/);
+    if (m) out.push({ home: m[1].trim(), away: m[2].trim(), time: (m[3] || '').trim(), odds: [m[4], m[5], m[6]].map(x => parseFloat(String(x || '').replace(',', '.')) || null) });
+  }
+  return out.length ? out : null;
+}
+async function chatProgramme(list) {
+  const top = await ensureTop(chatProgress, 'foot'), now = Date.now() - 10 * 60000;
+  const pool = top.entries.filter(e => !e.pred.sport && e.fixture.date > now && e.fixture.date < now + 4 * DAY);
+  const found = [], miss = [];
+  for (const m of list) {
+    const fx = pool.map(e => e.fixture), q = `${m.home} ${m.away}`;
+    let f = findFixture(q, fx) || findFixture(q, fx, { fuzzy: true });
+    if (f && !(sameClub(f.home, m.home) || sameClub(f.away, m.away) || findFixture(m.home, [f], { fuzzy: true }))) f = null;
+    const e = f && pool.find(x => x.fixture === f);
+    if (e && !found.includes(e)) found.push(e); else if (!e) miss.push(m);
+  }
+  let h = `📸 <b>J'ai lu ${list.length} match${list.length > 1 ? 's' : ''} sur ta capture</b> et j'en ai reconnu <b>${found.length}</b> dans mes données.`;
+  if (!found.length) return h + `<br><br>Je ne retrouve aucun de ces matchs : ils ne sont peut-être pas dans les championnats suivis, ou pas dans les 4 prochains jours. Essaie une capture plus nette, ou demande-moi « tous les matchs de ce soir ».`;
+  found.sort((a, b) => a.fixture.date - b.fixture.date);
+  h += `<div class="card chat-card">${found.map(e => { const fp = e.pred.final, mt = matchType(e.pred, e.fixture.odds || {}), dg = disagreement(e.pred), L = leagueByCode(e.league) || { flag: '⚽' };
+    const best = fp ? [['1', fp.h], ['N', fp.d], ['2', fp.a]].sort((a, b) => b[1] - a[1])[0] : null;
+    return `<div class="sel" data-open="${esc(e.league + '§' + e.key)}" style="cursor:pointer"><div class="grow" style="min-width:0"><div class="small muted ellipsis">${L.flag || ''} ${esc(dayLabel(e.fixture.date))} ${tFmt.format(new Date(e.fixture.date))}${mt ? (mt.type === 'ferme' ? ' · 🔒 fermé' : ' · 🔓 ouvert') : ''}${dg ? ' · ⚖️' : ''}${e.pred.retour ? ' · 🔁' : ''}</div>
+      <div class="ellipsis"><b>${esc(short(e.fixture.home))}</b> - <b>${esc(short(e.fixture.away))}</b></div></div>${fp ? `<div class="small" style="text-align:right;flex:none">1 ${pct(fp.h)} · N ${pct(fp.d)} · 2 ${pct(fp.a)}<br><b>${best[0] === 'N' ? 'nul' : best[0]}</b> favori</div>` : ''}</div>`; }).join('')}</div>`;
+  if (miss.length) h += `<div class="small muted">Non reconnus (pas analysés) : ${miss.slice(0, 15).map(m => esc(m.home + ' - ' + m.away)).join(', ')}${miss.length > 15 ? '…' : ''}.</div>`;
+  h += `<div style="margin-top:10px">` + chatProfiles('all', '', [], null, Date.now(), { ents: found, label: 'de ta capture' }).replace(/^[^<]*?oici/, 'Voici') + `</div>`;
+  return h;
+}
 async function readCouponImage(file) {
   const url = URL.createObjectURL(file);
   try {
@@ -2468,6 +2503,8 @@ async function chatAnswer(text) {
   if (/d[eé]saccord|pas d.accord avec (le )?bookmaker|ia contre (le )?bookmaker/i.test(text)) return '⚖️ Les matchs où l\'IA et le bookmaker ne sont pas d\'accord, avec le bilan de qui a raison : <a href="#/desaccord">ouvrir la rubrique</a>.';
   if (/double chance ou (pas de )?nul|pas de nul ou double chance|r[eè]gle (dc|double chance|12)|1x ou 12|12 ou 1x/i.test(text)) return '🧭 Pour chaque match, je choisis entre la double chance du favori et « pas de nul » selon notre étude sur 24 373 matchs : <a href="#/regle">ouvrir la rubrique</a>.';
   if (/coupons? (du|de ce|ce) (week.?end|we)\b|coupons? week.?end/i.test(text)) return chatWeekend();
+  const prog = parseProgramme(text);
+  if (prog) { state.wiz = null; return chatProgramme(prog); }
   const legs = parseCouponText(text);
   if (legs) { state.wiz = null; return chatRecoupon(legs); }
   if (/r[ée]sultats?(?! exact)|qui a gagn|a fait combien|ont fait combien|score final|scores? (d'hier|de la veille|d'aujourd'hui|du match|de ce soir|en direct)|c'est termin|matchs? termin/i.test(text) && !/r[ée]sultat du match \(t/i.test(text)) return chatResults(text);
@@ -2717,12 +2754,13 @@ function pickWhy(c) {
   return out.join(' · ');
 }
 // Coupons Safe / Standard / Ambitieux / Millionnaire sur la periode demandee (methode des coupons du week-end)
-function chatProfiles(which, q, all, per, now) {
+function chatProfiles(which, q, all, per, now, pre = null) {
   let range = per;
-  if (!range) { const end = new Date(); end.setHours(23, 59, 59, 999);
+  if (pre) range = { from: 0, to: Infinity, label: pre.label };
+  if (!range && !pre) { const end = new Date(); end.setHours(23, 59, 59, 999);
     range = all.filter(e => !e.pred.sport && e.fixture.date <= end.getTime()).length >= 8 ? { from: now, to: end.getTime(), label: "aujourd'hui" } : { from: now, to: now + 2 * DAY, label: 'dans les 48 h' }; }
   const lgs = [...new Set(all.map(e => e.league))].filter(c => { const L = leagueByCode(c); return L && norm(L.name).length > 3 && q.includes(norm(L.name)); });
-  const ents = all.filter(e => !e.pred.sport && e.fixture.date >= range.from && e.fixture.date < range.to && (!lgs.length || lgs.includes(e.league)));
+  const ents = pre ? pre.ents : all.filter(e => !e.pred.sport && e.fixture.date >= range.from && e.fixture.date < range.to && (!lgs.length || lgs.includes(e.league)));
   const where = (lgs.length ? lgs.map(c => leagueByCode(c).name).join(', ') + ' ' : '') + range.label;
   if (!ents.length) return `Je n'ai pas de match ${esc(where)} pour composer ce coupon. Essaie « coupon ${which === 'all' ? 'standard' : which} de la semaine ».`;
   const cands = candidates(ents), profs = which === 'all' ? PROFILES : PROFILES.filter(p => p.id === which);
@@ -2739,7 +2777,7 @@ function chatProfiles(which, q, all, per, now) {
       + `<button class="btn sm block wa" data-shareimg="${regShareImg({ title: pr.icon + ' ' + pr.name + ' · ' + where, legs: picks.map(c => ({ home: c.fixture.home, away: c.fixture.away, date: c.fixture.date, label: c.market.label, odds: c.odds, estimated: c.estimated })), odds: cp.odds, stake: 1000 })}">📸 Partager en image (WhatsApp)</button>`;
   }
   html += `<div class="small muted" style="margin-top:8px">${which === 'millionnaire' || which === 'all' ? '💎 Le Millionnaire perd la plupart du temps : petite mise seulement. ' : ''}Aucun coupon n'est garanti, mise seulement ce que tu peux perdre.</div>`;
-  return html + couponChips(lgs.length ? lgs.map(c => leagueByCode(c).name).join(' ') + ' ' + range.label : range.label);
+  return html + (pre ? '' : couponChips(lgs.length ? lgs.map(c => leagueByCode(c).name).join(' ') + ' ' + range.label : range.label));
 }
 // « Tous les matchs de demain », « liste des matchs de Serie B »... : liste complete groupee par championnat + coupon propose
 function chatList(q, all, per, sp, now) {

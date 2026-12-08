@@ -141,7 +141,12 @@ Copie mon pari !
    <nom du marché> : <choix> @ <cote>
 2. ...
 Règles : noms d'équipes tels qu'écrits sur l'image ; cote avec une virgule (ex. 1,75) ; si une information manque, laisse-la vide ;
-si l'image ne montre aucun coupon de paris, réponds seulement : AUCUN COUPON`;
+si l'image ne montre aucun coupon de paris, réponds seulement : AUCUN COUPON.
+EXCEPTION : si l'image montre une LISTE DE MATCHS à venir avec leurs cotes (programme d'un bookmaker, aucune sélection choisie),
+réponds à la place exactement dans ce format, un match par ligne, sans aucun autre texte (60 matchs au plus) :
+Programme du jour !
+1. <équipe à domicile> - <équipe à l'extérieur> (<heure>) | <cote 1> | <cote N> | <cote 2>
+2. ...`;
 const ocrHits = new Map();
 async function ocr(request, env, h, origin) {
   if (origin && !ALLOWED_ORIGINS.some(o => origin === o || origin.startsWith(o + ':'))) return json({ error: 'origin' }, 403, h);
