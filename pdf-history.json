@@ -168,5 +168,39 @@
   "p": 0.6356337963704375,
   "status": "won",
   "formula": "cote ~1,40, matchs sans surprise"
+ },
+ {
+  "day": "2026-12-08",
+  "createdAt": "2026-12-08T10:48:27.070Z",
+  "legs": [
+   {
+    "key": "E1|Swansea|Bolton|2026-12-08",
+    "league": "E1",
+    "home": "Swansea",
+    "away": "Bolton",
+    "date": 1796759100000,
+    "marketId": "1X",
+    "label": "Swansea ou nul",
+    "p": 0.8059029586527543,
+    "odds": 1.16,
+    "estimated": false
+   },
+   {
+    "key": "E1|West Brom|Cardiff|2026-12-08",
+    "league": "E1",
+    "home": "West Brom",
+    "away": "Cardiff",
+    "date": 1796759100000,
+    "marketId": "1X",
+    "label": "West Brom ou nul",
+    "p": 0.8008980017000078,
+    "odds": 1.16,
+    "estimated": false
+   }
+  ],
+  "odds": 1.35,
+  "p": 0.645446069149115,
+  "status": "pending",
+  "formula": "cote ~1,40, matchs sans surprise"
  }
 ]
