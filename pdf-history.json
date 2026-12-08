@@ -200,7 +200,12 @@
     "label": "West Brom ou nul",
     "p": 0.8008980017000078,
     "odds": 1.16,
-    "estimated": false
+    "estimated": false,
+    "status": "won",
+    "score": [
+     1,
+     1
+    ]
    }
   ],
   "odds": 1.35,
