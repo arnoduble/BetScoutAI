@@ -183,7 +183,12 @@
     "label": "Swansea ou nul",
     "p": 0.8059029586527543,
     "odds": 1.16,
-    "estimated": false
+    "estimated": false,
+    "status": "lost",
+    "score": [
+     1,
+     2
+    ]
    },
    {
     "key": "E1|West Brom|Cardiff|2026-12-08",
@@ -200,7 +205,7 @@
   ],
   "odds": 1.35,
   "p": 0.645446069149115,
-  "status": "pending",
+  "status": "lost",
   "formula": "cote ~1,40, matchs sans surprise"
  }
 ]
