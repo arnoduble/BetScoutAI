@@ -2156,6 +2156,7 @@ function viewChat() {
 const chatBubble = (m) => m.who === 'me' ? `<div class="msg me">${esc(m.text)}</div>` : `<div class="msg bot">${m.html.includes('class="typing"') ? '' : '<button class="say" aria-label="Écouter">🔊</button>'}${m.html}</div>`;
 
 function bindChat(log) {
+  log.querySelectorAll('[data-chatsay]').forEach(b => b.onclick = () => { const i = document.getElementById('chat-in'), f = document.getElementById('chat-form'); if (!i || !f) return; i.value = b.dataset.chatsay; f.requestSubmit(); });
   log.querySelectorAll('.name-form').forEach(f => f.onsubmit = (e) => {
     e.preventDefault();
     const v = f.n.value.trim().replace(/[<>]/g, '').slice(0, 20);
@@ -2472,7 +2473,12 @@ async function chatAnswer(text) {
   if (/r[ée]sultats?(?! exact)|qui a gagn|a fait combien|ont fait combien|score final|scores? (d'hier|de la veille|d'aujourd'hui|du match|de ce soir|en direct)|c'est termin|matchs? termin/i.test(text) && !/r[ée]sultat du match \(t/i.test(text)) return chatResults(text);
   if (state.wiz) { const r = await wizardStep(text); if (r != null) return r; state.wiz = null; }
   const Q = parseQuery(text), q = Q.q;
-  if (Q.intent === 'coupon' && Q.ask) return wizardStart(Q);
+  // coupons Safe / Standard / Ambitieux / Millionnaire (methode des coupons du week-end) ou propositions de jeux
+  const prof = /millionnaire|ambitieux|\bsafe\b|\bstandard\b/.test(q) && /coupon|combin|ticket|jeu|jouer|propos|fais|donne|veux/.test(q) ? (q.match(/millionnaire|ambitieux|safe|standard/) || [])[0]
+    : /propos\w* (moi |nous )?(des |de )?(jeux|coupons)|jeux de coupons?|des coupons pour|quels? coupons?/.test(q) ? 'all'
+    // « fais-moi un coupon » sans precision : pas de questions, directement les propositions (le pas a pas reste sur « coupon sur mesure »)
+    : Q.intent === 'coupon' && Q.ask && !/sur mesure|personnalis|pas a pas|etape/.test(q) ? 'all' : null;
+  if (Q.intent === 'coupon' && Q.ask && !prof) return wizardStart(Q);
   if (Q.intent !== 'unknown') state.chatMiss = 0;
   if (Q.intent === 'name') { try { localStorage.setItem('bs_name', Q.name); } catch { /* */ } return `<b>Enchanté, ${esc(Q.name)} ! 🤝 Comment puis-je t'aider ?</b>` + helpChips(); }
   if (Q.intent === 'guide') return chatGuide();
@@ -2496,7 +2502,7 @@ async function chatAnswer(text) {
   const loadFail = (top0.failed || []).filter(c => leagueByCode(c)?.sport && (!implicit || sportFavs.has(c)));
   // questions de reflexion (pourquoi, est-ce que je peux, que penses-tu, conseille-moi...) : Dublé intelligent
   if (/\b(pourquoi|est.?ce que|que penses|qu en penses|tu penses|tu crois|dois.?je|je dois|je peux|puis.?je|peut.?on|conseille|explique|comment ca se fait|c est normal|tu ferais|tu me conseilles|vaut.?il|faut.?il|risque|strategie|gerer|bankroll|perdu|perdre)\b/.test(q)
-      && !Q.subs && !(Q.intent === 'coupon' && (Q.n || Q.target)) && await claudeReady()) {
+      && !Q.subs && !prof && !(Q.intent === 'coupon' && (Q.n || Q.target)) && await claudeReady()) {
     const nowF = Date.now() + 5 * 60000, fx = top.entries.filter(e => e.fixture.date > nowF);
     const f = findFixture(text, fx.map(e => e.fixture)) || findFixture(text, fx.map(e => e.fixture), { fuzzy: true });
     const extra = f ? 'Match dont parle le parieur (analyse de l\'appli) : ' + plain(chatMatch(fx.find(e => e.fixture === f))) : '';
@@ -2504,6 +2510,7 @@ async function chatAnswer(text) {
   }
   const now = Date.now() + 5 * 60000;
   const all = top.entries.filter(e => e.fixture.date > now);
+  if (prof) return chatProfiles(prof, q, all, per, now);
   // liste complete des matchs (calculee par l'appli, sans Claude), puis un coupon propose sur ces matchs
   if (/\b(tous|toutes) les (matchs?|affiches|rencontres)\b|\b(la )?liste des? (matchs?|affiches|rencontres)\b|\brubrique matchs?\b|\bquels? (sont les )?matchs? (il y a|ya|de|d|du|ce|cet|aujourd)/.test(q) && !Q.n && !Q.target) return chatList(q, all, per, sp, now);
   // analyse d'un match cite
@@ -2693,6 +2700,47 @@ function chatFallback(all) {
  */
 const loadFailMsg = (codes) => cantDo(`charger les matchs ${codes.map(c => (leagueByCode(c)?.flag || '') + ' ' + (leagueByCode(c)?.name || c)).join(', ')} pour l'instant : la source des données (ESPN) ne répond pas ou ta connexion est trop lente.`,
   'de réessayer dans quelques minutes, ou de demander du football :' + chipsHtml(['Combiné de 5 matchs ce week-end', 'Les paris les plus sûrs']));
+// Propositions de jeux en un toucher (le texte part comme si le parieur l'avait ecrit)
+function couponChips(scope = '') {
+  const sc = scope ? ' ' + scope : '';
+  const list = [['🛡️ Safe', 'coupon safe'], ['⚖️ Standard', 'coupon standard'], ['🚀 Ambitieux', 'coupon ambitieux'], ['💎 Millionnaire', 'coupon millionnaire'],
+    ['🎯 Cote 10', 'coupon cote 10'], ['🎯 Cote 50', 'coupon cote 50'], ['📋 15 sélections', 'coupon de 15 sélections'], ['📋 30 sélections', 'coupon de 30 sélections'], ['🧩 Sur mesure', 'coupon sur mesure']];
+  return `<div class="small" style="margin-top:12px"><b>Tu veux que je te prépare un jeu ?</b> Touche ton choix :</div><div class="chips" style="flex-wrap:wrap;margin:6px 0">${list.map(([l, t]) => `<button class="chip" data-chatsay="${esc(t === 'coupon sur mesure' ? t : t + sc)}">${l}</button>`).join('')}</div>`;
+}
+// Pourquoi ce pari : les indicateurs de l'appli, en une ligne
+function pickWhy(c) {
+  const out = [`${pct(c.market.p)} de chances`, `cote ${c.estimated ? '~' : ''}${c.odds.toFixed(2).replace('.', ',')}`];
+  const mt = matchType(c.pred, c.fixture.odds || {}); if (mt) out.push(mt.type === 'ferme' ? '🔒 match fermé' : '🔓 match ouvert');
+  if (disagreement(c.pred)) out.push('⚖️ IA ≠ bookmaker');
+  if (c.pred.retour) out.push('🔁 match retour');
+  if (c.ev > 0.03) out.push(`💰 valeur +${Math.round(c.ev * 100)} %`);
+  return out.join(' · ');
+}
+// Coupons Safe / Standard / Ambitieux / Millionnaire sur la periode demandee (methode des coupons du week-end)
+function chatProfiles(which, q, all, per, now) {
+  let range = per;
+  if (!range) { const end = new Date(); end.setHours(23, 59, 59, 999);
+    range = all.filter(e => !e.pred.sport && e.fixture.date <= end.getTime()).length >= 8 ? { from: now, to: end.getTime(), label: "aujourd'hui" } : { from: now, to: now + 2 * DAY, label: 'dans les 48 h' }; }
+  const lgs = [...new Set(all.map(e => e.league))].filter(c => { const L = leagueByCode(c); return L && norm(L.name).length > 3 && q.includes(norm(L.name)); });
+  const ents = all.filter(e => !e.pred.sport && e.fixture.date >= range.from && e.fixture.date < range.to && (!lgs.length || lgs.includes(e.league)));
+  const where = (lgs.length ? lgs.map(c => leagueByCode(c).name).join(', ') + ' ' : '') + range.label;
+  if (!ents.length) return `Je n'ai pas de match ${esc(where)} pour composer ce coupon. Essaie « coupon ${which === 'all' ? 'standard' : which} de la semaine ».`;
+  const cands = candidates(ents), profs = which === 'all' ? PROFILES : PROFILES.filter(p => p.id === which);
+  const name = userName() ? esc(userName()) + ', v' : 'V';
+  let html = `${name}oici ${profs.length > 1 ? 'mes 4 propositions' : 'ton coupon <b>' + esc(profs[0].name) + '</b>'} sur <b>${ents.length} matchs ${esc(where)}</b>, analysés un par un (probabilité, cote, match fermé ou ouvert, avis du bookmaker). Même méthode que les coupons du week-end : une seule sélection par match, pas de victoire sèche sur un match fermé.`;
+  for (const pr of profs) {
+    const cp = buildCoupon(cands, pr);
+    html += `<h3 style="margin-top:12px">${pr.icon} ${esc(pr.name)} <span class="small muted">· ${esc(pr.desc)}</span></h3>`;
+    if (!cp) { html += `<div class="card small">Pas assez de sélections assez sûres pour ce profil ${esc(where)}. Essaie une période plus longue.</div>`; continue; }
+    const picks = [...cp.picks].sort((a, b) => a.fixture.date - b.fixture.date);
+    html += chatPicksHtml(picks, 'Mettre ce coupon dans mon coupon')
+      + `<div class="small" style="margin:6px 2px">${picks.map((c, i) => `${i + 1}. ${esc(short(c.fixture.home))}-${esc(short(c.fixture.away))} : ${esc(pickWhy(c))}`).join('<br>')}</div>`
+      + `<div class="card small"><b>Cote ${cp.odds.toFixed(2).replace('.', ',')}</b> · chance ${pct(cp.p, 1)} · ${picks.length} sélection${picks.length > 1 ? 's' : ''} · 1 000 F rapporteraient ${money(1000 * cp.odds)}</div>`
+      + `<button class="btn sm block wa" data-shareimg="${regShareImg({ title: pr.icon + ' ' + pr.name + ' · ' + where, legs: picks.map(c => ({ home: c.fixture.home, away: c.fixture.away, date: c.fixture.date, label: c.market.label, odds: c.odds, estimated: c.estimated })), odds: cp.odds, stake: 1000 })}">📸 Partager en image (WhatsApp)</button>`;
+  }
+  html += `<div class="small muted" style="margin-top:8px">${which === 'millionnaire' || which === 'all' ? '💎 Le Millionnaire perd la plupart du temps : petite mise seulement. ' : ''}Aucun coupon n'est garanti, mise seulement ce que tu peux perdre.</div>`;
+  return html + couponChips(lgs.length ? lgs.map(c => leagueByCode(c).name).join(' ') + ' ' + range.label : range.label);
+}
 // « Tous les matchs de demain », « liste des matchs de Serie B »... : liste complete groupee par championnat + coupon propose
 function chatList(q, all, per, sp, now) {
   const range = per || { from: now, to: now + 2 * DAY, label: 'dans les 48 h' };
@@ -2709,7 +2757,7 @@ function chatList(q, all, per, sp, now) {
   const more = ents.length > MAX ? `<div class="small muted" style="margin-top:6px">… et ${ents.length - MAX} autres : <a href="#/matchs">rubrique Matchs</a>.</div>` : '';
   let coupon = '';
   try { coupon = `<h3 style="margin-top:14px">🎯 Mon coupon sur ces matchs</h3>` + chatCoupon(parseQuery('fais moi un coupon'), ents, range, sp, now); } catch { /* pas de coupon possible */ }
-  return `📋 <b>${ents.length} match${ents.length > 1 ? 's' : ''} ${esc(where)}</b>, du plus proche au plus lointain (touche un match pour son analyse) :${blocks}${more}${coupon}`;
+  return `📋 <b>${ents.length} match${ents.length > 1 ? 's' : ''} ${esc(where)}</b>, du plus proche au plus lointain (touche un match pour son analyse) :${blocks}${more}${coupon}${couponChips(lgs.length ? lgs.map(c => leagueByCode(c).name).join(' ') + ' ' + range.label : range.label)}`;
 }
 function chatCoupon(Q, all, per, sp, now, failedSport = []) {
   // gratuit : coupons de 5 matchs au plus, le reste en Premium
