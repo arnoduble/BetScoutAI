@@ -18,6 +18,8 @@ import { APP_BUILD } from './version.js';
 import { firstLeg, retourInfo, adjustModel } from './retour.js';
 import { matchType } from './ouverture.js';
 import { shareCouponImage } from './share-img.js';
+import { specialKind, cornerProb, saferCornerLine, findScorer, verdict } from './special.js';
+import { matchLeg } from './recoupon.js';
 import { journalSnapshot } from './journal.js';
 import { bestEvents, EVENT_FAMS, shotModel, expectedShots, SHOT_LEAGUES } from './event.js';
 import * as PREM from './premium.js';
@@ -2477,7 +2479,46 @@ async function readCouponImage(file) {
 }
 
 // ---- coupon colle dans le chat : on le refait en double chance / BTTS / plus-moins de buts
+// Coupon colle ou photographie : corners et buteurs analyses a part, le reste refait en double chance / BTTS / buts
 async function chatRecoupon(legs) {
+  const kinds = legs.map(specialKind), spec = legs.filter((l, i) => kinds[i]), rest = legs.filter((l, i) => !kinds[i]);
+  if (!spec.length) return chatRecouponBase(legs);
+  const top = await ensureTop(chatProgress, 'foot'), now = Date.now() - 3 * 3600000;
+  const all = top.entries.filter(e => !e.pred.sport && e.fixture.date > now);
+  const V = { ok: ['✅', 'À garder'], value: ['💰', 'Risqué mais bien payé'], risk: ['⚠️', 'Trop risqué pour sa cote'] };
+  let h = `🔎 <b>Analyse de tes ${spec.length} pari${spec.length > 1 ? 's' : ''} corners / buteurs</b> (calculs de l'appli, sans deviner) :<div class="card chat-card">`;
+  let pAll = 1, oAll = 1, n = 0;
+  for (const l of spec) {
+    const e = matchLeg(l, all), name = `${esc(l.home)} - ${esc(l.away)}`;
+    const head = `<div style="margin:6px 0"><b>${name}</b><br><span class="small">Ton pari : ${esc(l.pick || l.market)}${l.odds ? ' @ ' + fmtOdds(l.odds) : ''}</span>`;
+    if (!e) { h += `${head}<div class="small muted">🔍 Match introuvable dans mes données (championnat non suivi ou date différente) : pas d'avis.</div></div>`; continue; }
+    const L = state.leagues[e.league], f = e.fixture;
+    if (specialKind(l) === 'corner') {
+      const ec = expectedCorners(L?.corners, f.home, f.away);
+      const c = cornerProb({ ...l, home: f.home, away: f.away }, ec, (t) => /corners?\s/i.test(l.pick + ' ' + l.market) && new RegExp(String(t).split(' ')[0], 'i').test(l.pick + ' ' + l.market));
+      if (!c) { h += `${head}<div class="small muted">${ec ? 'Ligne de corners illisible' : "Pas de statistiques de corners pour ce championnat"} : pas d'avis.</div></div>`; continue; }
+      const v = verdict(c.p, l.odds, 0.70), safer = v.k !== 'ok' ? saferCornerLine(c) : null;
+      h += `${head}<div class="small">🚩 Corners attendus : ${esc(short(f.home))} ${ec.ch.toFixed(1).replace('.', ',')} · ${esc(short(f.away))} ${ec.ca.toFixed(1).replace('.', ',')} (total ${(ec.ch + ec.ca).toFixed(1).replace('.', ',')})<br>
+        🤖 IA : <b>${pct(c.p)}</b>${v.bk ? ` · 🏦 bookmaker ~${pct(v.bk)}` : ''} → ${V[v.k][0]} <b>${V[v.k][1]}</b>
+        ${safer ? `<br>👉 Plus sûr : <b>${c.over ? '+' : '-'} de ${String(safer.line).replace('.', ',')} corners${c.side ? ' ' + esc(short(c.side === 'h' ? f.home : f.away)) : ''}</b> (${pct(safer.p)})` : ''}</div></div>`;
+      if (v.k === 'ok' && l.odds) { pAll *= c.p; oAll *= l.odds; n++; }
+    } else {
+      const sc = scorers(L, f, e.pred), s = findScorer(l.pick || l.market, sc);
+      if (!s) { h += `${head}<div class="small muted">${sc ? "Joueur introuvable parmi les titulaires probables (blessé, remplaçant ou nom différent) : prudence." : 'Pas de statistiques de joueurs pour ce championnat (coupes comprises) : pas d\'avis.'}</div></div>`; continue; }
+      const v = verdict(s.p, l.odds, 0.40), best = [...sc.home, ...sc.away].sort((a, b) => b.p - a.p)[0];
+      h += `${head}<div class="small">⚽ ${esc(s.name)} : ${s.goals} but${s.goals > 1 ? 's' : ''} cette saison${s.sure ? ' · titulaire confirmé' : ''}<br>
+        🤖 IA : <b>${pct(s.p)}</b> de marquer${v.bk ? ` · 🏦 bookmaker ~${pct(v.bk)}` : ''} → ${V[v.k][0]} <b>${V[v.k][1]}</b>
+        ${best && best !== s && best.p > s.p + 0.05 ? `<br>👉 Buteur le plus probable du match : <b>${esc(best.name)}</b> (${pct(best.p)}, cote juste ~${fmtOdds(1 / best.p)})` : ''}</div></div>`;
+      if (v.k !== 'risk' && l.odds) { pAll *= s.p; oAll *= l.odds; n++; }
+    }
+  }
+  h += `</div>`;
+  if (n > 1) h += `<div class="small">Les ${n} paris corners/buteurs à garder ensemble : cote ${fmtOdds(oAll)} · chance ~${pct(pAll, 1)}.</div>`;
+  h += `<div class="small muted" style="margin-top:4px">Un buteur dépasse rarement 50 % : même un bon choix perd souvent. Les corners varient beaucoup d'un match à l'autre.</div>`;
+  if (rest.length) h += `<div style="margin-top:12px">` + await chatRecouponBase(rest) + `</div>`;
+  return h;
+}
+async function chatRecouponBase(legs) {
   const top = await ensureTop(chatProgress, 'foot'), now = Date.now() + 5 * 60000;
   const all = top.entries.filter(e => e.fixture.date > now && !e.pred.sport);
   const r = rebuildCoupon(legs, all);
