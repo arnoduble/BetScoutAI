@@ -2129,8 +2129,16 @@ function viewChat() {
       // programme(s) de matchs : on fusionne les captures en une seule liste
       const progs = texts.map(t => parseProgramme(t || '')).filter(Boolean).flat();
       if (progs.length) send('Programme du jour !\n' + progs.map((m, i) => `${i + 1}. ${m.home} - ${m.away}${m.time ? ` (${m.time})` : ''} | ${m.odds.map(o => o ? String(o).replace('.', ',') : '').join(' | ')}`).join('\n'));
-      else { const t = texts.find(x => x && !/AUCUN COUPON/i.test(x) && parseCouponText(x));
-        if (t) send(t); else toast('Je n\'ai trouvé ni coupon ni liste de matchs sur cette image. Essaie une capture plus nette.'); }
+      else {
+        // coupons sur plusieurs captures : une seule liste, sans doublon (meme match vu deux fois)
+        const legs = [], seen = new Set();
+        for (const t of texts) for (const l of (t && !/AUCUN COUPON/i.test(t) && parseCouponText(t)) || []) {
+          const k = [l.home, l.away, l.market, l.pick].map(x => String(x || '').toLowerCase().replace(/[^a-z0-9]/g, '')).join('|');
+          if (!seen.has(k)) { seen.add(k); legs.push(l); }
+        }
+        if (legs.length) send('Copie mon pari !\n' + legs.map((l, i) => `${i + 1}. ${l.home} - ${l.away}${l.when ? ` (${l.when})` : ''}\n   ${l.market || ''} : ${l.pick || ''}${l.odds ? ' @ ' + String(l.odds).replace('.', ',') : ''}`).join('\n'));
+        else toast('Je n\'ai trouvé ni coupon ni liste de matchs sur ces images. Essaie une capture plus nette.');
+      }
     } catch (e) { toast(e.message || 'Lecture impossible, réessaie'); }
     finally { cam.disabled = false; cam.textContent = '📷'; }
   };
