@@ -9,6 +9,7 @@ const { cardModel, expectedCards } = await import('../www/js/mycombi.js');
 
 const SC_BASE = { F: 0.06, M: 0.04, D: 0.015, G: 0 }, SC_PRIOR = { F: 0.2, M: 0.07, D: 0.025, G: 0 };
 const AS_BASE = { F: 0.04, M: 0.04, D: 0.01, G: 0 }, AS_PRIOR = { F: 0.12, M: 0.1, D: 0.04, G: 0 };
+const SC_CAL = +(process.env.SC_CAL || 0.78), AS_CAL = +(process.env.AS_CAL || 0.85);
 const seasonStart = (t) => { const d = new Date(t); return Date.UTC(d.getUTCMonth() >= 6 ? d.getUTCFullYear() : d.getUTCFullYear() - 1, 6, 1); };
 
 // meme formule que scorers() dans app.js
@@ -26,7 +27,7 @@ function players(fx, teamId, before, lam) {
     const share = (p.g + 10 * (SC_PRIOR[p.pos] ?? 0.07)) / (G + 10);
     const mins = p.st ? Math.max(45, Math.min(90, (p.min - 20 * Math.max(0, p.ap - p.st)) / p.st)) : 60;
     const m = mins / 90, sa = (p.a + 20 * (AS_PRIOR[p.pos] ?? 0.08)) / (A + 20);
-    return { id: p.id, n: p.n, p: 1 - Math.exp(-((SC_BASE[p.pos] ?? 0.04) + 1.1 * lam * share * m)), pa: 1 - Math.exp(-((AS_BASE[p.pos] ?? 0.04) + 0.6 * lam * sa * m)) };
+    return { id: p.id, n: p.n, p: 1 - Math.exp(-SC_CAL * ((SC_BASE[p.pos] ?? 0.04) + 1.1 * lam * share * m)), pa: 1 - Math.exp(-AS_CAL * ((AS_BASE[p.pos] ?? 0.04) + 0.6 * lam * sa * m)) };
   });
 }
 const nb = (k, m, r = 8) => { let lg = 0; for (let i = 0; i < k; i++) lg += Math.log(r + i) - Math.log(i + 1); return Math.exp(lg + r * Math.log(r / (r + m)) + k * Math.log(m / (r + m))); };
@@ -53,8 +54,8 @@ for (const r of rows) {
       }
     }
   }
-  if (best.g && best.g.p >= 0.35) pick.g.push(best.g);
-  if (best.a && best.a.p >= 0.22) pick.a.push(best.a);
+  if (best.g && best.g.p >= 0.30) pick.g.push(best.g);
+  if (best.a && best.a.p >= 0.20) pick.a.push(best.a);
   // cartons (football-data : HY/AY + rouges), modele ajuste chaque semaine sur le passe
   if (Number.isFinite(r.m.hy) && Number.isFinite(r.m.ay)) {
     if (!km || r.code !== kmCode || r.m.date - kmWeek > 7 * 864e5) { kmCode = r.code; kmWeek = r.m.date; km = cardModel(r.res.filter(x => x.date < r.m.date - 3600e3)); }
@@ -78,11 +79,11 @@ const buckets = (name, l, edges) => { console.log(`  calibration ${name} :`); fo
 
 console.log('\n=== ⚽ BUTEURS (joueurs qui ont joué ; non-partants = pari annulé) ===');
 sum('Tous les joueurs pronostiqués', all.g); buckets('buteurs', all.g, [0, 0.1, 0.2, 0.3, 0.4, 0.5, 1]);
-sum('Coupon : meilleur buteur du match (>= 35 %)', pick.g);
+sum('Coupon : meilleur buteur du match (>= 30 %)', pick.g);
 console.log(`  non-partants (annulés) : ${notPlayed.g}`);
 console.log('\n=== 🅰️ PASSEURS ===');
 sum('Tous les joueurs pronostiqués', all.a); buckets('passeurs', all.a, [0, 0.1, 0.15, 0.2, 0.25, 0.3, 1]);
-sum('Coupon : meilleur passeur du match (>= 22 %)', pick.a);
+sum('Coupon : meilleur passeur du match (>= 20 %)', pick.a);
 console.log('\n=== 🟨 CARTONS (jaunes + rouges) ===');
 sum('Toutes les lignes 2,5 à 5,5', cardsAll); buckets('cartons', cardsAll, [0, 0.3, 0.5, 0.6, 0.7, 0.8, 0.9, 1]);
 sum('Coupon : ligne la plus haute à >= 72 %', cards);

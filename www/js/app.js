@@ -797,8 +797,8 @@ function bindOddsButtons(root, L) {
 function renderAggro(L, f) {
   const km = L?.cards || L?.cardsCup, t = [f.home, f.away].map(x => [x, aggressive(L, x)]).filter(x => x[1]);
   if (!t.length) return '';
-  return `<h3>🟨 Équipe${t.length > 1 ? 's' : ''} agressive${t.length > 1 ? 's' : ''}</h3><div class="card small">${t.map(([x, a]) => `<b>${esc(x)}</b> prend <b>${Math.round((a - 1) * 100)} %</b> de cartons de plus que la moyenne${L.cup ? ' (chiffres de son championnat)' : ' de son championnat'}.`).join('<br>')}
-    <div class="muted" style="margin-top:4px">👉 Bon terrain pour un pari cartons (« + de cartons », « ${esc(short(t[0][0]))} prend plus de cartons »). Demande à BetBot « coupon cartons ».</div></div>`;
+  return `<h3>🟨 Équipe${t.length > 1 ? 's' : ''} agressive${t.length > 1 ? 's' : ''}</h3><div class="card small">${t.map(([x, a]) => `<b>${esc(x)}</b> prend beaucoup de cartons cette saison${L.cup ? ' (dans son championnat)' : ''}.`).join('<br>')}
+    <div style="margin-top:4px">📊 Testé sur 1 626 matchs (2025-26) : les équipes avec ce badge ont pris en moyenne <b>12 % de cartons de plus</b> (2,30 contre 2,05 par match). Effet réel mais modeste.</div><div class="muted" style="margin-top:4px">👉 Bon terrain pour un pari cartons (« + de cartons », « ${esc(short(t[0][0]))} prend plus de cartons »). Demande à BetBot « coupon cartons ».</div></div>`;
 }
 function renderOuverture(f, p) {
   const mt = matchType(p, f.odds || {});
@@ -1442,6 +1442,7 @@ const SC_BASE = { F: 0.06, M: 0.04, D: 0.015, G: 0 }, SC_PRIOR = { F: 0.2, M: 0.
 const AS_BASE = { F: 0.04, M: 0.04, D: 0.01, G: 0 }, AS_PRIOR = { F: 0.12, M: 0.1, D: 0.04, G: 0 };
 // joueur decisif = but OU passe decisive (test 2025-26 : log-loss 0,3745 contre 0,3838, « 40-50 % » -> 46,8 % reel)
 const DC_BASE = { F: 0.12, M: 0.06, D: 0.025, G: 0 };
+const SC_CAL = 0.78, AS_CAL = 0.85;
 const PMODES = { g: { id: 'SC', label: 'Buteurs', verb: 'marque', key: 'p' }, a: { id: 'AS', label: 'Passeurs', verb: 'fait une passe décisive', key: 'pa' }, d: { id: 'DC', label: 'Joueurs décisifs', verb: 'est décisif (but ou passe)', key: 'pd' } };
 const lastName = (n) => String(n).split(/[ .]+/).filter(Boolean).pop()?.toLowerCase() || '';
 function scorers(L, f, pred) {
@@ -1461,9 +1462,11 @@ function scorers(L, f, pred) {
         const share = (p.g + 10 * (SC_PRIOR[p.pos] ?? 0.07)) / (G + 10);
         const mins = p.st ? Math.max(45, Math.min(90, (p.min - 20 * Math.max(0, p.ap - p.st)) / p.st)) : 60;
         const m = mins / 90, sa = ((p.a || 0) + 20 * (AS_PRIOR[p.pos] ?? 0.08)) / (A + 20);
-        const prob = 1 - Math.exp(-((SC_BASE[p.pos] ?? 0.04) + 1.1 * lam * share * m));
-        const pa = 1 - Math.exp(-((AS_BASE[p.pos] ?? 0.04) + 0.6 * lam * sa * m));
-        const pd = 1 - Math.exp(-((DC_BASE[p.pos] ?? 0.06) + 0.8 * lam * share * m + 0.8 * lam * sa * m));
+        // calibrage (test 2025-26, 1 626 matchs, 22 867 joueurs) : l'ancienne formule annoncait 12,4 % pour 9,5 % reels (buteurs)
+        // et 8,4 % pour 6,9 % (passeurs) -> intensites multipliees par SC_CAL / AS_CAL
+        const prob = 1 - Math.exp(-SC_CAL * ((SC_BASE[p.pos] ?? 0.04) + 1.1 * lam * share * m));
+        const pa = 1 - Math.exp(-AS_CAL * ((AS_BASE[p.pos] ?? 0.04) + 0.6 * lam * sa * m));
+        const pd = 1 - Math.exp(-SC_CAL * ((DC_BASE[p.pos] ?? 0.06) + 0.8 * lam * share * m + 0.8 * lam * sa * m));
         return { name: p.n, team, pos: p.pos, goals: p.g, assists: p.a || 0, p: prob, pa, pd, sure: !!xi };
       }).sort((a, b) => b.p - a.p);
   };
@@ -2856,7 +2859,7 @@ function chatPlayerCoupon(kind, q, all, per, now, nAsk) {
       legs.push({ e, p, label: pk.label, why: `${tot.toFixed(1).replace('.', ',')} cartons attendus${aggressive(L, f.home) || aggressive(L, f.away) ? ' · 🟨 équipe agressive' : ''}${eng.cards.referee ? ' · arbitre ' + esc(eng.cards.referee) : ''}` });
     } else {
       const sc = scorers(L, f, e.pred); if (!sc) continue;
-      const key = kind === 'scorer' ? 'p' : 'pa', min = kind === 'scorer' ? 0.35 : 0.22;
+      const key = kind === 'scorer' ? 'p' : 'pa', min = kind === 'scorer' ? 0.30 : 0.20;
       const best = [...sc.home, ...sc.away].sort((a, b) => b[key] - a[key])[0];
       if (!best || best[key] < min) continue;
       legs.push({ e, p: best[key], label: `${best.name} ${kind === 'scorer' ? 'marque' : 'fait une passe décisive'}`, why: `${esc(short(best.team))} · ${best.goals} but${best.goals > 1 ? 's' : ''}, ${best.assists} passe${best.assists > 1 ? 's' : ''} cette saison${best.sure ? ' · titulaire confirmé' : ''}` });
