@@ -115,6 +115,7 @@ export function normalizeRow(r) {
     hst: num(r.HST), ast: num(r.AST), // tirs cadres
     hs: num(r.HS), as: num(r.AS), // tirs totaux
     hy: num(r.HY), ay: num(r.AY), hr: num(r.HR), ar: num(r.AR), ref: r.Referee || null, // cartons, arbitre
+    hf: num(r.HF), af: num(r.AF), // fautes
     odds: {
       h: first(r, ['AvgH', 'B365H', 'PSH', 'AvgCH', 'PSCH', 'BbAvH']),
       d: first(r, ['AvgD', 'B365D', 'PSD', 'AvgCD', 'PSCD', 'BbAvD']),

@@ -19,6 +19,7 @@ import { firstLeg, retourInfo, adjustModel } from './retour.js';
 import { matchType } from './ouverture.js';
 import { shareCouponImage } from './share-img.js';
 import { setHealth } from './health.js';
+import { cardPick, teamFouls, bookedPlayers } from './cartons.js';
 import { specialKind, cornerProb, saferCornerLine, findScorer, verdict } from './special.js';
 import { matchLeg } from './recoupon.js';
 import { journalSnapshot } from './journal.js';
@@ -210,11 +211,11 @@ function refitAll() {
 }
 
 // ---------- routeur ----------
-const routes = { premium: viewPremium, matchs: viewMatchs, match: viewMatch, top: viewTop, analyse: viewAnalyse, coupon: viewCoupon, suivi: viewSuivi, chat: viewChat, pdf: viewPdf, weekend: viewWeekend, regle: viewRegle, desaccord: viewDesaccord, resultats: viewResults, bilan: viewBilan };
+const routes = { premium: viewPremium, matchs: viewMatchs, match: viewMatch, top: viewTop, analyse: viewAnalyse, coupon: viewCoupon, suivi: viewSuivi, chat: viewChat, pdf: viewPdf, weekend: viewWeekend, regle: viewRegle, desaccord: viewDesaccord, cartons: viewCartons, resultats: viewResults, bilan: viewBilan };
 async function route() {
   const parts = (location.hash.replace(/^#\/?/, '') || 'chat').split('/').map(decodeURIComponent);
   const name = routes[parts[0]] ? parts[0] : 'chat'; // BetBot est la page d'accueil
-  const tab = name === 'match' ? 'matchs' : (name === 'pdf' || name === 'weekend' || name === 'regle' || name === 'desaccord' || name === 'bilan') ? 'top' : name;
+  const tab = name === 'match' ? 'matchs' : (name === 'pdf' || name === 'weekend' || name === 'regle' || name === 'desaccord' || name === 'cartons' || name === 'bilan') ? 'top' : name;
   renderSportBar(['matchs', 'top', 'analyse'].includes(name), name === 'top');
   document.querySelectorAll('.tabbar a').forEach(a => a.classList.toggle('active', a.dataset.tab === tab));
   window.scrollTo(0, 0);
@@ -1034,6 +1035,7 @@ async function viewTop() {
   const ranges = [[1, "Aujourd'hui"], [2, '48 h'], [3, '3 jours'], [7, '7 jours']];
   $view.innerHTML = `<h2 class="row" style="gap:8px"><span class="robot-big">${ROBOT}</span> Sélections de l'IA</h2>
     <a href="#/bilan" class="card pdf-banner">📊 <b>Bilan de l'IA</b><span class="small muted"> · ses pronostics enregistrés avant match, comparés aux vrais résultats</span> ›</a>
+    <a href="#/cartons" class="card pdf-banner">🟨 <b>Coupons cartons</b><span class="small muted"> · de 1 à 30 sélections, cartons attendus, fautes, joueurs les plus avertis</span> ›</a>
     <a href="#/desaccord" class="card pdf-banner">⚖️ <b>IA contre bookmaker</b><span class="small muted"> · les matchs où ils ne sont pas d'accord, et qui a raison</span> ›</a>
     <a href="#/regle" class="card pdf-banner">🧭 <b>Double chance ou pas de nul ?</b><span class="small muted"> · la bonne protection pour chaque match</span> ›</a>
     <a href="#/weekend" class="card pdf-banner">🗓️ <b>Coupons du week-end</b><span class="small muted"> · Safe, Standard, Ambitieux, Millionnaire, avec l'historique</span> ›</a>
@@ -2056,12 +2058,21 @@ async function stopSpeak() {
   avatarTok++; setAvatar('idle'); bigTalkEnd();
   try { if (nativeTTS()) await globalThis.Capacitor.nativePromise('TextToSpeech', 'stop', {}); else globalThis.speechSynthesis?.cancel(); } catch { /* */ }
 }
+// Texte lu a voix haute : heures, pourcentages et cotes dits en toutes lettres (le sous-titre garde l'ecriture courte)
+function sayable(t) {
+  return String(t)
+    .replace(/\b(\d{1,2})[:h](\d{2})\b/g, (m, h, mi) => `${+h} heure${+h > 1 ? 's' : ''}${mi === '00' ? '' : ' ' + +mi}`)
+    .replace(/\b(\d+)\s?h\b/g, (m, h) => `${h} heure${+h > 1 ? 's' : ''}`)
+    .replace(/(\d)\s?%/g, '$1 pour cent')
+    .replace(/\bvs\b/gi, 'contre').replace(/~/g, 'environ ');
+}
 async function speak(text) {
   if (!text) return;
   await stopSpeak();
   const tok = ++avatarTok;
   const done = () => { if (tok === avatarTok) { setAvatar('idle'); bigTalkEnd(); } };
   setAvatar('speaking'); bigTalk(text);
+  text = sayable(text);
   try {
     const { v, chosen } = await pickVoice();
     // voix d'homme trouvee ou choisie : ton naturel ; sinon voix legerement plus grave (sans exces : ca sonne faux)
@@ -2651,7 +2662,7 @@ async function chatAnswer(text) {
   }
   if (Q.intent === 'help') return chatHelp();
   if (Q.intent === 'buteurs') {
-    const range = per || { from: now, to: now + 2 * DAY, label: 'dans les 48 h' };
+    const range = per || { from: now, to: now + 2 * DAY, label: 'dans les 48 heures' };
     const ents = all.filter(e => e.fixture.date >= range.from && e.fixture.date < range.to);
     const mode = Q.playerMode || 'g', M = PMODES[mode];
     const list = topScorers(ents, Q.n || 8, mode);
@@ -2666,7 +2677,7 @@ async function chatAnswer(text) {
       + chipsHtml(['Qui va marquer ?', 'Les meilleurs passeurs', 'Les joueurs décisifs'].filter(t => !(mode === 'g' && /marquer/.test(t) || mode === 'a' && /passeurs/.test(t) || mode === 'd' && /décisifs/.test(t))));
   }
   if (Q.intent === 'coupon') return chatCoupon(Q, all, per, sp, now, loadFail);
-  let range = per || { from: now, to: now + 2 * DAY, label: 'dans les 48 h' };
+  let range = per || { from: now, to: now + 2 * DAY, label: 'dans les 48 heures' };
   let entries = all.filter(e => e.fixture.date >= range.from && e.fixture.date < range.to);
   const sportTxt = sp !== 'foot' ? ` (${SPORT_NAME[sp]})` : '';
   let pre = '';
@@ -2828,22 +2839,21 @@ function aggroBadge(L, f) {
 function chatPlayerCoupon(kind, q, all, per, now, nAsk) {
   let range = per;
   if (!range) { const end = new Date(); end.setHours(23, 59, 59, 999);
-    range = all.filter(e => !e.pred.sport && e.fixture.date <= end.getTime()).length >= 8 ? { from: now, to: end.getTime(), label: "aujourd'hui" } : { from: now, to: now + 2 * DAY, label: 'dans les 48 h' }; }
+    range = all.filter(e => !e.pred.sport && e.fixture.date <= end.getTime()).length >= 8 ? { from: now, to: end.getTime(), label: "aujourd'hui" } : { from: now, to: now + 2 * DAY, label: 'dans les 48 heures' }; }
   const cupWord = /ligue des champions|champions league|\bldc\b|\bucl\b/.test(q) ? 'UCL' : /europa league|ligue europa|\buel\b/.test(q) ? 'UEL' : /conference|conference league|\buecl\b/.test(q) ? 'UECL' : null;
   const lgs = cupWord ? [cupWord] : [...new Set(all.map(e => e.league))].filter(c => { const L = leagueByCode(c); return L && norm(L.name).length > 3 && q.includes(norm(L.name)); });
   if (cupWord && range.label !== 'cette semaine' && !per) range = { from: now, to: now + 7 * DAY, label: 'cette semaine' };
   const ents = all.filter(e => !e.pred.sport && e.fixture.date >= range.from && e.fixture.date < range.to && (!lgs.length || lgs.includes(e.league)));
   const where = (lgs.length ? lgs.map(c => leagueByCode(c).name).join(', ') + ' ' : '') + range.label;
-  const N = Math.min(nAsk || 3, 10);
+  const N = Math.min(nAsk || (kind === 'cards' ? 5 : 3), kind === 'cards' ? 30 : 10);
   const legs = [];
   for (const e of ents) {
     const L = state.leagues[e.league], f = e.fixture; if (!L) continue;
     if (kind === 'cards') {
-      const eng = combiEngine(L, f, e.pred); if (!eng.cards) continue;
-      const pr = legProbs(eng), lines = ['CK_O5.5', 'CK_O4.5', 'CK_O3.5', 'CK_O2.5'].filter(id => pr[id] >= 0.72);
-      if (!lines.length) continue;
-      const id = lines[0], p = pr[id], tot = eng.cards.kh + eng.cards.ka;
-      legs.push({ e, p, label: legLabel(id, f.home, f.away), why: `${tot.toFixed(1).replace('.', ',')} cartons attendus${aggressive(L, f.home) || aggressive(L, f.away) ? ' · 🟨 équipe agressive' : ''}${eng.cards.referee ? ' · arbitre ' + esc(eng.cards.referee) : ''}` });
+      const ci = cardInfo(e); if (!ci) continue;
+      const pk = cardPick(ci.kh, ci.ka, f.home, f.away, /equipe|plus de cartons|sanctionn/.test(q) ? 'equipe' : /ligne|\+ de/.test(q) ? 'lignes' : 'sur'); if (!pk) continue;
+      const p = pk.p, tot = ci.kh + ci.ka, eng = { cards: { referee: ci.ref } };
+      legs.push({ e, p, label: pk.label, why: `${tot.toFixed(1).replace('.', ',')} cartons attendus${aggressive(L, f.home) || aggressive(L, f.away) ? ' · 🟨 équipe agressive' : ''}${eng.cards.referee ? ' · arbitre ' + esc(eng.cards.referee) : ''}` });
     } else {
       const sc = scorers(L, f, e.pred); if (!sc) continue;
       const key = kind === 'scorer' ? 'p' : 'pa', min = kind === 'scorer' ? 0.35 : 0.22;
@@ -2861,7 +2871,7 @@ function chatPlayerCoupon(kind, q, all, per, now, nAsk) {
       <div class="ellipsis"><b>${esc(l.label)}</b></div><div class="small muted ellipsis">${l.why}</div></div><div class="small" style="text-align:right;flex:none"><b>${pct(l.p)}</b><br>~${fmtOdds(0.93 / l.p)}</div></div>`).join('') + `</div>`;
   h += `<div class="card small"><b>Cote estimée ~${fmtOdds(odds)}</b> · chance ${pct(p, 1)} · 1 000 F rapporteraient ~${money(1000 * odds)}<div class="muted">Cotes estimées (~) : compare avec celles de ton bookmaker, ne joue que si elles sont au moins aussi hautes.</div></div>`
     + `<button class="btn sm block wa" data-shareimg="${regShareImg({ title: T[0] + ' Coupon ' + T[1] + ' · ' + where, legs: pick.map(l => ({ home: l.e.fixture.home, away: l.e.fixture.away, date: l.e.fixture.date, label: l.label, odds: 0.93 / l.p, estimated: true })), odds, stake: 1000 })}">📸 Partager en image (WhatsApp)</button>`;
-  h += `<div class="small muted" style="margin-top:6px">${kind === 'cards' ? 'Les cartons dépendent beaucoup de l\'arbitre et du scénario du match.' : 'Un buteur ou passeur dépasse rarement 50 % : même un bon coupon perd souvent.'} Pour plus de sélections, demande « coupon ${T[1]} de 5 ».</div>`
+  h += `<div class="small muted" style="margin-top:6px">${kind === 'cards' ? 'Les cartons dépendent beaucoup de l\'arbitre et du scénario du match.' : 'Un buteur ou passeur dépasse rarement 50 % : même un bon coupon perd souvent.'} Pour plus de sélections, demande « coupon ${T[1]} de ${kind === 'cards' ? 20 : 5} ».${kind === 'cards' ? ' Tout le détail (fautes, joueurs les plus avertis) : <a href="#/cartons">rubrique Coupons cartons</a>.' : ''}</div>`
     + `<div class="chips" style="flex-wrap:wrap;margin:6px 0">${[['⚽ Buteurs', 'coupon buteurs'], ['🅰️ Passeurs', 'coupon passeurs'], ['🟨 Cartons', 'coupon cartons'], ['🏆 Buteurs Ligue des champions', 'coupon buteurs ligue des champions'], ['🏆 Buteurs Europa', 'coupon buteurs europa league'], ['🏆 Buteurs Conférence', 'coupon buteurs conference league']].map(([l, t]) => `<button class="chip" data-chatsay="${esc(t)}">${l}</button>`).join('')}</div>`;
   return h;
 }
@@ -2875,8 +2885,8 @@ function couponChips(scope = '') {
 // Pourquoi ce pari : les indicateurs de l'appli, en une ligne
 function pickWhy(c) {
   const out = [`${pct(c.market.p)} de chances`, `cote ${c.estimated ? '~' : ''}${c.odds.toFixed(2).replace('.', ',')}`];
-  const mt = matchType(c.pred, c.fixture.odds || {}); if (mt) out.push(mt.type === 'ferme' ? '🔒 match fermé' : '🔓 match ouvert');
-  if (disagreement(c.pred)) out.push('⚖️ IA ≠ bookmaker');
+  const mt = c.pred.sport ? null : matchType(c.pred, c.fixture.odds || {}); if (mt) out.push(mt.type === 'ferme' ? '🔒 match fermé' : '🔓 match ouvert');
+  if (!c.pred.sport && disagreement(c.pred)) out.push('⚖️ IA ≠ bookmaker');
   if (c.pred.retour) out.push('🔁 match retour');
   if (c.ev > 0.03) out.push(`💰 valeur +${Math.round(c.ev * 100)} %`);
   return out.join(' · ');
@@ -2886,14 +2896,14 @@ function chatProfiles(which, q, all, per, now, pre = null) {
   let range = per;
   if (pre) range = { from: 0, to: Infinity, label: pre.label };
   if (!range && !pre) { const end = new Date(); end.setHours(23, 59, 59, 999);
-    range = all.filter(e => !e.pred.sport && e.fixture.date <= end.getTime()).length >= 8 ? { from: now, to: end.getTime(), label: "aujourd'hui" } : { from: now, to: now + 2 * DAY, label: 'dans les 48 h' }; }
+    range = all.filter(e => e.fixture.date <= end.getTime()).length >= 8 ? { from: now, to: end.getTime(), label: "aujourd'hui" } : { from: now, to: now + 2 * DAY, label: 'dans les 48 heures' }; }
   const lgs = [...new Set(all.map(e => e.league))].filter(c => { const L = leagueByCode(c); return L && norm(L.name).length > 3 && q.includes(norm(L.name)); });
-  const ents = pre ? pre.ents : all.filter(e => !e.pred.sport && e.fixture.date >= range.from && e.fixture.date < range.to && (!lgs.length || lgs.includes(e.league)));
+  const ents = pre ? pre.ents : all.filter(e => e.fixture.date >= range.from && e.fixture.date < range.to && (!lgs.length || lgs.includes(e.league)));
   const where = (lgs.length ? lgs.map(c => leagueByCode(c).name).join(', ') + ' ' : '') + range.label;
   if (!ents.length) return `Je n'ai pas de match ${esc(where)} pour composer ce coupon. Essaie « coupon ${which === 'all' ? 'standard' : which} de la semaine ».`;
   const cands = candidates(ents), profs = which === 'all' ? PROFILES : PROFILES.filter(p => p.id === which);
   const name = userName() ? esc(userName()) + ', v' : 'V';
-  let html = `${name}oici ${profs.length > 1 ? 'mes 4 propositions' : 'ton coupon <b>' + esc(profs[0].name) + '</b>'} sur <b>${ents.length} matchs ${esc(where)}</b>, analysés un par un (probabilité, cote, match fermé ou ouvert, avis du bookmaker). Même méthode que les coupons du week-end : une seule sélection par match, pas de victoire sèche sur un match fermé.`;
+  let html = `${name}oici ${profs.length > 1 ? 'mes 4 propositions' : 'ton coupon <b>' + esc(profs[0].name) + '</b>'} sur <b>${ents.length} matchs ${esc(where)}</b>, analysés un par un (probabilité, cote, match fermé ou ouvert, avis du bookmaker). Même méthode que les coupons du week-end : une seule sélection par match${ents.some(e => e.pred.sport) ? '' : ', pas de victoire sèche sur un match fermé'}.`;
   for (const pr of profs) {
     const cp = buildCoupon(cands, pr);
     html += `<h3 style="margin-top:12px">${pr.icon} ${esc(pr.name)} <span class="small muted">· ${esc(pr.desc)}</span></h3>`;
@@ -2909,7 +2919,7 @@ function chatProfiles(which, q, all, per, now, pre = null) {
 }
 // « Tous les matchs de demain », « liste des matchs de Serie B »... : liste complete groupee par championnat + coupon propose
 function chatList(q, all, per, sp, now) {
-  const range = per || { from: now, to: now + 2 * DAY, label: 'dans les 48 h' };
+  const range = per || { from: now, to: now + 2 * DAY, label: 'dans les 48 heures' };
   const lgs = [...new Set(all.map(e => e.league))].filter(c => { const L = leagueByCode(c); if (!L) return false;
     const n = norm(L.name); return n.length > 3 && q.includes(n); });
   const ents = all.filter(e => e.fixture.date >= range.from && e.fixture.date < range.to && (!lgs.length || lgs.includes(e.league))).sort((a, b) => a.fixture.date - b.fixture.date);
@@ -2940,7 +2950,7 @@ function chatCoupon(Q, all, per, sp, now, failedSport = []) {
   if (Q.target && !Q.markets) Q = { ...Q, markets: 'all' };
   const sportTxt = sp !== 'foot' ? ` (${SPORT_NAME[sp]})` : '';
   const ranges = per ? [per] : [
-    { from: now, to: now + 2 * DAY, label: 'dans les 48 h' }, { from: now, to: now + 3 * DAY, label: 'sur 3 jours' },
+    { from: now, to: now + 2 * DAY, label: 'dans les 48 heures' }, { from: now, to: now + 3 * DAY, label: 'sur 3 jours' },
     { from: now, to: now + 7 * DAY, label: 'sur 7 jours' }, { from: now, to: Infinity, label: 'sur tous les matchs à venir' }];
   let best = null;
   for (const r of ranges) {
@@ -3512,6 +3522,53 @@ async function viewBilan() {
 // ---------- REGLE « DOUBLE CHANCE DU FAVORI OU PAS DE NUL » ----------
 const REGLE_TABLE = [['80 % et plus', '17,7 %', '9,8 %', '1X / X2 (passe 90 %)'], ['70-80 %', '24,7 %', '19,4 %', '1X / X2 (passe 81 %)'], ['55-70 %', '~26-29 %', '~26-29 %', 'les deux se valent'], ['50-55 % (serré)', '29,2 %', '33,8 %', '12 « pas de nul » (passe 71 %)']];
 // ---------- ⚖️ IA contre bookmaker : matchs en desaccord a suivre ----------
+// ---------- 🟨 Rubrique cartons ----------
+function cardInfo(e) {
+  const L = state.leagues[e.league], f = e.fixture; if (!L || e.pred.sport) return null;
+  const eng = combiEngine(L, f, e.pred); if (!eng.cards) return null;
+  const { kh, ka } = eng.cards, res = L.data?.results || [];
+  const pk = (team) => { if (!L.players) return []; const k = Object.keys(L.players).find(n => sameClub(n, team)); return k ? bookedPlayers(L.players[k]) : []; };
+  return { e, L, f, kh, ka, ref: eng.cards.referee, fh: teamFouls(res, f.home), fa: teamFouls(res, f.away), ph: pk(f.home), pa: pk(f.away), aggH: aggressive(L, f.home), aggA: aggressive(L, f.away) };
+}
+function cardWhy(c, withPlayers = true) {
+  const n = (x) => x.toFixed(1).replace('.', ',');
+  const pl = withPlayers ? [...c.ph.map(p => [p, c.f.home]), ...c.pa.map(p => [p, c.f.away])].sort((a, b) => b[0].per90 - a[0].per90).slice(0, 2) : [];
+  return `🟨 attendus : ${esc(short(c.f.home))} <b>${n(c.kh)}</b> · ${esc(short(c.f.away))} <b>${n(c.ka)}</b> · total <b>${n(c.kh + c.ka)}</b>`
+    + (c.fh != null && c.fa != null ? `<br>⚠️ fautes/match : ${n(c.fh)} · ${n(c.fa)}` : '')
+    + (c.aggH || c.aggA ? ` · 🟨 ${[c.aggH && short(c.f.home), c.aggA && short(c.f.away)].filter(Boolean).map(esc).join(' & ')} agressi${c.aggH && c.aggA ? 'ves' : 've'}` : '')
+    + (c.ref ? `<br>👨‍⚖️ arbitre ${esc(c.ref)}` : '')
+    + (pl.length ? `<br>👤 plus avertis : ${pl.map(([p, t]) => `${esc(p.name)} (${esc(short(t))}, ${p.yc} 🟨${p.rc ? ' ' + p.rc + ' 🟥' : ''})`).join(', ')}` : '');
+}
+async function viewCartons() {
+  const ck = state.ck ||= { days: 2, mode: 'sur', n: 5 };
+  $view.innerHTML = `<h2>🟨 Coupons cartons</h2>
+    <div class="card small">Cartons attendus pour chaque équipe d'après sa saison (jaunes + rouges), l'adversaire et l'arbitre. <b>Modèle vérifié</b> : 49,4 % annoncés, 49,5 % réels sur 6 484 paris de la saison 2025-26 ; coupons « + de X cartons » à 72 % minimum : 79 % de réussite sur 1 068 matchs.</div>
+    <div class="small" style="margin:10px 0 4px"><b>Période</b></div><div class="chips">${[[1, "Aujourd'hui"], [2, '48 heures'], [7, '7 jours']].map(([d, l]) => `<button class="chip ${ck.days === d ? 'on' : ''}" data-ckd="${d}">${l}</button>`).join('')}</div>
+    <div class="small" style="margin:10px 0 4px"><b>Type de pari</b></div><div class="chips" style="flex-wrap:wrap">${[['sur', '🛡️ Le plus sûr'], ['lignes', '📈 + de X cartons'], ['equipe', '⚔️ Équipe la plus sanctionnée ou égalité']].map(([k, l]) => `<button class="chip ${ck.mode === k ? 'on' : ''}" data-ckm="${k}">${l}</button>`).join('')}</div>
+    <div class="small" style="margin:10px 0 4px"><b>Nombre de sélections : <span id="ckn-v">${ck.n}</span></b></div><input type="range" id="ckn" min="1" max="30" value="${ck.n}" style="width:100%">
+    <div id="ckc">${loader('Analyse des cartons...')}</div>`;
+  $view.querySelectorAll('[data-ckd]').forEach(b => b.onclick = () => { ck.days = +b.dataset.ckd; viewCartons(); });
+  $view.querySelectorAll('[data-ckm]').forEach(b => b.onclick = () => { ck.mode = b.dataset.ckm; viewCartons(); });
+  const rg = document.getElementById('ckn'); rg.oninput = () => { document.getElementById('ckn-v').textContent = rg.value; }; rg.onchange = () => { ck.n = +rg.value; viewCartons(); };
+  const top = await ensureTop(null, 'foot').catch(() => null);
+  const el = document.getElementById('ckc'); if (!el) return;
+  const now = Date.now(), end = ck.days === 1 ? new Date().setHours(23, 59, 59, 999) : now + ck.days * DAY;
+  const infos = (top?.entries || []).filter(e => !e.pred.sport && e.fixture.date > now && e.fixture.date <= end).map(cardInfo).filter(Boolean);
+  if (!infos.length) { el.innerHTML = `<div class="card">Aucun match avec statistiques de cartons sur cette période. Essaie « 7 jours ».</div>`; return; }
+  const picks = infos.map(c => ({ c, pk: cardPick(c.kh, c.ka, c.f.home, c.f.away, ck.mode) })).filter(x => x.pk);
+  const sel = [...picks].sort((a, b) => b.pk.p - a.pk.p).slice(0, ck.n).sort((a, b) => a.c.f.date - b.c.f.date);
+  const odds = sel.reduce((s, x) => s * Math.max(1.03, 0.93 / x.pk.p), 1), p = sel.reduce((s, x) => s * x.pk.p, 1);
+  const row = (c, pk) => `<div class="sel" data-open="${esc(c.e.league + '§' + c.e.key)}" style="cursor:pointer;align-items:flex-start"><div class="grow" style="min-width:0">
+      <div class="small muted ellipsis">${(leagueByCode(c.e.league) || {}).flag || ''} ${esc(short(c.f.home))} - ${esc(short(c.f.away))} · ${esc(dayLabel(c.f.date))} ${tFmt.format(new Date(c.f.date))}</div>
+      ${pk ? `<div class="ellipsis"><b>${esc(pk.label)}</b></div>` : ''}<div class="small" style="margin-top:2px">${cardWhy(c)}</div></div>
+      ${pk ? `<div class="small" style="text-align:right;flex:none"><b>${pct(pk.p)}</b><br>~${fmtOdds(0.93 / pk.p)}</div>` : ''}</div>`;
+  el.innerHTML = `<h3>🎯 Ton coupon cartons · ${sel.length} sélection${sel.length > 1 ? 's' : ''}</h3><div class="card">${sel.map(x => row(x.c, x.pk)).join('')}</div>
+    <div class="card small"><b>Cote estimée ~${fmtOdds(odds)}</b> · chance ${pct(p, 1)} · 1 000 F rapporteraient ~${money(1000 * odds)}
+      <div class="muted">Les meilleures sélections parmi ${infos.length} matchs analysés, une par match. Cotes estimées (~) : joue seulement si ton bookmaker paie au moins autant.${sel.length > 8 ? ' Plus il y a de sélections, plus le coupon perd souvent.' : ''}</div></div>
+    <button class="btn block wa" data-shareimg="${regShareImg({ title: '🟨 Coupon cartons', legs: sel.map(x => ({ home: x.c.f.home, away: x.c.f.away, date: x.c.f.date, label: x.pk.label, odds: 0.93 / x.pk.p, estimated: true })), odds, stake: 1000 })}">📸 Partager en image (WhatsApp)</button>
+    <h3 style="margin-top:16px">📋 Tous les matchs analysés (${infos.length})</h3><div class="small muted" style="margin-bottom:4px">Du plus grand nombre de cartons attendus au plus petit.</div>
+    <div class="card">${[...infos].sort((a, b) => (b.kh + b.ka) - (a.kh + a.ka)).slice(0, 60).map(c => row(c, null)).join('')}</div>`;
+}
 async function viewDesaccord() {
   const days = state.disDays ||= 3;
   $view.innerHTML = `<h2>⚖️ IA contre bookmaker</h2>

@@ -63,6 +63,7 @@ async function main() {
           (teams[s.team.name] ||= []).push({
             n: x.player.name, f: x.player.firstname || '', l: x.player.lastname || '', pos: (s.games.position || 'M')[0],
             g: s.goals?.total || 0, a: s.goals?.assists || 0, st: s.games.lineups || 0, ap: s.games.appearences || 0, min: s.games.minutes || 0,
+            yc: s.cards?.yellow || 0, rc: (s.cards?.red || 0) + (s.cards?.yellowred || 0), fc: s.fouls?.committed || 0,
           });
         }
       }
