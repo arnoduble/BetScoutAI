@@ -154,7 +154,10 @@ async function getLeague(code, force = false) {
   if (sp === 'foot' && !data.league.cup) { try { L.poss = (await loadPossession())?.leagues?.[code] || null; } catch { L.poss = null; } }
   if (sp === 'foot') { try { L.oddsOpen = await loadOddsOpen(); } catch { L.oddsOpen = {}; } recordOpenOdds(code, data.fixtures); }
   if (sp === 'foot') { try { L.inj = await loadInjuries(); } catch { L.inj = {}; } }
-  if (sp === 'foot' && !data.league.cup) { try { L.players = (await loadPlayers())?.[code]?.teams || null; } catch { L.players = null; } }
+  if (sp === 'foot') { try { const P = await loadPlayers();
+    // coupes d'Europe : chaque club garde les stats de sa saison dans son championnat
+    L.players = data.league.cup ? Object.assign({}, ...Object.values(P || {}).map(x => x?.teams || {})) : P?.[code]?.teams || null;
+    if (L.players && !Object.keys(L.players).length) L.players = null; } catch { L.players = null; } }
   if (data.league.sport === 'hockey') calibrateTies(L.model, data.results);
   state.leagues[code] = L;
   return L;
@@ -390,6 +393,7 @@ function renderFixtures(L) {
       ${(() => { const b = sp === 'foot' ? bttsRule(p) : null; return b?.ok ? `<div class="small center" style="margin-top:6px;color:var(--accent)">💡 BTTS Oui ${pct(b.pB)} plus sûr que la victoire de ${esc(short(b.fav))} (${pct(b.pFav)})</div>` : ''; })()}
       ${(() => { const inj = sp === 'foot' ? injuriesFor(L, f) : null; const nh = inj?.home.filter(x => x.t === 'A').length || 0, na = inj?.away.filter(x => x.t === 'A').length || 0; return nh + na >= 2 ? `<div class="small center" style="margin-top:6px;color:var(--amber)">🚑 Absents : ${esc(short(f.home))} ${nh} · ${esc(short(f.away))} ${na}</div>` : ''; })()}
       ${(() => { const mt = sp === 'foot' ? matchType(p, f.odds || {}) : null; return mt ? `<div class="small center" style="margin-top:6px"><span class="disagree-flag">${mt.type === 'ferme' ? `🔒 Match fermé · nul ${pct(mt.pD)}` : `🔓 Match ouvert · +2,5 buts ${pct(mt.pO)}`}</span></div>` : ''; })()}
+      ${sp === 'foot' && aggroBadge(L, f) ? `<div class="small center" style="margin-top:6px">${aggroBadge(L, f)}</div>` : ''}
       ${p.retour ? `<div class="small center" style="margin-top:6px"><span class="disagree-flag">🔁 Retour · aller : ${esc(short(f.away))} ${p.retour.hg}-${p.retour.ag} ${esc(short(f.home))}${p.retour.effect ? ' · ' + esc(p.retour.effect.txt.split(' (')[0]) : ''}</span></div>` : ''}
       ${(() => { const dg = sp === 'foot' ? disagreement(p) : null; return dg ? `<div class="small center" style="margin-top:6px"><span class="disagree-flag">⚖️ IA ≠ bookmaker sur « ${dg.side === 'N' ? 'Nul' : esc(short(dg.side === '1' ? f.home : f.away))} » : ${pct(dg.ia[{ '1': 'h', N: 'd', '2': 'a' }[dg.side]])} contre ${pct(dg.bk[{ '1': 'h', N: 'd', '2': 'a' }[dg.side]])}</span></div>` : ''; })()}
       ${sp === 'foot' && p.final?.d >= 0.28 ? `<div class="small center" style="margin-top:6px"><span class="draw-flag">🟰 Fort risque de match nul : ${pct(p.final.d)}</span></div>` : ''}
@@ -618,7 +622,7 @@ function renderSimpleDetail(L, f) {
     ${!p.known ? '<div class="warn mt">Peu de matchs connus pour un des deux : prédiction moins fiable.</div>' : ''}
     ${inCoupon ? `<div class="small mt center">🎫 Dans ton coupon : <b>${esc(inCoupon.label)}</b></div>` : ''}
   </div>
-  ${!p.sport ? renderOuverture(f, p) + renderRetour(f, p) + renderDisagree(f, p) + renderBestEvent(L, f, p) : ''}
+  ${!p.sport ? renderAggro(L, f) + renderOuverture(f, p) + renderRetour(f, p) + renderDisagree(f, p) + renderBestEvent(L, f, p) : ''}
   ${values.length ? `<h3>💰 Value bets détectés</h3><div class="card">${values.map(m => mkRow(m, inCoupon)).join('')}</div>` : ''}
   <h3>Probabilités par source</h3>
   <div class="card"><table><tr><th class="l">Source</th><th>${esc(short(f.home))}</th><th>${esc(short(f.away))}</th></tr>
@@ -715,7 +719,7 @@ function renderDetail(L, f) {
     ${inCoupon ? `<div class="small mt center">🎫 Dans ton coupon : <b>${esc(inCoupon.label)}</b></div>` : ''}
   </div>
 
-  ${!p.sport ? renderOuverture(f, p) + renderRetour(f, p) + renderDisagree(f, p) + renderBestEvent(L, f, p) : ''}
+  ${!p.sport ? renderAggro(L, f) + renderOuverture(f, p) + renderRetour(f, p) + renderDisagree(f, p) + renderBestEvent(L, f, p) : ''}
   ${values.length ? `<h3>💰 Value bets détectés</h3><div class="card">${values.map(m => mkRow(m, inCoupon)).join('')}</div>` : ''}
 
   <div class="lineup-done" hidden></div>${renderInjuries(L, f)}${renderScorers(L, f, p)}${renderLineup(L, f)}
@@ -788,6 +792,13 @@ function bindOddsButtons(root, L) {
 }
 
 // Match ferme / ouvert sur la page du match
+// Equipe(s) agressive(s) sur la page du match
+function renderAggro(L, f) {
+  const km = L?.cards || L?.cardsCup, t = [f.home, f.away].map(x => [x, aggressive(L, x)]).filter(x => x[1]);
+  if (!t.length) return '';
+  return `<h3>🟨 Équipe${t.length > 1 ? 's' : ''} agressive${t.length > 1 ? 's' : ''}</h3><div class="card small">${t.map(([x, a]) => `<b>${esc(x)}</b> prend <b>${Math.round((a - 1) * 100)} %</b> de cartons de plus que la moyenne${L.cup ? ' (chiffres de son championnat)' : ' de son championnat'}.`).join('<br>')}
+    <div class="muted" style="margin-top:4px">👉 Bon terrain pour un pari cartons (« + de cartons », « ${esc(short(t[0][0]))} prend plus de cartons »). Demande à BetBot « coupon cartons ».</div></div>`;
+}
 function renderOuverture(f, p) {
   const mt = matchType(p, f.odds || {});
   if (!mt) return '';
@@ -2577,12 +2588,14 @@ async function chatAnswer(text) {
   if (/r[ée]sultats?(?! exact)|qui a gagn|a fait combien|ont fait combien|score final|scores? (d'hier|de la veille|d'aujourd'hui|du match|de ce soir|en direct)|c'est termin|matchs? termin/i.test(text) && !/r[ée]sultat du match \(t/i.test(text)) return chatResults(text);
   if (state.wiz) { const r = await wizardStep(text); if (r != null) return r; state.wiz = null; }
   const Q = parseQuery(text), q = Q.q;
+  // coupons buteurs / passeurs / cartons
+  const spk = /coupon|combin|ticket|propos|fais|donne|veux/.test(q) && (/\bbuteurs?\b|qui (va )?marquer/.test(q) ? 'scorer' : /\bpasseurs?\b|passes? decisives?/.test(q) ? 'assist' : /\bcartons?\b|jaunes?\b|agressi/.test(q) ? 'cards' : null);
   // coupons Safe / Standard / Ambitieux / Millionnaire (methode des coupons du week-end) ou propositions de jeux
-  const prof = /millionnaire|ambitieux|\bsafe\b|\bstandard\b/.test(q) && /coupon|combin|ticket|jeu|jouer|propos|fais|donne|veux/.test(q) ? (q.match(/millionnaire|ambitieux|safe|standard/) || [])[0]
+  const prof = spk ? null : /millionnaire|ambitieux|\bsafe\b|\bstandard\b/.test(q) && /coupon|combin|ticket|jeu|jouer|propos|fais|donne|veux/.test(q) ? (q.match(/millionnaire|ambitieux|safe|standard/) || [])[0]
     : /propos\w* (moi |nous )?(des |de )?(jeux|coupons)|jeux de coupons?|des coupons pour|quels? coupons?/.test(q) ? 'all'
     // « fais-moi un coupon » sans precision : pas de questions, directement les propositions (le pas a pas reste sur « coupon sur mesure »)
     : Q.intent === 'coupon' && Q.ask && !/sur mesure|personnalis|pas a pas|etape/.test(q) ? 'all' : null;
-  if (Q.intent === 'coupon' && Q.ask && !prof) return wizardStart(Q);
+  if (Q.intent === 'coupon' && Q.ask && !prof && !spk) return wizardStart(Q);
   if (Q.intent !== 'unknown') state.chatMiss = 0;
   if (Q.intent === 'name') { try { localStorage.setItem('bs_name', Q.name); } catch { /* */ } return `<b>Enchanté, ${esc(Q.name)} ! 🤝 Comment puis-je t'aider ?</b>` + helpChips(); }
   if (Q.intent === 'guide') return chatGuide();
@@ -2606,7 +2619,7 @@ async function chatAnswer(text) {
   const loadFail = (top0.failed || []).filter(c => leagueByCode(c)?.sport && (!implicit || sportFavs.has(c)));
   // questions de reflexion (pourquoi, est-ce que je peux, que penses-tu, conseille-moi...) : BetBot intelligent
   if (/\b(pourquoi|est.?ce que|que penses|qu en penses|tu penses|tu crois|dois.?je|je dois|je peux|puis.?je|peut.?on|conseille|explique|comment ca se fait|c est normal|tu ferais|tu me conseilles|vaut.?il|faut.?il|risque|strategie|gerer|bankroll|perdu|perdre)\b/.test(q)
-      && !Q.subs && !prof && !(Q.intent === 'coupon' && (Q.n || Q.target)) && await claudeReady()) {
+      && !Q.subs && !prof && !spk && !(Q.intent === 'coupon' && (Q.n || Q.target)) && await claudeReady()) {
     const nowF = Date.now() + 5 * 60000, fx = top.entries.filter(e => e.fixture.date > nowF);
     const f = findFixture(text, fx.map(e => e.fixture)) || findFixture(text, fx.map(e => e.fixture), { fuzzy: true });
     const extra = f ? 'Match dont parle le parieur (analyse de l\'appli) : ' + plain(chatMatch(fx.find(e => e.fixture === f))) : '';
@@ -2615,6 +2628,7 @@ async function chatAnswer(text) {
   const now = Date.now() + 5 * 60000;
   const all = top.entries.filter(e => e.fixture.date > now);
   if (prof) return chatProfiles(prof, q, all, per, now);
+  if (spk) return chatPlayerCoupon(spk, q, all, per, now, Q.n);
   // liste complete des matchs (calculee par l'appli, sans Claude), puis un coupon propose sur ces matchs
   if (/\b(tous|toutes) les (matchs?|affiches|rencontres)\b|\b(la )?liste des? (matchs?|affiches|rencontres)\b|\brubrique matchs?\b|\bquels? (sont les )?matchs? (il y a|ya|de|d|du|ce|cet|aujourd)/.test(q) && !Q.n && !Q.target) return chatList(q, all, per, sp, now);
   // analyse d'un match cite
@@ -2804,11 +2818,58 @@ function chatFallback(all) {
  */
 const loadFailMsg = (codes) => cantDo(`charger les matchs ${codes.map(c => (leagueByCode(c)?.flag || '') + ' ' + (leagueByCode(c)?.name || c)).join(', ')} pour l'instant : la source des données (ESPN) ne répond pas ou ta connexion est trop lente.`,
   'de réessayer dans quelques minutes, ou de demander du football :' + chipsHtml(['Combiné de 5 matchs ce week-end', 'Les paris les plus sûrs']));
+// Equipe agressive : prend nettement plus de cartons que la moyenne de son championnat (modele cartons)
+function aggressive(L, team) { const km = L?.cards || L?.cardsCup; const a = km?.att?.[team]; return a != null && a >= 1.25 ? a : null; }
+function aggroBadge(L, f) {
+  const t = [f.home, f.away].filter(x => aggressive(L, x));
+  return t.length ? `<span class="disagree-flag" title="Équipe qui prend beaucoup de cartons">🟨 ${t.map(x => esc(short(x))).join(' & ')} agressi${t.length > 1 ? 'ves' : 've'}</span>` : '';
+}
+// Coupons buteurs / passeurs / cartons (championnats et coupes d'Europe)
+function chatPlayerCoupon(kind, q, all, per, now, nAsk) {
+  let range = per;
+  if (!range) { const end = new Date(); end.setHours(23, 59, 59, 999);
+    range = all.filter(e => !e.pred.sport && e.fixture.date <= end.getTime()).length >= 8 ? { from: now, to: end.getTime(), label: "aujourd'hui" } : { from: now, to: now + 2 * DAY, label: 'dans les 48 h' }; }
+  const cupWord = /ligue des champions|champions league|\bldc\b|\bucl\b/.test(q) ? 'UCL' : /europa league|ligue europa|\buel\b/.test(q) ? 'UEL' : /conference|conference league|\buecl\b/.test(q) ? 'UECL' : null;
+  const lgs = cupWord ? [cupWord] : [...new Set(all.map(e => e.league))].filter(c => { const L = leagueByCode(c); return L && norm(L.name).length > 3 && q.includes(norm(L.name)); });
+  if (cupWord && range.label !== 'cette semaine' && !per) range = { from: now, to: now + 7 * DAY, label: 'cette semaine' };
+  const ents = all.filter(e => !e.pred.sport && e.fixture.date >= range.from && e.fixture.date < range.to && (!lgs.length || lgs.includes(e.league)));
+  const where = (lgs.length ? lgs.map(c => leagueByCode(c).name).join(', ') + ' ' : '') + range.label;
+  const N = Math.min(nAsk || 3, 10);
+  const legs = [];
+  for (const e of ents) {
+    const L = state.leagues[e.league], f = e.fixture; if (!L) continue;
+    if (kind === 'cards') {
+      const eng = combiEngine(L, f, e.pred); if (!eng.cards) continue;
+      const pr = legProbs(eng), lines = ['CK_O5.5', 'CK_O4.5', 'CK_O3.5', 'CK_O2.5'].filter(id => pr[id] >= 0.72);
+      if (!lines.length) continue;
+      const id = lines[0], p = pr[id], tot = eng.cards.kh + eng.cards.ka;
+      legs.push({ e, p, label: legLabel(id, f.home, f.away), why: `${tot.toFixed(1).replace('.', ',')} cartons attendus${aggressive(L, f.home) || aggressive(L, f.away) ? ' · 🟨 équipe agressive' : ''}${eng.cards.referee ? ' · arbitre ' + esc(eng.cards.referee) : ''}` });
+    } else {
+      const sc = scorers(L, f, e.pred); if (!sc) continue;
+      const key = kind === 'scorer' ? 'p' : 'pa', min = kind === 'scorer' ? 0.35 : 0.22;
+      const best = [...sc.home, ...sc.away].sort((a, b) => b[key] - a[key])[0];
+      if (!best || best[key] < min) continue;
+      legs.push({ e, p: best[key], label: `${best.name} ${kind === 'scorer' ? 'marque' : 'fait une passe décisive'}`, why: `${esc(short(best.team))} · ${best.goals} but${best.goals > 1 ? 's' : ''}, ${best.assists} passe${best.assists > 1 ? 's' : ''} cette saison${best.sure ? ' · titulaire confirmé' : ''}` });
+    }
+  }
+  const T = { scorer: ['⚽', 'buteurs'], assist: ['🅰️', 'passeurs'], cards: ['🟨', 'cartons'] }[kind];
+  if (!legs.length) return `Je n'ai pas trouvé de pari ${T[1]} assez sûr ${esc(where)}.${kind !== 'cards' ? " Les stats de joueurs viennent des championnats suivis : un club d'un pays non couvert n'en a pas." : ' Les cartons demandent les statistiques de cartons du championnat.'} Essaie une période plus longue (« de la semaine »).`;
+  const pick = legs.sort((a, b) => b.p - a.p).slice(0, N).sort((a, b) => a.e.fixture.date - b.e.fixture.date);
+  const odds = pick.reduce((s, l) => s * Math.max(1.05, 0.93 / l.p), 1), p = pick.reduce((s, l) => s * l.p, 1);
+  let h = `${T[0]} <b>Coupon ${T[1]} ${esc(where)}</b> : les ${pick.length} meilleur${pick.length > 1 ? 's' : ''} choix parmi ${ents.length} matchs analysés (une sélection par match).<div class="card chat-card">`
+    + pick.map(l => `<div class="sel" data-open="${esc(l.e.league + '§' + l.e.key)}" style="cursor:pointer"><div class="grow" style="min-width:0"><div class="small muted ellipsis">${(leagueByCode(l.e.league) || {}).flag || ''} ${esc(short(l.e.fixture.home))} - ${esc(short(l.e.fixture.away))} · ${esc(dayLabel(l.e.fixture.date))} ${tFmt.format(new Date(l.e.fixture.date))}</div>
+      <div class="ellipsis"><b>${esc(l.label)}</b></div><div class="small muted ellipsis">${l.why}</div></div><div class="small" style="text-align:right;flex:none"><b>${pct(l.p)}</b><br>~${fmtOdds(0.93 / l.p)}</div></div>`).join('') + `</div>`;
+  h += `<div class="card small"><b>Cote estimée ~${fmtOdds(odds)}</b> · chance ${pct(p, 1)} · 1 000 F rapporteraient ~${money(1000 * odds)}<div class="muted">Cotes estimées (~) : compare avec celles de ton bookmaker, ne joue que si elles sont au moins aussi hautes.</div></div>`
+    + `<button class="btn sm block wa" data-shareimg="${regShareImg({ title: T[0] + ' Coupon ' + T[1] + ' · ' + where, legs: pick.map(l => ({ home: l.e.fixture.home, away: l.e.fixture.away, date: l.e.fixture.date, label: l.label, odds: 0.93 / l.p, estimated: true })), odds, stake: 1000 })}">📸 Partager en image (WhatsApp)</button>`;
+  h += `<div class="small muted" style="margin-top:6px">${kind === 'cards' ? 'Les cartons dépendent beaucoup de l\'arbitre et du scénario du match.' : 'Un buteur ou passeur dépasse rarement 50 % : même un bon coupon perd souvent.'} Pour plus de sélections, demande « coupon ${T[1]} de 5 ».</div>`
+    + `<div class="chips" style="flex-wrap:wrap;margin:6px 0">${[['⚽ Buteurs', 'coupon buteurs'], ['🅰️ Passeurs', 'coupon passeurs'], ['🟨 Cartons', 'coupon cartons'], ['🏆 Buteurs Ligue des champions', 'coupon buteurs ligue des champions'], ['🏆 Buteurs Europa', 'coupon buteurs europa league'], ['🏆 Buteurs Conférence', 'coupon buteurs conference league']].map(([l, t]) => `<button class="chip" data-chatsay="${esc(t)}">${l}</button>`).join('')}</div>`;
+  return h;
+}
 // Propositions de jeux en un toucher (le texte part comme si le parieur l'avait ecrit)
 function couponChips(scope = '') {
   const sc = scope ? ' ' + scope : '';
   const list = [['🛡️ Safe', 'coupon safe'], ['⚖️ Standard', 'coupon standard'], ['🚀 Ambitieux', 'coupon ambitieux'], ['💎 Millionnaire', 'coupon millionnaire'],
-    ['🎯 Cote 10', 'coupon cote 10'], ['🎯 Cote 50', 'coupon cote 50'], ['📋 15 sélections', 'coupon de 15 sélections'], ['📋 30 sélections', 'coupon de 30 sélections'], ['🧩 Sur mesure', 'coupon sur mesure']];
+    ['🎯 Cote 10', 'coupon cote 10'], ['🎯 Cote 50', 'coupon cote 50'], ['📋 15 sélections', 'coupon de 15 sélections'], ['📋 30 sélections', 'coupon de 30 sélections'], ['⚽ Buteurs', 'coupon buteurs'], ['🟨 Cartons', 'coupon cartons'], ['🧩 Sur mesure', 'coupon sur mesure']];
   return `<div class="small" style="margin-top:12px"><b>Tu veux que je te prépare un jeu ?</b> Touche ton choix :</div><div class="chips" style="flex-wrap:wrap;margin:6px 0">${list.map(([l, t]) => `<button class="chip" data-chatsay="${esc(t === 'coupon sur mesure' ? t : t + sc)}">${l}</button>`).join('')}</div>`;
 }
 // Pourquoi ce pari : les indicateurs de l'appli, en une ligne
