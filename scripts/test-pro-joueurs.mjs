@@ -1,95 +1,91 @@
-// Tests 4 et 5 : passeur decisif (au moins une passe decisive) et carton jaune d'un joueur titulaire.
-// Meme methode que le test buteur : reglage sur 2022-23 a 2024-25, verification sur 2025-26 jamais vue,
-// comparaison avec la simple moyenne par poste. Composition officielle connue (titulaires).
+// Test des nouveaux coupons : buteurs, passeurs, cartons et badge « equipe agressive ».
+// Saison 2025-26 (jamais vue pendant les reglages), 5 grands championnats, formules EXACTES de l'appli.
+// - buteur / passeur : stats de la saison avant le match (buts, passes, titularisations, minutes), sans composition officielle
+//   (cas le plus courant dans l'appli). Un joueur qui ne joue pas = pari annule chez le bookmaker : on le compte a part.
+// - cartons : modele cartons de l'appli ajuste sur les matchs precedents ; ligne la plus haute a >= 72 %.
 import { matchedRows, teamHistory } from './pro-lib.mjs';
 const { predict } = await import('../www/js/model.js');
+const { cardModel, expectedCards } = await import('../www/js/mycombi.js');
 
-const rows = await matchedRows(process.argv[2] || 'hist');
-const PRIOR = { a: { F: 0.12, M: 0.1, D: 0.04, G: 0 }, yc: { F: 0.12, M: 0.2, D: 0.2, G: 0.04 } };
+const SC_BASE = { F: 0.06, M: 0.04, D: 0.015, G: 0 }, SC_PRIOR = { F: 0.2, M: 0.07, D: 0.025, G: 0 };
+const AS_BASE = { F: 0.04, M: 0.04, D: 0.01, G: 0 }, AS_PRIOR = { F: 0.12, M: 0.1, D: 0.04, G: 0 };
+const seasonStart = (t) => { const d = new Date(t); return Date.UTC(d.getUTCMonth() >= 6 ? d.getUTCFullYear() : d.getUTCFullYear() - 1, 6, 1); };
 
-function playerStats(fx, teamId, before) {
-  const hist = teamHistory(fx, teamId, before, 38);
-  const s = {};
-  let A = 0, G = 0;
+// meme formule que scorers() dans app.js
+function players(fx, teamId, before, lam) {
+  const hist = teamHistory(fx, teamId, before, 60).filter(f => f.ts >= seasonStart(before));
+  if (hist.length < 5) return null;
+  const P = {};
   for (const f of hist) for (const p of f.players[teamId] || []) {
-    const x = s[p.id] ||= { g: 0, a: 0, yc: 0, min: 0, ms: 0, ns: 0, pos: p.pos };
-    x.g += p.g; x.a += p.a; x.yc += p.yc; x.min += p.min; A += p.a; G += p.g;
-    if (!p.sub && p.min > 0) { x.ms += p.min; x.ns++; }
+    if (!p.min) continue;
+    const x = (P[p.id] ??= { id: p.id, n: p.n, pos: (p.pos || 'M')[0], g: 0, a: 0, ap: 0, st: 0, min: 0 });
+    x.g += p.g; x.a += p.a; x.ap++; x.min += p.min; if (!p.sub) x.st++; if (p.pos) x.pos = p.pos[0];
   }
-  return { s, A, G };
+  const list = Object.values(P), G = list.reduce((s, p) => s + p.g, 0), A = list.reduce((s, p) => s + p.a, 0), games = Math.max(1, ...list.map(p => p.ap));
+  return list.filter(p => p.pos !== 'G' && p.st / games >= 0.5).map(p => {
+    const share = (p.g + 10 * (SC_PRIOR[p.pos] ?? 0.07)) / (G + 10);
+    const mins = p.st ? Math.max(45, Math.min(90, (p.min - 20 * Math.max(0, p.ap - p.st)) / p.st)) : 60;
+    const m = mins / 90, sa = (p.a + 20 * (AS_PRIOR[p.pos] ?? 0.08)) / (A + 20);
+    return { id: p.id, n: p.n, p: 1 - Math.exp(-((SC_BASE[p.pos] ?? 0.04) + 1.1 * lam * share * m)), pa: 1 - Math.exp(-((AS_BASE[p.pos] ?? 0.04) + 0.6 * lam * sa * m)) };
+  });
 }
-const samples = [];
+const nb = (k, m, r = 8) => { let lg = 0; for (let i = 0; i < k; i++) lg += Math.log(r + i) - Math.log(i + 1); return Math.exp(lg + r * Math.log(r / (r + m)) + k * Math.log(m / (r + m))); };
+function pCardsOver(kh, ka, line) { let p = 0, s = 0; for (let i = 0; i <= 12; i++) for (let j = 0; j <= 12; j++) { const q = nb(i, kh) * nb(j, ka); s += q; if (i + j > line) p += q; } return p / s; }
+
+const rows = (await matchedRows(process.argv[2] || 'hist')).filter(r => r.test);
+console.log(`Matchs de test (2025-26) : ${rows.length}`);
+const all = { g: [], a: [] }, pick = { g: [], a: [] }, cards = [], cardsAll = [], aggro = { on: [], off: [] };
+let notPlayed = { g: 0, a: 0 };
+let km = null, kmWeek = 0, kmCode = '';
 for (const r of rows) {
-  const pred = predict(r.model, r.m.home, r.m.away, { eloWeight: 0.2, marketWeight: 0.3, odds: r.m.odds });
-  const assisters = new Set(r.f.events.filter(e => e.t === 'G' && e.a).map(e => e.a));
-  const scorers = new Set(r.f.events.filter(e => e.t === 'G' && !/own/i.test(e.d || '')).map(e => e.p));
-  const booked = new Set(r.f.events.filter(e => e.t === 'C' && /yellow/i.test(e.d || '')).map(e => e.p));
-  for (const [teamId, lam, side] of [[r.f.home.id, pred.lh, 'h'], [r.f.away.id, pred.la, 'a']]) {
-    const xi = r.f.xi[teamId] || [];
-    if (xi.length < 11) continue;
-    const { s, A, G } = playerStats(r.fx, teamId, r.f.ts);
-    const posOf = Object.fromEntries((r.f.players[teamId] || []).map(p => [p.id, p.pos]));
-    // equipe outsider : plus de fautes ; intensite = ecart de force
-    const fav = side === 'h' ? pred.final.h - pred.final.a : pred.final.a - pred.final.h;
-    for (const pid of xi) {
-      const x = s[pid] || { g: 0, a: 0, yc: 0, min: 0, ms: 0, ns: 0 };
-      samples.push({ test: r.test, lam, fav, pos: posOf[pid] || x.pos || 'M', ya: assisters.has(pid) ? 1 : 0, yy: booked.has(pid) ? 1 : 0, yd: scorers.has(pid) || assisters.has(pid) ? 1 : 0, g: x.g, G,
-        a: x.a, A, yc: x.yc, min: x.min, mins: x.ns ? x.ms / x.ns : 75 });
+  const pred = predict(r.model, r.m.home, r.m.away, { eloWeight: 0.2, marketWeight: 0.9, odds: r.m.odds });
+  const sides = [[r.f.home.id, pred.lh], [r.f.away.id, pred.la]];
+  const best = { g: null, a: null };
+  for (const [tid, lam] of sides) {
+    const pl = players(r.fx, tid, r.f.ts, lam); if (!pl) continue;
+    const res = Object.fromEntries((r.f.players[tid] || []).map(p => [p.id, p]));
+    for (const p of pl) {
+      const x = res[p.id], played = x && x.min > 0;
+      for (const [k, pk] of [['g', 'p'], ['a', 'pa']]) {
+        if (!played) { notPlayed[k]++; continue; }
+        all[k].push({ p: p[pk], ok: (x[k === 'g' ? 'g' : 'a'] || 0) > 0 });
+        if (!best[k] || p[pk] > best[k].p) best[k] = { p: p[pk], ok: (x[k === 'g' ? 'g' : 'a'] || 0) > 0 };
+      }
+    }
+  }
+  if (best.g && best.g.p >= 0.35) pick.g.push(best.g);
+  if (best.a && best.a.p >= 0.22) pick.a.push(best.a);
+  // cartons (football-data : HY/AY + rouges), modele ajuste chaque semaine sur le passe
+  if (Number.isFinite(r.m.hy) && Number.isFinite(r.m.ay)) {
+    if (!km || r.code !== kmCode || r.m.date - kmWeek > 7 * 864e5) { kmCode = r.code; kmWeek = r.m.date; km = cardModel(r.res.filter(x => x.date < r.m.date - 3600e3)); }
+    const ec = km && expectedCards(km, r.m.home, r.m.away, r.m.ref);
+    if (ec) {
+      const tot = r.m.hy + r.m.ay + (r.m.hr || 0) + (r.m.ar || 0);
+      const lines = [5.5, 4.5, 3.5, 2.5].map(l => ({ l, p: pCardsOver(ec.kh, ec.ka, l) }));
+      for (const x of lines) cardsAll.push({ p: x.p, ok: tot > x.l });
+      const ch = lines.find(x => x.p >= 0.72); if (ch) cards.push({ p: ch.p, ok: tot > ch.l, l: ch.l });
+      for (const [t, c] of [[r.m.home, r.m.hy + (r.m.hr || 0)], [r.m.away, r.m.ay + (r.m.ar || 0)]]) {
+        const a = km.att[t]; if (a == null) continue;
+        (a >= 1.25 ? aggro.on : aggro.off).push(c);
+      }
     }
   }
 }
-const train = samples.filter(s => !s.test), test = samples.filter(s => s.test);
-const ll = (list, f, y) => -list.reduce((a, s) => { const p = Math.min(0.999, Math.max(0.001, f(s))); return a + (s[y] ? Math.log(p) : Math.log(1 - p)); }, 0) / list.length;
-const posRate = (y) => { const r = {}; for (const s of train) { const p = r[s.pos] ||= [0, 0]; p[0] += s[y]; p[1]++; } return (s) => { const p = r[s.pos]; return p ? p[0] / p[1] : 0.1; }; };
-const calib = (list, P, y) => {
-  const B = [[0, 0.05], [0.05, 0.1], [0.1, 0.15], [0.15, 0.2], [0.2, 0.3], [0.3, 0.4], [0.4, 0.5], [0.5, 1]];
-  for (const [a, b] of B) {
-    const l = list.filter(s => { const p = P(s); return p >= a && p < b; });
-    if (l.length < 30) continue;
-    console.log(`  ${(a * 100).toFixed(0)}-${(b * 100).toFixed(0)} % : ${l.length} joueurs, annonce ${(100 * l.reduce((x, s) => x + P(s), 0) / l.length).toFixed(1)} %, reel ${(100 * l.reduce((x, s) => x + s[y], 0) / l.length).toFixed(1)} %`);
-  }
-};
+const pc = (x) => (100 * x).toFixed(1) + ' %';
+const sum = (name, l) => { if (!l.length) return console.log(`${name} : aucun cas`); const ann = l.reduce((s, x) => s + x.p, 0) / l.length, obs = l.filter(x => x.ok).length / l.length, se = Math.sqrt(l.reduce((s, x) => s + x.p * (1 - x.p), 0)) / l.length;
+  console.log(`${name.padEnd(46)} n=${String(l.length).padStart(6)} | annoncé ${pc(ann)} | réel ${pc(obs)} | écart ${((obs - ann) * 100).toFixed(1)} pts (±${(2 * se * 100).toFixed(1)})`); };
+const buckets = (name, l, edges) => { console.log(`  calibration ${name} :`); for (let i = 0; i < edges.length - 1; i++) sum(`   ${pc(edges[i])} - ${pc(edges[i + 1])}`, l.filter(x => x.p >= edges[i] && x.p < edges[i + 1])); };
 
-// --- passeur : base du poste + part des passes de l'equipe x buts attendus x minutes
-{
-  const f = (s, k, c, b) => 1 - Math.exp(-((b[s.pos] ?? b.M) + c * s.lam * ((s.a + k * (PRIOR.a[s.pos] ?? 0.08)) / (s.A + k)) * Math.min(1, s.mins / 90)));
-  let best = null;
-  for (const k of [5, 10, 20]) for (const c of [0.6, 0.8, 1, 1.2]) for (const bF of [0, 0.02, 0.04]) for (const bM of [0, 0.02, 0.04]) for (const bD of [0, 0.01, 0.02]) {
-    const b = { F: bF, M: bM, D: bD, G: 0 }; const L = ll(train, s => f(s, k, c, b), 'ya'); if (!best || L < best.L) best = { k, c, b, L };
-  }
-  const P = (s) => f(s, best.k, best.c, best.b);
-  console.log(`\nPASSEUR DECISIF — ${(100 * samples.reduce((a, s) => a + s.ya, 0) / samples.length).toFixed(1)} % des titulaires font une passe decisive`);
-  console.log(`Reglage : ${JSON.stringify({ k: best.k, c: best.c, base: best.b })}`);
-  console.log(`Log-loss 2025-26 : modele ${ll(test, P, 'ya').toFixed(4)} | reference « poste » ${ll(test, posRate('ya'), 'ya').toFixed(4)}`);
-  calib(test, P, 'ya');
-}
-// --- carton jaune : cartons par 90 min du joueur (lisses vers son poste) x minutes x effet outsider
-{
-  const f = (s, k, c, u) => { const per90 = (s.yc + k * (PRIOR.yc[s.pos] ?? 0.15)) / (s.min / 90 + k); return 1 - Math.exp(-(c * per90 * Math.min(1, s.mins / 90) * Math.exp(-u * s.fav))); };
-  let best = null;
-  for (const k of [3, 6, 10, 20]) for (const c of [0.8, 0.9, 1, 1.1, 1.2]) for (const u of [0, 0.3, 0.6]) {
-    const L = ll(train, s => f(s, k, c, u), 'yy'); if (!best || L < best.L) best = { k, c, u, L };
-  }
-  const P = (s) => f(s, best.k, best.c, best.u);
-  console.log(`\nCARTON JAUNE — ${(100 * samples.reduce((a, s) => a + s.yy, 0) / samples.length).toFixed(1)} % des titulaires prennent un jaune`);
-  console.log(`Reglage : ${JSON.stringify({ k: best.k, c: best.c, outsider: best.u })}`);
-  console.log(`Log-loss 2025-26 : modele ${ll(test, P, 'yy').toFixed(4)} | reference « poste » ${ll(test, posRate('yy'), 'yy').toFixed(4)}`);
-  calib(test, P, 'yy');
-}
-
-// --- joueur decisif (marque OU fait une passe decisive)
-{
-  const SC = { F: 0.2, M: 0.07, D: 0.025, G: 0 };
-  const f = (s, cg, ca, b) => { const m = Math.min(1, s.mins / 90);
-    const sg = (s.g + 10 * (SC[s.pos] ?? 0.07)) / (s.G + 10), sa = (s.a + 20 * (PRIOR.a[s.pos] ?? 0.08)) / (s.A + 20);
-    return 1 - Math.exp(-((b[s.pos] ?? b.M) + cg * s.lam * sg * m + ca * s.lam * sa * m)); };
-  let best = null;
-  for (const cg of [0.8, 1, 1.2]) for (const ca of [0.4, 0.6, 0.8]) for (const bF of [0.04, 0.08, 0.12]) for (const bM of [0.03, 0.06, 0.09]) for (const bD of [0.01, 0.025, 0.04]) {
-    const b = { F: bF, M: bM, D: bD, G: 0 }; const L = ll(train, s => f(s, cg, ca, b), 'yd'); if (!best || L < best.L) best = { cg, ca, b, L };
-  }
-  const P = (s) => f(s, best.cg, best.ca, best.b);
-  console.log(`\nJOUEUR DECISIF — ${(100 * samples.reduce((a, s) => a + s.yd, 0) / samples.length).toFixed(1)} % des titulaires marquent ou font une passe decisive`);
-  console.log(`Reglage : ${JSON.stringify({ cg: best.cg, ca: best.ca, base: best.b })}`);
-  console.log(`Log-loss 2025-26 : modele ${ll(test, P, 'yd').toFixed(4)} | reference « poste » ${ll(test, posRate('yd'), 'yd').toFixed(4)}`);
-  calib(test, P, 'yd');
-}
+console.log('\n=== ⚽ BUTEURS (joueurs qui ont joué ; non-partants = pari annulé) ===');
+sum('Tous les joueurs pronostiqués', all.g); buckets('buteurs', all.g, [0, 0.1, 0.2, 0.3, 0.4, 0.5, 1]);
+sum('Coupon : meilleur buteur du match (>= 35 %)', pick.g);
+console.log(`  non-partants (annulés) : ${notPlayed.g}`);
+console.log('\n=== 🅰️ PASSEURS ===');
+sum('Tous les joueurs pronostiqués', all.a); buckets('passeurs', all.a, [0, 0.1, 0.15, 0.2, 0.25, 0.3, 1]);
+sum('Coupon : meilleur passeur du match (>= 22 %)', pick.a);
+console.log('\n=== 🟨 CARTONS (jaunes + rouges) ===');
+sum('Toutes les lignes 2,5 à 5,5', cardsAll); buckets('cartons', cardsAll, [0, 0.3, 0.5, 0.6, 0.7, 0.8, 0.9, 1]);
+sum('Coupon : ligne la plus haute à >= 72 %', cards);
+for (const l of [2.5, 3.5, 4.5, 5.5]) sum(`   dont + de ${l}`, cards.filter(x => x.l === l));
+const avg = (l) => l.reduce((s, x) => s + x, 0) / Math.max(1, l.length);
+console.log(`\n=== 🟨 BADGE « ÉQUIPE AGRESSIVE » (att >= 1,25) ===\nAvec badge : ${avg(aggro.on).toFixed(2)} cartons/match (n=${aggro.on.length}) · sans : ${avg(aggro.off).toFixed(2)} (n=${aggro.off.length}) · rapport ${(avg(aggro.on) / avg(aggro.off)).toFixed(2)}`);
