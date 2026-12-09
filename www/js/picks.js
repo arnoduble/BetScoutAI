@@ -1,5 +1,6 @@
 // Sélection automatique : paris les plus sûrs, value bets, coupons IA.
 import { computeMarkets, expectedValue, confidence } from './markets.js';
+import { healthAdjust, marketFam } from './health.js';
 import { isClosed } from './ouverture.js';
 
 // marchés retenus pour les coupons (les plus lisibles / disponibles partout)
@@ -37,7 +38,11 @@ export function candidates(entries) {
       // match ferme (le nul y est sous-estime) : pas de victoire seche
       if ((mk.id === '1' || mk.id === '2') && closed) continue;
       const { odds, estimated } = bookOdds(mk);
-      out.push({ ...e, market: mk, odds, estimated, ev: expectedValue(mk.p, odds) });
+      // 🩺 sante de l'IA : famille ou championnat trop optimiste de facon prouvee -> probabilite corrigee ou pari retire
+      const hp = e.pred.sport ? mk.p : healthAdjust(mk.p, marketFam(mk.id), e.league);
+      if (hp == null) continue;
+      const m2 = hp === mk.p ? mk : { ...mk, p: hp };
+      out.push({ ...e, market: m2, odds, estimated, ev: expectedValue(m2.p, odds) });
     }
   }
   return out;

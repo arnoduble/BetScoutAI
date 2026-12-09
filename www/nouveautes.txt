@@ -1,1 +1,1 @@
-🤖 L'assistant s'appelle désormais BetBot et apparaît en grand quand il parle (désactivable dans Réglages).
+🩺 Nouveau dans le Bilan : la Santé de l'IA. Elle détecte ses propres points faibles et se corrige prudemment.

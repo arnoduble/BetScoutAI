@@ -18,6 +18,7 @@ import { APP_BUILD } from './version.js';
 import { firstLeg, retourInfo, adjustModel } from './retour.js';
 import { matchType } from './ouverture.js';
 import { shareCouponImage } from './share-img.js';
+import { setHealth } from './health.js';
 import { specialKind, cornerProb, saferCornerLine, findScorer, verdict } from './special.js';
 import { matchLeg } from './recoupon.js';
 import { journalSnapshot } from './journal.js';
@@ -3330,7 +3331,7 @@ async function chatPdf() {
   } catch { return `Je n'arrive pas à charger le coupon du jour. Vérifie ta connexion. <a href="#/pdf">Réessayer</a>`; }
 }
 // Appels de la tache automatique du site (scripts/pdf-coupon.mjs, navigateur sans ecran)
-window.__pdfBuild = async (now) => { const top = await ensureTop(null, 'foot'); return buildPdfCoupon(top.entries, now ?? Date.now()); };
+window.__pdfBuild = async (now) => { await healthReady; const top = await ensureTop(null, 'foot'); return buildPdfCoupon(top.entries, now ?? Date.now()); };
 window.__pdfSettle = async (sels, apiRes = []) => {
   // 1) resultats officiels fournis par la tache (API-Football) ; 2) le reste par ESPN / football-data
   for (const x of sels) {
@@ -3403,6 +3404,23 @@ async function chatResults(text) {
 }
 
 // ---------- BILAN DE L'IA (journal des pronostics enregistres avant match) ----------
+// 🩺 Sante de l'IA (controle qualite automatique, calcule par le serveur a partir du journal)
+function healthHtml(H) {
+  if (!H?.groups?.length) return '';
+  const ICON = { wait: '⏳', ok: '✅', good: '🟢', bad: '🔧' };
+  const row = (g) => { const name = g.key.startsWith('lg:') ? (leagueByCode(g.key.slice(3))?.name || g.label) : g.label;
+    const txt = g.status === 'wait' ? `${g.n}/100 cas : trop tôt pour juger`
+      : `${pct(g.obs)} réussis pour ${pct(g.ann)} annoncés · ${g.n} cas`
+        + (g.status === 'good' ? ' · meilleur que prévu' : g.status === 'bad' ? (g.excluded ? ' · 🚫 retiré des coupons automatiques' : ` · corrigé de ${Math.round(g.corr * 100)} points`) : '');
+    return `<div class="row small" style="padding:5px 0;gap:8px;align-items:flex-start;border-bottom:1px solid var(--line, #eee)"><span>${g.excluded ? '🚫' : ICON[g.status]}</span><span class="grow"><b>${esc(name)}</b><br><span class="muted">${txt}</span></span></div>`; };
+  const fams = H.groups.filter(g => !g.key.startsWith('lg:')), lgs = H.groups.filter(g => g.key.startsWith('lg:') && g.n >= 20).sort((a, b) => a.status === 'bad' ? -1 : b.n - a.n);
+  const bad = H.groups.filter(g => g.status === 'bad').length;
+  return `<h3>🩺 Santé de l'IA</h3><div class="card">
+    <div class="small">${bad ? `🔧 <b>${bad} point${bad > 1 ? 's' : ''} faible${bad > 1 ? 's' : ''} détecté${bad > 1 ? 's' : ''}</b> et corrigé${bad > 1 ? 's' : ''} automatiquement.` : '✅ Aucun défaut prouvé pour l\'instant.'}
+      <span class="muted">Contrôle refait à chaque mise à jour : un défaut n'est retenu qu'après 100 cas et un écart trop grand pour être du hasard. L'IA trop confiante est corrigée (10 points maximum) ; au-delà, le pari est retiré des coupons automatiques.</span></div>
+    <div style="margin-top:6px">${fams.map(row).join('')}</div>
+    ${lgs.length ? `<details style="margin-top:8px"><summary class="small"><b>Par championnat</b> (${lgs.length})</summary>${lgs.map(row).join('')}</details>` : ''}</div>`;
+}
 async function viewBilan() {
   $view.innerHTML = `<h2>📊 Bilan de l'IA</h2><div id="bilc">${loader('Chargement du bilan...')}</div>`;
   let st; try { st = await loadPdfHistory('journal-stats.json'); } catch { const el = document.getElementById('bilc'); if (el) el.innerHTML = `<div class="card">Bilan indisponible pour l'instant. Réessaie plus tard.</div>`; return; }
@@ -3422,6 +3440,7 @@ async function viewBilan() {
       ${T.dis?.n ? `<div style="margin-top:6px">⚖️ <b>Désaccords IA / bookmaker</b> (${T.dis.n} matchs) : l'IA seule avait raison ${rate(T.dis.iaBetter, T.dis.n)} du temps <span class="small muted">(score d'erreur IA ${T.dis.iaBrier.toFixed(3)}, bookmaker ${T.dis.bkBrier.toFixed(3)} : le plus bas gagne)</span></div>` : ''}
       ${T.mc && Object.keys(T.mc).length ? `<div style="margin-top:6px">🎯 <b>MyCombi IA</b> (combiné entier, puis sélections une par une) :</div>` + Object.entries(T.mc).map(([k, v]) => `<div class="small">• ${{ sur: 'IA Sûr', equilibre: 'IA Équilibré', audacieux: 'IA Audacieux' }[k]} : <b>${rate(v.ok, v.n)}</b> passés sur ${v.n} <span class="muted">(annoncé ${pct(v.pAvg)})</span> · sélections ${rate(v.legsOk, v.legs)}</div>`).join('') : ''}
       ${T.flagged < 150 ? `<div class="small muted" style="margin-top:6px">⚠️ Moins de 150 matchs 🟰 : le hasard pèse encore beaucoup sur ces chiffres.</div>` : ''}</div>`;
+    h += healthHtml(st.health);
     h += `<h3>Par semaine</h3><div class="card"><table class="small" style="width:100%;border-collapse:collapse"><tr><th align="left">Semaine du</th><th>Matchs</th><th>Nuls 🟰</th><th>1N2</th><th>DC</th><th>🔎</th></tr>`
       + st.weeks.map(w => `<tr style="border-top:1px solid var(--line,#eee)"><td>${esc(new Date(w.week).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }))}</td><td align="center">${w.n}</td><td align="center">${rate(w.flaggedDraws, w.flagged)} <span class="muted">(${w.flagged})</span></td><td align="center">${rate(w.singleOk, w.single)}</td><td align="center">${rate(w.dcOk, w.dc)}</td><td align="center">${rate(w.ev?.ok, w.ev?.n)}</td></tr>`).join('') + `</table></div>`;
   }
@@ -3608,7 +3627,7 @@ async function announceCoupons() {
   return true;
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) checkUpdate().catch(() => false).then(u => u || announceCoupons()).catch(() => {}); });
-window.__weekendBuild = async (now, force) => { const top = await ensureTop(null, 'foot'); return buildWeekendCoupons(top.entries, now ?? Date.now(), !!force); };
+window.__weekendBuild = async (now, force) => { await healthReady; const top = await ensureTop(null, 'foot'); return buildWeekendCoupons(top.entries, now ?? Date.now(), !!force); };
 
 // ---------- SUIVI ----------
 function betStatus(b) {
@@ -3949,6 +3968,8 @@ document.addEventListener('backbutton', () => {
   else if (location.hash.startsWith('#/match/')) history.back();
 });
 
+// 🩺 corrections de la sante de l'IA : chargees au demarrage, appliquees aux coupons automatiques
+const healthReady = loadPdfHistory('journal-stats.json').then(st => setHealth(st?.health)).catch(() => {});
 // ouverture de l'appli : la page d'accueil est BetBot (sauf lien direct vers un match)
 if (!/^#\/match\//.test(location.hash) && location.hash !== '#/chat') history.replaceState(null, '', '#/chat');
 

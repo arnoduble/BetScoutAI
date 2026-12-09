@@ -1,0 +1,21 @@
+name: Santé de l'IA
+
+# Chaque lundi : rapport du controle qualite. Si un defaut prouve est detecte, la tache echoue et GitHub previent par e-mail.
+on:
+  schedule:
+    - cron: '47 5 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sante:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Rapport
+        run: node scripts/sante-ia.mjs

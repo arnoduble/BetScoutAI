@@ -2,6 +2,7 @@
 // automatique du site, puis comparees au resultat officiel. Sert a verifier les regles affichees dans l'appli
 // (badge 🟰 « nul probable » a 28 %, pronostic 1N2, double chance quand rien ne depasse 50 %).
 import { DRAW_ALERT } from './picks.js';
+import { healthReport } from './health.js';
 
 export const JOURNAL_AHEAD = 36 * 3600000;   // matchs des 36 prochaines heures
 const r3 = (x) => Math.round(x * 1000) / 1000;
@@ -97,5 +98,5 @@ export function journalStats(journal) {
   const byWeek = {};
   done.forEach(j => (byWeek[monday(j.t)] ||= []).push(j));
   return { updated: new Date().toISOString(), since: done.length ? new Date(Math.min(...done.map(j => j.t))).toISOString().slice(0, 10) : null,
-    total: agg(done), disRecent: disRecent(done), weeks: Object.keys(byWeek).sort().reverse().slice(0, 26).map(w => ({ week: w, ...agg(byWeek[w]) })) };
+    total: agg(done), disRecent: disRecent(done), health: healthReport(done), weeks: Object.keys(byWeek).sort().reverse().slice(0, 26).map(w => ({ week: w, ...agg(byWeek[w]) })) };
 }

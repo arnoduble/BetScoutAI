@@ -2,6 +2,7 @@
 // les deux équipes marquent, total de corners, total de cartons. On garde le plus probable parmi ceux
 // dont la cote estimée atteint 1,25 (sinon ce serait toujours « + de 0,5 but » à 1,02).
 import { legProbs, settleLeg } from './mycombi.js';
+import { healthAdjust } from './health.js';
 
 export const EVENT_MIN_ODDS = 1.25;
 export const EVENT_FAMS = { tot: 'Buts', btts: 'Les 2 marquent', ct: 'Corners', kt: 'Cartons', sh: 'Tirs' };
@@ -53,7 +54,8 @@ function shotEvents(shots) {
 export function bestEvents(engine, odds = {}, shots = null) {
   const probs = legProbs(engine);
   const goals = engine.defs.filter(d => EVENT_FAMS[d.fam] && probs[d.id] > 0).map(d => ({ id: d.id, fam: d.fam, label: d.label, p: probs[d.id] }));
-  return [...goals, ...shotEvents(shots)].map(e => {
+  // 🩺 sante de l'IA : correction ou retrait des familles trop optimistes
+  return [...goals, ...shotEvents(shots)].map(e => { const p = healthAdjust(e.p, 'ev:' + e.fam); return p == null ? null : { ...e, p }; }).filter(Boolean).map(e => {
     const real = REAL[e.id] && odds[REAL[e.id]];
     return { ...e, odds: real ? real : Math.max(1.01, MARGIN / e.p), estimated: !real };
   }).filter(e => e.p > 0 && e.odds >= EVENT_MIN_ODDS).sort((a, b) => b.p - a.p);
