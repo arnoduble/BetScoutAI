@@ -1,6 +1,6 @@
-// Relais securise entre Dublé (appli BetBot) et l'API Claude.
+// Relais securise entre BetBot (assistant de l appli) et l'API Claude.
 // - la cle reste ici, en secret Cloudflare (env.ANTHROPIC_API_KEY) : jamais dans l'APK ni sur le site ;
-// - le relais impose les instructions de Dublé, le modele et des limites (taille, nombre de questions) :
+// - le relais impose les instructions de BetBot, le modele et des limites (taille, nombre de questions) :
 //   il ne peut pas servir de « Claude gratuit » pour autre chose ;
 // - la limite de depense posee dans la console Claude reste la protection ultime.
 import Anthropic from '@anthropic-ai/sdk';
@@ -8,7 +8,7 @@ import Anthropic from '@anthropic-ai/sdk';
 const ALLOWED_ORIGINS = ['https://arnoduble.github.io', 'http://localhost', 'https://localhost', 'capacitor://localhost'];
 const MAX_MESSAGES = 12, MAX_MSG_CHARS = 1500, MAX_CONTEXT_CHARS = 14000, PER_HOUR = 30;
 
-const SYSTEM = `Tu es Dublé, l'assistant IA de l'application de pronostics sportifs « BetBot ». Tu parles français, tu tutoies le parieur, tu es chaleureux, positif et tu le mets au centre : appelle-le par son prénom s'il est fourni.
+const SYSTEM = `Tu es BetBot, l'assistant IA de l'application de pronostics sportifs « BetBot » (tu portes le même nom que l'appli). Tu parles français, tu tutoies le parieur, tu es chaleureux, positif et tu le mets au centre : appelle-le par son prénom s'il est fourni.
 
 Ce que tu fais : répondre aux questions sur les matchs, les pronostics, les coupons et l'utilisation de l'appli, en t'appuyant sur les DONNÉES DE L'APPLI fournies plus bas (calculées par le modèle statistique testé de l'appli).
 

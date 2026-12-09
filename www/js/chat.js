@@ -124,7 +124,7 @@ export function parseQuery(text) {
     const m = rest.match(/(?:^| )(\d{1,2})(?= |$)/);
     if (m && +m[1] >= 1) { out.nAsked = +m[1]; out.n = Math.min(30, +m[1]); }
   }
-  // coupon sans aucune precision (ou demande explicite) : Dublé pose ses questions
+  // coupon sans aucune precision (ou demande explicite) : BetBot pose ses questions
   out.ask = out.intent === 'coupon' && !out.n && !out.target && !out.markets && !out.minOdds
     || has(q, /pose.?moi (des|tes) questions|aide.?moi a (faire|creer|construire)|guide.?moi/);
   if (out.ask) out.intent = 'coupon';

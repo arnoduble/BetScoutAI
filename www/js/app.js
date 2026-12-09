@@ -209,7 +209,7 @@ function refitAll() {
 const routes = { premium: viewPremium, matchs: viewMatchs, match: viewMatch, top: viewTop, analyse: viewAnalyse, coupon: viewCoupon, suivi: viewSuivi, chat: viewChat, pdf: viewPdf, weekend: viewWeekend, regle: viewRegle, desaccord: viewDesaccord, resultats: viewResults, bilan: viewBilan };
 async function route() {
   const parts = (location.hash.replace(/^#\/?/, '') || 'chat').split('/').map(decodeURIComponent);
-  const name = routes[parts[0]] ? parts[0] : 'chat'; // Dublé est la page d'accueil
+  const name = routes[parts[0]] ? parts[0] : 'chat'; // BetBot est la page d'accueil
   const tab = name === 'match' ? 'matchs' : (name === 'pdf' || name === 'weekend' || name === 'regle' || name === 'desaccord' || name === 'bilan') ? 'top' : name;
   renderSportBar(['matchs', 'top', 'analyse'].includes(name), name === 'top');
   document.querySelectorAll('.tabbar a').forEach(a => a.classList.toggle('active', a.dataset.tab === tab));
@@ -1293,7 +1293,7 @@ const PREMIUM_TABS = new Set(['tipster', 'c10', 'btts', 'coupons', 'synthese', '
 const TOP_TAB_NAMES = { tipster: 'Le Tipster IA', c10: 'Le coupon C10', btts: 'Les paris BTTS', coupons: 'Les coupons IA', synthese: 'La Synthèse', montante: 'La Montante', mycombi: 'Les MyCombi', safe: 'Les paris les plus sûrs', value: 'Les value bets' };
 const minPrice = () => Math.min(...PREM.PLANS.map(p => p.price));
 const paywallCard = (what) => `<div class="card paywall"><div class="pw-ic">💎</div><b>${esc(what)} : réservé au Premium</b>
-  <div class="small muted">Tous les pronostics, Dublé sans limite, coupons jusqu'à 30 matchs avec les 10 sous-coupons, buteurs, matchs pièges… dès ${money(minPrice())}.</div>
+  <div class="small muted">Tous les pronostics, BetBot sans limite, coupons jusqu'à 30 matchs avec les 10 sous-coupons, buteurs, matchs pièges… dès ${money(minPrice())}.</div>
   <a class="btn block mt" href="#/premium">Voir le Premium</a></div>`;
 function bindPaywall(root) { root.querySelectorAll('[data-pay]').forEach(el => { el.onclick = (e) => { e.preventDefault(); e.stopPropagation(); openPaywall(); }; }); }
 function openPaywall(why) { if (why) toast(`🔒 ${why} : Premium`); location.hash = '#/premium'; }
@@ -1347,7 +1347,7 @@ async function viewPremium() {
   $view.innerHTML = `<div class="prem-hero"><img src="img/duble-avatar.jpg" alt=""><div><h2>💎 BetBot Premium</h2>
       <div class="small">${st.kind === 'paid' ? `✅ Premium actif jusqu'au <b>${until(st.until)}</b>` : st.kind === 'trial' ? `🎁 Essai gratuit : tout est débloqué jusqu'au <b>${until(st.until)}</b>` : 'Version gratuite'}</div></div></div>
     <div class="card"><b>Ce que débloque le Premium</b>
-      <ul class="prem-list"><li>🎯 <b>Tous les pronostics</b> (gratuit : ${PREM.FREE.pronos} par jour)</li><li>🤖 <b>Dublé sans limite</b> (gratuit : ${PREM.FREE.duble} questions par jour)</li>
+      <ul class="prem-list"><li>🎯 <b>Tous les pronostics</b> (gratuit : ${PREM.FREE.pronos} par jour)</li><li>🤖 <b>BetBot sans limite</b> (gratuit : ${PREM.FREE.duble} questions par jour)</li>
       <li>🛠️ <b>Coupons jusqu'à 30 matchs</b> avec les 10 sous-coupons de secours (gratuit : ${PREM.FREE.creatorMax} matchs)</li><li>⚽ <b>Tous les buteurs et passeurs</b></li>
       <li>⚠️ <b>Le détail des matchs pièges</b></li><li>📊 Tipster, Coupons IA, MyCombi, Plus sûrs, Value, Montante, Synthèse, C10, BTTS</li></ul>
       <div class="small muted">Toujours gratuits : matchs, cotes, scores en direct et suivi de tes paris.</div></div>
@@ -2011,8 +2011,8 @@ async function nativeMaleVoice() {
   return nativeVoice;
 }
 // ---- avatar anime de l'assistant : attend (clignement), ecoute, reflechit, parle (bouche qui bouge)
-// Dublé : image fournie par le proprietaire de l'appli ; paupieres et bouche animees par-dessus
-const ASSISTANT_NAME = 'Dublé';
+// BetBot : image fournie par le proprietaire de l'appli ; paupieres et bouche animees par-dessus
+const ASSISTANT_NAME = 'BetBot';
 const WHATSAPP_URL = 'https://whatsapp.com/channel/0029VbEGS3r3bbV5nw9knb33';
 const BOT_AVATAR = `<div class="bot-av idle" id="bot-av" aria-hidden="true"><span class="av-glow"></span><div class="av-face"><img src="img/duble-avatar.jpg" alt=""></div><span class="av-ring"></span><span class="av-dots"><i></i><i></i><i></i></span></div>`;
 let avatarTok = 0;
@@ -2020,19 +2020,36 @@ function setAvatar(mode) {
   const el = document.getElementById('bot-av'); if (!el) return;
   el.className = 'bot-av ' + mode;
   const st = document.getElementById('bot-status');
-  if (st) st.textContent = { idle: 'Ton assistant BetBot', listening: 'Je t\'écoute…', thinking: 'Je réfléchis…', speaking: 'Je te réponds…' }[mode] || '';
+  if (st) st.textContent = { idle: 'Ton assistant pronostics', listening: 'Je t\'écoute…', thinking: 'Je réfléchis…', speaking: 'Je te réponds…' }[mode] || '';
 }
 
+// ---- BetBot en grand quand il parle : visage plein ecran, bouche lumineuse, tete qui bouge ; disparait quand il se tait
+const bigTalkOn = () => localStorage.getItem('bs_bigtalk') !== '0';
+function bigTalk(text) {
+  document.getElementById('bigtalk')?.remove();
+  if (!text || !bigTalkOn()) return;
+  const sub = esc(String(text).replace(/\s+/g, ' ').slice(0, 220) + (text.length > 220 ? '…' : ''))
+    .replace(/(\d+(?:[,.]\d+)?\s?%|\b\d+,\d{2}\b|\b(?:Safe|Standard|Ambitieux|Millionnaire)\b)/g, '<b>$1</b>');
+  const el = document.createElement('div'); el.id = 'bigtalk'; el.className = 'bigtalk';
+  el.innerHTML = `<div class="bt-ring"><img src="img/duble-face.jpg" alt=""><span class="bt-lid l"></span><span class="bt-lid r"></span><span class="bt-hide"></span>
+    <div class="bt-mouth">${Array.from({ length: 9 }, (_, i) => `<i style="animation-delay:${(i * 97) % 450}ms"></i>`).join('')}</div></div>
+    <div class="bt-name">${ASSISTANT_NAME} <span>●</span></div><div class="bt-talk">🔊 parle…</div><div class="bt-sub">${sub}</div><div class="bt-stop">Touche l'écran pour l'arrêter</div>`;
+  el.onclick = () => stopSpeak();
+  document.body.appendChild(el);
+  requestAnimationFrame(() => el.classList.add('on'));
+}
+function bigTalkEnd() { const el = document.getElementById('bigtalk'); if (!el) return; el.classList.remove('on'); setTimeout(() => el.remove(), 350); }
+function bigTalkBeat() { const el = document.getElementById('bigtalk'); if (!el) return; el.classList.add('beat'); setTimeout(() => el.classList.remove('beat'), 140); }
 async function stopSpeak() {
-  avatarTok++; setAvatar('idle');
+  avatarTok++; setAvatar('idle'); bigTalkEnd();
   try { if (nativeTTS()) await globalThis.Capacitor.nativePromise('TextToSpeech', 'stop', {}); else globalThis.speechSynthesis?.cancel(); } catch { /* */ }
 }
 async function speak(text) {
   if (!text) return;
   await stopSpeak();
   const tok = ++avatarTok;
-  const done = () => { if (tok === avatarTok) setAvatar('idle'); };
-  setAvatar('speaking');
+  const done = () => { if (tok === avatarTok) { setAvatar('idle'); bigTalkEnd(); } };
+  setAvatar('speaking'); bigTalk(text);
   try {
     const { v, chosen } = await pickVoice();
     // voix d'homme trouvee ou choisie : ton naturel ; sinon voix legerement plus grave (sans exces : ca sonne faux)
@@ -2046,7 +2063,7 @@ async function speak(text) {
     const u = new SpeechSynthesisUtterance(text); u.lang = v?.lang || 'fr-FR'; u.rate = voiceRate();
     if (v?.web) u.voice = v.web;
     u.pitch = pitch;
-    u.onend = done; u.onerror = done;
+    u.onend = done; u.onerror = done; u.onboundary = bigTalkBeat;
     speechSynthesis.speak(u);
     setTimeout(done, 1500 + text.length * 90); // securite si le navigateur ne signale pas la fin
   } catch (e) { done(); console.warn(e); toast('Lecture vocale impossible : vérifie qu\'une voix française est installée'); }
@@ -2088,11 +2105,11 @@ function viewChat() {
       const name = userName();
       state.chat.push({ who: 'bot', welcome: true, html: `${hello()}${name ? ' ' + esc(name) : ''} ! 😊 Ravi de te revoir. Je suis tout à toi : qu'est-ce qui te ferait plaisir aujourd'hui ?` + chipsHtml(CHAT_SUGGEST.slice(0, 4)) + (name ? '' : NAME_ASK) });
       chatSave(state.chat);
-      state.speakWelcome = true; // Dublé dit bonjour a voix haute
+      state.speakWelcome = true; // BetBot dit bonjour a voix haute
     }
   }
   try { localStorage.setItem('bs_chat_seen', String(Date.now())); } catch { /* */ }
-  $view.innerHTML = `<div class="chat-head row" style="gap:10px">${BOT_AVATAR}<div class="grow" style="min-width:0"><b>${ASSISTANT_NAME}</b><div class="small muted" id="bot-status">Ton assistant BetBot</div></div><button class="btn sm secondary" id="chat-voice" aria-label="Voix">${voiceOn() ? '🔊 Voix' : '🔇 Muet'}</button><button class="btn sm secondary" id="chat-clear">Effacer</button></div>
+  $view.innerHTML = `<div class="chat-head row" style="gap:10px">${BOT_AVATAR}<div class="grow" style="min-width:0"><b>${ASSISTANT_NAME}</b><div class="small muted" id="bot-status">Ton assistant pronostics</div></div><button class="btn sm secondary" id="chat-voice" aria-label="Voix">${voiceOn() ? '🔊 Voix' : '🔇 Muet'}</button><button class="btn sm secondary" id="chat-clear">Effacer</button></div>
     <div id="chat-log" class="chat-log">${state.chat.map(chatBubble).join('')}</div>
     <div class="chat-bar"><div class="chips scroll" id="chat-sug">${CHAT_SUGGEST.map(t => `<button class="chip" data-sug="${esc(t)}">${esc(t)}</button>`).join('')}</div>
       <form id="chat-form" class="row" style="gap:8px"><button type="button" class="btn secondary" id="chat-mic" aria-label="Parler">🎤</button><button type="button" class="btn secondary" id="chat-cam" aria-label="Envoyer une capture de coupon ou de liste de matchs">📷</button><input type="file" id="chat-file" accept="image/*" multiple hidden><textarea id="chat-in" class="grow" rows="1" placeholder="Écris, colle un coupon, 📷 ou 🎤" autocomplete="off" enterkeyhint="send"></textarea><button class="btn" id="chat-send" aria-label="Envoyer">➤</button></form></div>`;
@@ -2228,11 +2245,11 @@ const hello = () => { const h = new Date().getHours(); return h < 5 || h >= 18 ?
 function welcomeHtml() {
   const name = userName();
   return `<div class="duble-hero"><span class="hero-glow"></span><img class="duble-big" src="img/duble.jpg?v=3" alt="${ASSISTANT_NAME}"></div>
-    <div class="hello-big">Salut${name ? ' ' + esc(name) : ''} ! Moi, c'est ${ASSISTANT_NAME}, ton assistant BetBot. ⚽</div>
+    <div class="hello-big">Salut${name ? ' ' + esc(name) : ''} ! Moi, c'est ${ASSISTANT_NAME}, ton assistant pronostics. ⚽</div>
     ${name ? `<div class="hello-big">Comment puis-je t'aider ?</div>${helpChips()}` : `<div class="hello-big">Et toi, c'est ?</div>${NAME_ASK}`}
     <a class="btn block wa no-say" href="${WHATSAPP_URL}" target="_blank" rel="noopener">${WA_ICON} Rejoins ma chaîne WhatsApp</a>`;
 }
-/** Le prenom est connu : Dublé le reprend et propose son aide. */
+/** Le prenom est connu : BetBot le reprend et propose son aide. */
 function setUserName(name, log) {
   try { localStorage.setItem('bs_name', name); } catch { /* */ }
   state.chat.forEach(m => { if (m.html?.includes(NAME_ASK)) m.html = m.html.replace(NAME_ASK, `<div class="hello-big">👉 ${esc(name)}</div>`); });
@@ -2243,7 +2260,7 @@ function setUserName(name, log) {
   if (voiceOn()) speak(text.replace('🤝', ''));
 }
 const WA_ICON = '<svg viewBox="0 0 24 24" width="20" height="20" style="vertical-align:-4px"><path fill="#fff" d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2a8.2 8.2 0 0 1-4.2-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.2-.4.7-1.4.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.3.8 3.2.6.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.2-1.2-.1-.1-.3-.2-.5-.3z"/></svg>';
-/** Retour dans l'appli : Dublé accueille le parieur (au plus toutes les 4 h), avec ce qui le concerne */
+/** Retour dans l'appli : BetBot accueille le parieur (au plus toutes les 4 h), avec ce qui le concerne */
 function greetReturn() {
   try {
     if (!localStorage.getItem('bs_welcomed') || location.hash === '#/chat') return;
@@ -2267,11 +2284,11 @@ function greetReturn() {
   setTimeout(close, 15000);
 }
 
-/** Premiere ouverture : Dublé se presente (puis plus jamais automatiquement) */
+/** Premiere ouverture : BetBot se presente (puis plus jamais automatiquement) */
 function welcomeDuble() {
   try { if (localStorage.getItem('bs_welcomed')) return; localStorage.setItem('bs_welcomed', '1'); } catch { return; }
   const prev = state.chat || chatLoad();
-  // discussion vide : la page Dublé affiche deja l'accueil ; sinon on l'ajoute a la suite
+  // discussion vide : la page BetBot affiche deja l'accueil ; sinon on l'ajoute a la suite
   state.chat = prev.length && prev[prev.length - 1].welcome ? prev : [...prev, { who: 'bot', html: welcomeHtml(), welcome: true }];
   chatSave(state.chat);
   state.speakWelcome = true;
@@ -2307,7 +2324,7 @@ function chatProgress(done) {
   if (el) el.textContent = `J'analyse les matchs… ${done} championnat${done > 1 ? 's' : ''} étudié${done > 1 ? 's' : ''}`;
 }
 
-// ---- Dublé intelligent : les questions que Dublé ne sait pas traiter partent vers Claude (API Anthropic)
+// ---- BetBot intelligent : les questions que BetBot ne sait pas traiter partent vers Claude (API Anthropic)
 // via le relais Cloudflare (la cle n'est jamais dans l'appli). Claude recoit les donnees calculees par l'appli
 // et ne doit utiliser qu'elles pour les chiffres.
 let relayUrl = null;
@@ -2316,7 +2333,7 @@ async function claudeReady() {
   if (!claudeOn()) return false;
   return loadRelay();
 }
-/** Adresse du relais Cloudflare (Dublé intelligent + scores en direct). */
+/** Adresse du relais Cloudflare (BetBot intelligent + scores en direct). */
 async function loadRelay() {
   if (relayUrl === null) {
     relayUrl = '';
@@ -2349,7 +2366,7 @@ function claudeContext(all) {
   }).join('\n'));
   const sc = topScorers(soon, 12, 'd');
   if (sc.length) lines.push('Joueurs les plus probables (chances de marquer / de faire une passe décisive / d\'être décisif) :\n' + sc.map(x => `- ${x.name} (${x.team}, ${x.f.home} - ${x.f.away}) : but ${pct(x.p)}, passe ${pct(x.pa)}, décisif ${pct(x.pd)}`).join('\n'));
-  lines.push("Rubriques de l'appli : Matchs (fiches détaillées), Top IA (Créer mon coupon avec sous-coupons, 1N2, Buteurs, Tipster, C10, BTTS, Pièges, Coupons IA, Synthèse, Montante, MyCombi, Plus sûrs, Value), Analyse, Coupon (copier pour Betclic), Suivi, Réglages. Dublé sait aussi faire : « fais-moi un coupon », « coupon cote 10 », « combiné de 20 en 1N2 », « qui va marquer ? », « matchs pièges ».");
+  lines.push("Rubriques de l'appli : Matchs (fiches détaillées), Top IA (Créer mon coupon avec sous-coupons, 1N2, Buteurs, Tipster, C10, BTTS, Pièges, Coupons IA, Synthèse, Montante, MyCombi, Plus sûrs, Value), Analyse, Coupon (copier pour Betclic), Suivi, Réglages. BetBot sait aussi faire : « fais-moi un coupon », « coupon cote 10 », « combiné de 20 en 1N2 », « qui va marquer ? », « matchs pièges ».");
   return lines.join('\n\n').slice(0, 13500);
 }
 async function claudeAnswer(text, all, extra = '') {
@@ -2362,13 +2379,13 @@ async function claudeAnswer(text, all, extra = '') {
     clearTimeout(tm);
     const j = await r.json().catch(() => ({}));
     if (!r.ok || !j.text) return (j.text ? esc(j.text) + ' ' : '') + chatFallback(all || []);
-    return esc(j.text).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\n+/g, '<br>') + '<div class="small muted no-say" style="margin-top:6px">🧠 Réponse de Dublé intelligent (Claude), à partir des calculs de l\'appli.</div>';
+    return esc(j.text).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\n+/g, '<br>') + '<div class="small muted no-say" style="margin-top:6px">🧠 Réponse de BetBot intelligent (Claude), à partir des calculs de l\'appli.</div>';
   } catch {
     return chatFallback(all || []);
   }
 }
 
-// ---- questions guidees : Dublé construit le coupon avec toi (oui / non / nombre / cote)
+// ---- questions guidees : BetBot construit le coupon avec toi (oui / non / nombre / cote)
 const WZ_SPORTS = [['Football', 'foot'], ['Hockey', 'hockey'], ['Basket', 'basket'], ['Tennis', 'tennis'], ['Mixte', 'mixte']];
 function wizardAsk() {
   const w = state.wiz, name = userName() ? ' ' + esc(userName()) : '';
@@ -2586,7 +2603,7 @@ async function chatAnswer(text) {
   // sport non precise : football + seulement les ligues des autres sports cochees dans Reglages
   const top = implicit ? { ...top0, entries: top0.entries.filter(e => !e.pred.sport || sportFavs.has(e.league)) } : top0;
   const loadFail = (top0.failed || []).filter(c => leagueByCode(c)?.sport && (!implicit || sportFavs.has(c)));
-  // questions de reflexion (pourquoi, est-ce que je peux, que penses-tu, conseille-moi...) : Dublé intelligent
+  // questions de reflexion (pourquoi, est-ce que je peux, que penses-tu, conseille-moi...) : BetBot intelligent
   if (/\b(pourquoi|est.?ce que|que penses|qu en penses|tu penses|tu crois|dois.?je|je dois|je peux|puis.?je|peut.?on|conseille|explique|comment ca se fait|c est normal|tu ferais|tu me conseilles|vaut.?il|faut.?il|risque|strategie|gerer|bankroll|perdu|perdre)\b/.test(q)
       && !Q.subs && !prof && !(Q.intent === 'coupon' && (Q.n || Q.target)) && await claudeReady()) {
     const nowF = Date.now() + 5 * 60000, fx = top.entries.filter(e => e.fixture.date > nowF);
@@ -2764,7 +2781,7 @@ const chipsHtml = (list) => `<div class="chips no-say" style="flex-wrap:wrap;mar
 function glossHtml(g) {
   return `<b>${esc(g.title)}</b><br>${esc(g.text)}${g.link ? `<button class="btn sm secondary block" data-goto="${g.link[1]}" style="margin-top:8px">${esc(g.link[0])}</button>` : ''}`;
 }
-/** Quand Dublé ne trouve pas : jamais « pas compris », il propose quelque chose d'utile (et change de reponse si on insiste) */
+/** Quand BetBot ne trouve pas : jamais « pas compris », il propose quelque chose d'utile (et change de reponse si on insiste) */
 function chatFallback(all) {
   const miss = state.chatMiss = (state.chatMiss || 0) + 1;
   const name = userName() ? ' ' + esc(userName()) : '';
@@ -2781,7 +2798,7 @@ function chatFallback(all) {
   return chatGuide();
 }
 /**
- * Coupon demande a Dublé (1 = pari simple, jusqu'a 30 selections). S'il manque des matchs, on elargit
+ * Coupon demande a BetBot (1 = pari simple, jusqu'a 30 selections). S'il manque des matchs, on elargit
  * la periode (48 h -> 3 jours -> 7 jours -> tout) et on annonce le nombre maximal disponible.
  */
 const loadFailMsg = (codes) => cantDo(`charger les matchs ${codes.map(c => (leagueByCode(c)?.flag || '') + ' ' + (leagueByCode(c)?.name || c)).join(', ')} pour l'instant : la source des données (ESPN) ne répond pas ou ta connexion est trop lente.`,
@@ -2915,7 +2932,7 @@ function chatCoupon(Q, all, per, sp, now, failedSport = []) {
     <div class="small muted">${p < 0.25 ? 'Chance faible : pense au pari système (onglet Coupon) ou aux sous-coupons (« Créer mon coupon ») pour couvrir des erreurs.' : 'Vérifie les cotes sur Betclic avant de valider.'}</div>`;
 }
 
-/** Coupon sur mesure demande a Dublé : meme moteur que « Créer mon coupon » */
+/** Coupon sur mesure demande a BetBot : meme moteur que « Créer mon coupon » */
 function chatCreator(Q, cands, where, intro = '') {
   const n = Math.min(MAX_SEL, Q.n || 10), mk = Q.markets || '1n2', minOdds = Q.minOdds ?? (mk === '1n2' ? 1.6 : 1);
   const nMatches = new Set(cands.map(c => c.key)).size;
@@ -3550,7 +3567,7 @@ async function checkUpdate() {
   return true;
 }
 
-// ---------- Dublé annonce les nouveaux coupons (pere de famille, week-end) ----------
+// ---------- BetBot annonce les nouveaux coupons (pere de famille, week-end) ----------
 const seenKey = (k) => 'bs_seen_' + k;
 function markSeen(k, v) { if (!v) return; try { localStorage.setItem(seenKey(k), v); } catch { /* */ } refreshTopDot(); }
 const isSeen = (k, v) => { try { return localStorage.getItem(seenKey(k)) === v; } catch { return true; } };
@@ -3563,7 +3580,7 @@ function refreshTopDot() {
   if (!on && dot) dot.remove();
 }
 let announceT = 0;
-/** Renvoie true si Dublé a annonce un nouveau coupon (dans ce cas, pas d'autre message d'accueil). */
+/** Renvoie true si BetBot a annonce un nouveau coupon (dans ce cas, pas d'autre message d'accueil). */
 async function announceCoupons() {
   if (Date.now() - announceT < 10 * 60000) return false;
   announceT = Date.now();
@@ -3845,15 +3862,16 @@ function openSettings() {
     ${slider('marketWeight', 'Poids des cotes du marché', 0, 1, 0.05, s.marketWeight, fmts.marketWeight)}
     <p class="small muted" style="margin-top:-6px">Conseillé : 90 %. Testé sur la saison 2025-26 : plus on suit les cotes des bookmakers, plus les pronostics 1N2 sont justes (30 % → 0,5931 ; 90 % → 0,5892, score de Brier).</p>
     ${slider('valueEdge', 'Seuil value bet (avantage minimum)', 0.02, 0.2, 0.01, s.valueEdge, fmts.valueEdge)}
-    <h3>Dublé, ton assistant</h3>
-    <div class="field"><label>Ton prénom (Dublé t'appelle par ton nom)</label><input id="s-name" maxlength="20" value="${esc(userName())}" placeholder="Ton prénom"></div>
-    <div class="field"><label>Voix de Dublé</label><select id="s-voice"><option value="">Chargement des voix…</option></select>
+    <h3>BetBot, ton assistant</h3>
+    <div class="field"><label>Ton prénom (BetBot t'appelle par ton nom)</label><input id="s-name" maxlength="20" value="${esc(userName())}" placeholder="Ton prénom"></div>
+    <label class="row small" style="gap:8px;font-weight:600;margin:4px 0 10px"><input type="checkbox" id="s-bigtalk" ${bigTalkOn() ? 'checked' : ''}> 🤖 BetBot en grand quand il parle</label>
+    <div class="field"><label>Voix de BetBot</label><select id="s-voice"><option value="">Chargement des voix…</option></select>
       <div class="small muted" style="margin-top:4px">« naturelle » = voix de haute qualité (souvent avec Internet). Essaie-les avec ▶ et garde celle que tu préfères.</div></div>
     ${slider('s-rate', 'Vitesse de la voix', 0.7, 1.3, 0.05, voiceRate(), v => `${Math.round(+v * 100)} %`)}
-    <label class="row small" style="gap:8px;font-weight:600;margin:4px 0 10px"><input type="checkbox" id="s-claude" ${claudeOn() ? 'checked' : ''}> 🧠 Dublé intelligent : les questions libres sont confiées à Claude (si le relais est branché)</label>
+    <label class="row small" style="gap:8px;font-weight:600;margin:4px 0 10px"><input type="checkbox" id="s-claude" ${claudeOn() ? 'checked' : ''}> 🧠 BetBot intelligent : les questions libres sont confiées à Claude (si le relais est branché)</label>
     <div class="grid2"><button class="btn secondary" id="s-vtest">▶ Tester la voix</button>${nativeTTS() ? '<button class="btn secondary" id="s-vinst">Installer des voix</button>' : ''}</div>
     <h3>Mes championnats</h3>
-    <div class="small muted" style="margin-bottom:4px">🏒 NHL, 🏀 NBA ou 🎾 tennis cochés : Dublé les mélange au football dans ses coupons quand tu ne précises pas de sport.</div>
+    <div class="small muted" style="margin-bottom:4px">🏒 NHL, 🏀 NBA ou 🎾 tennis cochés : BetBot les mélange au football dans ses coupons quand tu ne précises pas de sport.</div>
     <div class="chips" style="flex-wrap:wrap">${LEAGUES.map(l => `<button class="chip ${s.favorites.includes(l.code) ? 'on' : ''}" data-fav="${l.code}">${l.flag} ${esc(l.name)}</button>`).join('')}</div>
     <button class="btn block mt" id="s-save">Enregistrer</button>
     <div class="grid2 mt"><button class="btn secondary" id="s-cache">Vider le cache</button><button class="btn secondary" id="s-reset">Réglages par défaut</button></div>
@@ -3865,7 +3883,7 @@ function openSettings() {
   const favs = new Set(s.favorites);
   fmts['s-rate'] = v => `${Math.round(+v * 100)} %`;
   body.querySelectorAll('[data-fmt]').forEach(i => i.oninput = () => { document.getElementById(i.id + '-v').textContent = fmts[i.id](i.value); });
-  // voix de Dublé : liste des voix francaises du telephone
+  // voix de BetBot : liste des voix francaises du telephone
   const vsel = document.getElementById('s-voice');
   frVoices().then(async list => {
     let cur = ''; try { cur = localStorage.getItem('bs_voice_name') || ''; } catch { /* */ }
@@ -3875,7 +3893,8 @@ function openSettings() {
       + (list.length ? '' : '<option value="" disabled>Aucune voix française trouvée</option>');
   });
   const applyVoice = () => { try { localStorage.setItem('bs_voice_name', vsel.value); localStorage.setItem('bs_voice_rate', document.getElementById('s-rate').value); } catch { /* */ } };
-  document.getElementById('s-vtest').onclick = () => { applyVoice(); unlockSpeech(); const n = document.getElementById('s-name').value.trim(); speak(`Salut${n ? ' ' + n : ''} ! Moi, c'est Dublé. Ce soir, Chelsea reçoit Crystal Palace à 19 h 30 : je donne 64 pour cent de chances à Chelsea.`); };
+  document.getElementById('s-bigtalk').onchange = (ev) => localStorage.setItem('bs_bigtalk', ev.target.checked ? '1' : '0');
+  document.getElementById('s-vtest').onclick = () => { applyVoice(); unlockSpeech(); const n = document.getElementById('s-name').value.trim(); speak(`Salut${n ? ' ' + n : ''} ! Moi, c'est BetBot. Ce soir, Chelsea reçoit Crystal Palace à 19 h 30 : je donne 64 pour cent de chances à Chelsea.`); };
   document.getElementById('s-vinst')?.addEventListener('click', () => globalThis.Capacitor.nativePromise('TextToSpeech', 'openInstall', {}).catch(() => toast('Ouvre Paramètres → Synthèse vocale pour installer une voix')));
   body.querySelectorAll('[data-fav]').forEach(b => b.onclick = () => {
     const c = b.dataset.fav; favs.has(c) ? favs.delete(c) : favs.add(c); b.classList.toggle('on', favs.has(c));
@@ -3930,7 +3949,7 @@ document.addEventListener('backbutton', () => {
   else if (location.hash.startsWith('#/match/')) history.back();
 });
 
-// ouverture de l'appli : la page d'accueil est Dublé (sauf lien direct vers un match)
+// ouverture de l'appli : la page d'accueil est BetBot (sauf lien direct vers un match)
 if (!/^#\/match\//.test(location.hash) && location.hash !== '#/chat') history.replaceState(null, '', '#/chat');
 
 // premier lancement : avertissement
@@ -3944,7 +3963,7 @@ try {
     document.getElementById('sheet').hidden = false;
     // le geste « J'ai compris » autorise aussi la voix sur iPhone
     document.getElementById('ok').onclick = () => { try { localStorage.setItem('bs_ok', '1'); } catch { /* */ } closeSheet(); unlockSpeech(); welcomeDuble(); };
-  } else if (!localStorage.getItem('bs_welcomed')) setTimeout(welcomeDuble, 300); // appli deja installee : Dublé se presente une fois
+  } else if (!localStorage.getItem('bs_welcomed')) setTimeout(welcomeDuble, 300); // appli deja installee : BetBot se presente une fois
   else setTimeout(() => checkUpdate().catch(() => false).then(u => u || announceCoupons()).then(shown => { if (!shown) greetReturn(); }, () => greetReturn()), 1500); // nouvelle version, sinon nouveau coupon, sinon accueil
 } catch { /* */ }
 
@@ -3967,5 +3986,5 @@ try {
 } catch { /* */ }
 
 route();
-// des l'ouverture, Dublé prepare les matchs de football en arriere-plan : ses reponses arrivent tout de suite
+// des l'ouverture, BetBot prepare les matchs de football en arriere-plan : ses reponses arrivent tout de suite
 setTimeout(() => { ensureTop(null, 'foot').catch(() => {}); }, 1200);

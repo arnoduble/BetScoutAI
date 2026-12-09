@@ -1,1 +1,1 @@
-📷 Envoie plusieurs captures de coupons à la fois : Dublé les réunit en un seul coupon, l'analyse et l'optimise.
+🤖 L'assistant s'appelle désormais BetBot et apparaît en grand quand il parle (désactivable dans Réglages).

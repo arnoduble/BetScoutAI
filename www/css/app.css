@@ -515,3 +515,26 @@ body.on-chat .chat-fab, body.has-slip .chat-fab { display: none; }
 .sheet-bg { position: fixed; inset: 0; background: rgba(0,0,0,.45); z-index: 60; display: flex; align-items: flex-end; }
 .sheet { background: var(--bg, #f3f4f6); width: 100%; max-height: 85vh; overflow: auto; border-radius: 20px 20px 0 0; padding: 16px 14px calc(16px + env(safe-area-inset-bottom)); }
 .sheet .card { margin-top: 10px; }
+/* BetBot en grand quand il parle */
+.bigtalk { position: fixed; inset: 0; z-index: 80; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 20px;
+  background: radial-gradient(circle at 50% 38%, rgba(10,40,80,.93), rgba(3,8,20,.97)); opacity: 0; transition: opacity .3s; }
+.bigtalk.on { opacity: 1; }
+.bt-ring { position: relative; width: min(80vw, 340px); aspect-ratio: 1; border-radius: 50%; overflow: hidden; background: #0c1c33;
+  box-shadow: 0 0 0 6px rgba(40,200,255,.55), 0 0 60px 18px rgba(40,200,255,.45); animation: btTilt 2.6s ease-in-out infinite, btGlow 1.4s ease-in-out infinite; }
+.bt-ring img { position: absolute; width: 115%; left: -7.5%; top: -4%; }
+.bt-hide { position: absolute; left: 50%; top: 69%; transform: translateX(-50%); width: 52%; height: 10%; background: radial-gradient(ellipse at center, #07090c 55%, rgba(7,9,12,0) 75%); }
+.bt-mouth { position: absolute; left: 50%; top: 68.5%; transform: translateX(-50%); display: flex; gap: 3%; align-items: center; height: 12%; width: 42%; justify-content: center; }
+.bt-mouth i { display: block; width: 4.5%; height: 30%; border-radius: 4px; background: #33d6ff; box-shadow: 0 0 10px #33d6ff, 0 0 20px #0af; animation: btBar .45s ease-in-out infinite alternate; }
+.bigtalk.beat .bt-mouth i { height: 95% !important; }
+.bt-lid { position: absolute; top: 52%; width: 24%; height: 15%; background: #07090c; border-radius: 50%; opacity: 0; animation: btBlink 4.2s infinite; }
+.bt-lid.l { left: 19%; } .bt-lid.r { right: 19%; }
+.bt-name { color: #fff; font: 900 28px system-ui, sans-serif; margin-top: 24px; letter-spacing: 1px; }
+.bt-name span { color: #33d6ff; animation: btGlow 1s infinite; }
+.bt-talk { color: #bfe9ff; font-size: 14px; margin-top: 4px; }
+.bt-sub { width: min(88vw, 420px); margin-top: 20px; background: rgba(255,255,255,.1); border: 1px solid rgba(51,214,255,.4); border-radius: 16px; padding: 14px 16px; color: #fff; font-size: 17px; line-height: 1.45; text-align: center; }
+.bt-sub b { color: #ffd400; }
+.bt-stop { margin-top: 20px; color: #9fb3c8; font-size: 13px; }
+@keyframes btBar { 0% { height: 20%; } 50% { height: 70%; } 100% { height: 40%; } }
+@keyframes btTilt { 0%, 100% { transform: rotate(-2deg); } 50% { transform: rotate(2deg) translateY(-3px); } }
+@keyframes btGlow { 0%, 100% { filter: brightness(1); } 50% { filter: brightness(1.12); } }
+@keyframes btBlink { 0%, 93%, 100% { opacity: 0; } 95%, 97% { opacity: 1; } }
