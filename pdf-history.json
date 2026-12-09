@@ -212,5 +212,39 @@
   "p": 0.645446069149115,
   "status": "lost",
   "formula": "cote ~1,40, matchs sans surprise"
+ },
+ {
+  "day": "2026-12-09",
+  "createdAt": "2026-12-09T11:28:18.645Z",
+  "legs": [
+   {
+    "key": "I2|Verona|Avellino|2026-12-09",
+    "league": "I2",
+    "home": "Verona",
+    "away": "Avellino",
+    "date": 1796839200000,
+    "marketId": "1X",
+    "label": "Verona ou nul",
+    "p": 0.7850791045417861,
+    "odds": 1.17,
+    "estimated": false
+   },
+   {
+    "key": "E1|Southampton|Burnley|2026-12-09",
+    "league": "E1",
+    "home": "Southampton",
+    "away": "Burnley",
+    "date": 1796846400000,
+    "marketId": "1X",
+    "label": "Southampton ou nul",
+    "p": 0.7976052603041784,
+    "odds": 1.18,
+    "estimated": false
+   }
+  ],
+  "odds": 1.38,
+  "p": 0.6261832235374226,
+  "status": "pending",
+  "formula": "cote ~1,40, matchs sans surprise"
  }
 ]
