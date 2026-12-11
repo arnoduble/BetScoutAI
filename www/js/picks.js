@@ -68,6 +68,8 @@ export function valueBets(cands, edge = 0.05, limit = 30) {
 }
 
 export const PROFILES = [
+  // test 2019-2026 (48 495 matchs) : 2 selections a 78-85 % -> coupon gagne ~68-71 % du temps ; la victoire du favori est le pari le plus sous-estime
+  { id: 'sur70', name: 'Sûr 70 %', icon: '🎯', minP: 0.78, target: 9, max: 2, desc: '2 sélections à 78 %+ · gagne ~7 fois sur 10 · cote ~1,35' },
   { id: 'safe', name: 'Safe', icon: '🛡️', minP: 0.8, target: 2, max: 4, desc: 'Sélections à 80 %+ - cote ~2' },
   { id: 'standard', name: 'Standard', icon: '⚖️', minP: 0.68, target: 4, max: 5, desc: 'Équilibre fiabilité / cote ~4' },
   { id: 'ambitieux', name: 'Ambitieux', icon: '🚀', minP: 0.56, target: 12, max: 7, desc: 'Cote ~12 avec des paris solides' },
@@ -81,7 +83,9 @@ export function buildCoupon(cands, profile) {
   const perMatch = new Map();
   for (const c of pool) {
     // safe : on maximise la proba ; profils agressifs : proba x log(cote) + valeur
-    const s = profile.id === 'safe'
+    const s = profile.id === 'sur70'
+      ? c.market.p + (c.market.id === '1' || c.market.id === '2' ? 0.03 : c.market.id === '1X' || c.market.id === 'X2' ? 0.015 : 0) + (c.estimated ? -0.05 : 0)
+      : profile.id === 'safe'
       ? c.market.p + 0.1 * Math.log(c.odds)
       : c.market.p * Math.log(c.odds) + Math.max(0, c.ev) * 0.5 + (c.estimated ? 0 : 0.02);
     const cur = perMatch.get(c.key);

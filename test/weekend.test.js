@@ -11,7 +11,7 @@ test('week-end : fenêtre de publication du vendredi 18 h au samedi midi', () =>
   assert.equal(weekendWindow(Date.parse('2026-12-09T20:00:00Z')), null);
 });
 
-test('week-end : 4 coupons, uniquement des matchs du samedi et du dimanche', () => {
+test('week-end : 5 coupons, uniquement des matchs du samedi et du dimanche', () => {
   const now = Date.parse('2026-12-11T18:10:00Z'), H = 3600000;
   const teams = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
   const entries = [];
@@ -22,7 +22,7 @@ test('week-end : 4 coupons, uniquement des matchs du samedi et du dimanche', () 
   entries.push({ league: 'E0', key: 'vendredi', fixture: { home: 'X', away: 'Y', date: now + 2 * H, odds: {} }, pred: { lh: 2.5, la: 0.3, matrix: scoreMatrix(2.5, 0.3) } });
   const w = buildWeekendCoupons(entries, now);
   assert.equal(w.weekend, '2026-12-12');
-  assert.deepEqual(w.coupons.map(c => c.profile), ['safe', 'standard', 'ambitieux', 'millionnaire']);
+  assert.deepEqual(w.coupons.map(c => c.profile), ['sur70', 'safe', 'standard', 'ambitieux', 'millionnaire']);
   for (const c of w.coupons.filter(c => !c.none)) for (const l of c.legs) {
     assert.ok(l.date >= Date.parse('2026-12-12T00:00:00Z') && l.date < Date.parse('2026-12-14T00:00:00Z'));
     assert.notEqual(l.home, 'X');
@@ -30,7 +30,8 @@ test('week-end : 4 coupons, uniquement des matchs du samedi et du dimanche', () 
   const h = [];
   assert.equal(addWeekendIfDue(h, w), true);
   assert.equal(addWeekendIfDue(h, { ...w, coupons: [] }), false);
-  h[0].coupons.forEach((c, i) => { if (!c.none) { c.legs.forEach(l => { l.status = i === 0 ? 'won' : 'lost'; }); c.status = i === 0 ? 'won' : 'lost'; } });
+  const si = h[0].coupons.findIndex(c => c.profile === 'safe');
+  h[0].coupons.forEach((c, i) => { if (!c.none) { c.legs.forEach(l => { l.status = i === si ? 'won' : 'lost'; }); c.status = i === si ? 'won' : 'lost'; } });
   const s = weekendStats(h, 'safe');
-  if (!h[0].coupons[0].none) { assert.equal(s.won, 1); assert.ok(s.profit > 0); }
+  if (!h[0].coupons[si].none) { assert.equal(s.won, 1); assert.ok(s.profit > 0); }
 });

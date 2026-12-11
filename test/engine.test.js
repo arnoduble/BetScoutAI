@@ -104,7 +104,7 @@ test('coupons automatiques', () => {
   const m = fitModel(lg);
   const fixtures = [['Fort', 'Faible1'], ['Bon', 'Faible2'], ['Fort', 'Moyen2'], ['Moyen1', 'Faible2'], ['Bon', 'Moyen1']];
   const entries = fixtures.map(([h, a], i) => ({ league: 'F1', key: `k${i}`, fixture: { home: h, away: a, date: Date.now(), odds: {} }, pred: predict(m, h, a, {}) }));
-  const safe = buildCoupon(candidates(entries), PROFILES[0]);
+  const safe = buildCoupon(candidates(entries), PROFILES.find(p => p.id === 'safe'));
   assert.ok(safe && safe.picks.length >= 1);
   assert.ok(safe.picks.every(p => p.market.p >= 0.8));
   assert.equal(new Set(safe.picks.map(p => p.key)).size, safe.picks.length);

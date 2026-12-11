@@ -1076,7 +1076,7 @@ async function viewTop() {
       const cp = buildCoupon(cands, topSport() === 'mixte' ? { ...pr, mixed: true } : pr);
       if (!cp) { html += `<div class="card"><b>${pr.icon} ${pr.name}</b><p class="muted small">Pas assez de sélections fiables pour ce profil.</p></div>`; return; }
       state['cp_' + pr.id] = cp;
-      html += `<div class="card coupon-card" style="border-left-color:${{ safe: 'var(--accent)', standard: 'var(--blue)', ambitieux: 'var(--amber)', millionnaire: 'var(--violet)' }[pr.id]}">
+      html += `<div class="card coupon-card" style="border-left-color:${{ sur70: 'var(--accent)', safe: 'var(--accent)', standard: 'var(--blue)', ambitieux: 'var(--amber)', millionnaire: 'var(--violet)' }[pr.id]}">
         <div class="row between"><div><b>${pr.icon} Coupon ${pr.name}</b><div class="small muted">${pr.desc}</div></div>
         <div style="text-align:right"><span class="odd">${fmtOdds(cp.odds)}</span><div class="small muted">proba ${pct(cp.p, 1)}</div></div></div>
         ${cp.picks.map(selRow).join('')}
@@ -2605,7 +2605,8 @@ async function chatAnswer(text) {
   // coupons buteurs / passeurs / cartons
   const spk = /coupon|combin|ticket|propos|fais|donne|veux/.test(q) && (/\bbuteurs?\b|qui (va )?marquer/.test(q) ? 'scorer' : /\bpasseurs?\b|passes? decisives?/.test(q) ? 'assist' : /\bcartons?\b|jaunes?\b|agressi/.test(q) ? 'cards' : null);
   // coupons Safe / Standard / Ambitieux / Millionnaire (methode des coupons du week-end) ou propositions de jeux
-  const prof = spk ? null : /millionnaire|ambitieux|\bsafe\b|\bstandard\b/.test(q) && /coupon|combin|ticket|jeu|jouer|propos|fais|donne|veux/.test(q) ? (q.match(/millionnaire|ambitieux|safe|standard/) || [])[0]
+  const prof = spk ? null : /sur 70|70 ?%|7 fois sur 10/.test(q) && /coupon|combin|ticket|jeu|jouer|propos|fais|donne|veux/.test(q) ? 'sur70'
+    : /millionnaire|ambitieux|\bsafe\b|\bstandard\b/.test(q) && /coupon|combin|ticket|jeu|jouer|propos|fais|donne|veux/.test(q) ? (q.match(/millionnaire|ambitieux|safe|standard/) || [])[0]
     : /propos\w* (moi |nous )?(des |de )?(jeux|coupons)|jeux de coupons?|des coupons pour|quels? coupons?/.test(q) ? 'all'
     // « fais-moi un coupon » sans precision : pas de questions, directement les propositions (le pas a pas reste sur « coupon sur mesure »)
     : Q.intent === 'coupon' && Q.ask && !/sur mesure|personnalis|pas a pas|etape/.test(q) ? 'all' : null;
@@ -2881,7 +2882,7 @@ function chatPlayerCoupon(kind, q, all, per, now, nAsk) {
 // Propositions de jeux en un toucher (le texte part comme si le parieur l'avait ecrit)
 function couponChips(scope = '') {
   const sc = scope ? ' ' + scope : '';
-  const list = [['🛡️ Safe', 'coupon safe'], ['⚖️ Standard', 'coupon standard'], ['🚀 Ambitieux', 'coupon ambitieux'], ['💎 Millionnaire', 'coupon millionnaire'],
+  const list = [['🎯 Sûr 70 %', 'coupon sur 70'], ['🛡️ Safe', 'coupon safe'], ['⚖️ Standard', 'coupon standard'], ['🚀 Ambitieux', 'coupon ambitieux'], ['💎 Millionnaire', 'coupon millionnaire'],
     ['🎯 Cote 10', 'coupon cote 10'], ['🎯 Cote 50', 'coupon cote 50'], ['📋 15 sélections', 'coupon de 15 sélections'], ['📋 30 sélections', 'coupon de 30 sélections'], ['⚽ Buteurs', 'coupon buteurs'], ['🟨 Cartons', 'coupon cartons'], ['🧩 Sur mesure', 'coupon sur mesure']];
   return `<div class="small" style="margin-top:12px"><b>Tu veux que je te prépare un jeu ?</b> Touche ton choix :</div><div class="chips" style="flex-wrap:wrap;margin:6px 0">${list.map(([l, t]) => `<button class="chip" data-chatsay="${esc(t === 'coupon sur mesure' ? t : t + sc)}">${l}</button>`).join('')}</div>`;
 }
@@ -2906,7 +2907,7 @@ function chatProfiles(which, q, all, per, now, pre = null) {
   if (!ents.length) return `Je n'ai pas de match ${esc(where)} pour composer ce coupon. Essaie « coupon ${which === 'all' ? 'standard' : which} de la semaine ».`;
   const cands = candidates(ents), profs = which === 'all' ? PROFILES : PROFILES.filter(p => p.id === which);
   const name = userName() ? esc(userName()) + ', v' : 'V';
-  let html = `${name}oici ${profs.length > 1 ? 'mes 4 propositions' : 'ton coupon <b>' + esc(profs[0].name) + '</b>'} sur <b>${ents.length} matchs ${esc(where)}</b>, analysés un par un (probabilité, cote, match fermé ou ouvert, avis du bookmaker). Même méthode que les coupons du week-end : une seule sélection par match${ents.some(e => e.pred.sport) ? '' : ', pas de victoire sèche sur un match fermé'}.`;
+  let html = `${name}oici ${profs.length > 1 ? `mes ${profs.length} propositions` : 'ton coupon <b>' + esc(profs[0].name) + '</b>'} sur <b>${ents.length} matchs ${esc(where)}</b>, analysés un par un (probabilité, cote, match fermé ou ouvert, avis du bookmaker). Même méthode que les coupons du week-end : une seule sélection par match${ents.some(e => e.pred.sport) ? '' : ', pas de victoire sèche sur un match fermé'}.`;
   for (const pr of profs) {
     const cp = buildCoupon(cands, pr);
     html += `<h3 style="margin-top:12px">${pr.icon} ${esc(pr.name)} <span class="small muted">· ${esc(pr.desc)}</span></h3>`;
@@ -3645,7 +3646,7 @@ async function viewRegle() {
 }
 
 // ---------- COUPONS DU WEEK-END (memes coupons pour tous, publies le vendredi soir) ----------
-const WE_PROFILES = { safe: ['🛡️', 'Safe', 'cote ~2'], standard: ['⚖️', 'Standard', 'cote ~4'], ambitieux: ['🚀', 'Ambitieux', 'cote ~12'], millionnaire: ['💎', 'Millionnaire', 'cote ~60'] };
+const WE_PROFILES = { sur70: ['🎯', 'Sûr 70 %', 'cote ~1,35'], safe: ['🛡️', 'Safe', 'cote ~2'], standard: ['⚖️', 'Standard', 'cote ~4'], ambitieux: ['🚀', 'Ambitieux', 'cote ~12'], millionnaire: ['💎', 'Millionnaire', 'cote ~60'] };
 const weLabel = (key) => { const d = new Date(key + 'T12:00:00Z'), e = new Date(d.getTime() + 86400000); return `Week-end du ${d.getUTCDate()} au ${e.getUTCDate()} ${e.toLocaleDateString('fr-FR', { month: 'long', timeZone: 'UTC' })}`; };
 const curWeekendKey = () => { const d = new Date(), dow = d.getUTCDay(); const back = dow === 6 ? 0 : dow === 0 ? 1 : dow === 5 ? -1 : null; if (back == null) return null; return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() - back)).toISOString().slice(0, 10); };
 async function viewWeekend() {
