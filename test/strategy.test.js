@@ -21,3 +21,12 @@ test('buts par championnat : Bundesliga et Championship', () => {
   assert.ok(stratAdjust({ id: 'U3.5', p: 0.74 }, pred, {}, 'E1').p > 0.74);
   assert.equal(stratAdjust({ id: 'U3.5', p: 0.74 }, pred, {}, 'F1').p, 0.74);
 });
+
+import { setAntiDraw } from '../www/js/strategy.js';
+test('mode anti-nul', () => {
+  const pred = { final: { h: 0.47, d: 0.27, a: 0.26 }, matrix: [[0.06]] };
+  assert.equal(stratAdjust({ id: '1', p: 0.47 }, pred, {}), null);
+  assert.match(stratAdjust({ id: 'DNB1', p: 0.64 }, pred, {}).tags.join(), /anti-nul/);
+  setAntiDraw(false); assert.ok(stratAdjust({ id: '1', p: 0.47 }, pred, {})); setAntiDraw(true);
+  assert.ok(stratAdjust({ id: '12', p: 0.71 }, pred, {}, 'I2').p < 0.71);
+});

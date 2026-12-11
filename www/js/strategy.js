@@ -16,6 +16,15 @@ export const LEAGUE_GOALS = {
   D1: { 'O1.5': 0.025, 'O2.5': 0.015, 'U2.5': -0.015, 'U3.5': -0.025, 'U4.5': -0.01, why: 'Bundesliga : plus de buts que prévu' },
   E1: { 'U3.5': 0.02, 'U4.5': 0.017, 'U2.5': 0.01, 'O2.5': -0.01, why: 'Championship : moins de buts que prévu' },
 };
+// 🛡️ anti-nul (test 2019-2026, 48 495 matchs) : coupons de 3 favoris avec nul >= 25 %
+//  victoire seche : 12,5 % de coupons gagnes ; « rembourse si nul » : 46,4 % gagnes ou rembourses, rendement equivalent (-15 %)
+//  au-dela de 28 % de nul, le « rembourse si nul » rapporte meme plus que la victoire seche (-4,8 % contre -6,1 %)
+export const ANTI_DRAW_LIMIT = 0.25;
+let antiDraw = true;
+export function setAntiDraw(on) { antiDraw = on !== false; }
+export const antiDrawOn = () => antiDraw;
+// Serie B : nuls sous-estimes de 2,7 points (2 651 matchs) ; les autres championnats sont justes
+export const LEAGUE_DRAWS = { I2: { '12': -0.027, '1X': 0.01, 'X2': 0.01, why: 'Serie B : plus de nuls que prévu' } };
 const FAV_WIN_BONUS = 0.035, CLOSED_12 = -0.02, CLOSED_DC = 0.01, RETOUR_HALF = 0.05;
 
 /** Probabilite corrigee + strategies, ou null si la strategie interdit ce pari sur ce match. */
@@ -26,6 +35,9 @@ export function stratAdjust(mk, pred, odds = {}, league = null) {
   const f = pred.final || {}, favH = (f.h ?? 0) >= (f.a ?? 0);
   // match equilibre : les paris « pile ou face » sont exclus
   if (balanced(odds) && ['1', '2', 'BTTS_Y', 'O2.5'].includes(id)) return null;
+  // anti-nul : pas de victoire seche quand le nul depasse 25 % -> l'appli prend « rembourse si nul » ou la double chance
+  if (antiDraw && (id === '1' || id === '2') && (f.d ?? 0) >= ANTI_DRAW_LIMIT) return null;
+  if ((id === 'DNB1' || id === 'DNB2') && (f.d ?? 0) >= ANTI_DRAW_LIMIT) tags.push(`🛡️ anti-nul : remboursé si nul (risque de nul ${Math.round(f.d * 100)} %)`);
   // gros favori sous-cote
   if ((id === '1' && favH) || (id === '2' && !favH)) {
     if (mk.p >= 0.75) { p += FAV_WIN_BONUS; tags.push('📈 gros favori sous-coté par les bookmakers'); }
@@ -46,6 +58,8 @@ export function stratAdjust(mk, pred, odds = {}, league = null) {
     if (homeUp && ['2', 'X2', 'DNB2', 'WH_A'].includes(id)) { p -= homeUp * RETOUR_HALF * 0.6; tags.push('🔁 match retour'); }
   }
   if (id === 'WH_H' || id === 'WH_A') tags.push('⏱️ gagne une mi-temps : sous-estimé de 3 points');
+  const lgd = league && LEAGUE_DRAWS[league];
+  if (lgd && lgd[id]) { p += lgd[id]; tags.push(`⚠️ ${lgd.why}`); }
   const lgc = league && LEAGUE_GOALS[league];
   if (lgc && lgc[id]) { p += lgc[id]; tags.push(`${lgc[id] > 0 ? '⚽' : '⚠️'} ${lgc.why}`); }
   return { p: Math.max(0.01, Math.min(0.98, p)), tags };

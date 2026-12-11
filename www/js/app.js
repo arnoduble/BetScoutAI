@@ -20,6 +20,7 @@ import { matchType, balanced, BALANCED_EVENTS } from './ouverture.js';
 import { shareCouponImage } from './share-img.js';
 import { setHealth } from './health.js';
 import { cardPick, teamFouls, bookedPlayers } from './cartons.js';
+import { setAntiDraw } from './strategy.js';
 import { specialKind, cornerProb, saferCornerLine, findScorer, verdict } from './special.js';
 import { matchLeg } from './recoupon.js';
 import { journalSnapshot } from './journal.js';
@@ -4130,6 +4131,7 @@ function openSettings() {
     ${slider('valueEdge', 'Seuil value bet (avantage minimum)', 0.02, 0.2, 0.01, s.valueEdge, fmts.valueEdge)}
     <h3>BetBot, ton assistant</h3>
     <div class="field"><label>Ton prénom (BetBot t'appelle par ton nom)</label><input id="s-name" maxlength="20" value="${esc(userName())}" placeholder="Ton prénom"></div>
+    <label class="row small" style="gap:8px;font-weight:600;margin:4px 0 10px"><input type="checkbox" id="s-antinul" ${localStorage.getItem('bs_antinul') !== '0' ? 'checked' : ''}> 🛡️ Mode anti-nul : pas de victoire sèche quand le nul dépasse 25 % (remboursé si nul à la place)</label>
     <label class="row small" style="gap:8px;font-weight:600;margin:4px 0 10px"><input type="checkbox" id="s-bigtalk" ${bigTalkOn() ? 'checked' : ''}> 🤖 BetBot en grand quand il parle</label>
     <div class="field"><label>Voix de BetBot</label><select id="s-voice"><option value="">Chargement des voix…</option></select>
       <div class="small muted" style="margin-top:4px">« naturelle » = voix de haute qualité (souvent avec Internet). Essaie-les avec ▶ et garde celle que tu préfères.</div></div>
@@ -4159,6 +4161,7 @@ function openSettings() {
       + (list.length ? '' : '<option value="" disabled>Aucune voix française trouvée</option>');
   });
   const applyVoice = () => { try { localStorage.setItem('bs_voice_name', vsel.value); localStorage.setItem('bs_voice_rate', document.getElementById('s-rate').value); } catch { /* */ } };
+  document.getElementById('s-antinul').onchange = (ev) => { localStorage.setItem('bs_antinul', ev.target.checked ? '1' : '0'); setAntiDraw(ev.target.checked); state.top = null; state.topReset = Date.now(); };
   document.getElementById('s-bigtalk').onchange = (ev) => localStorage.setItem('bs_bigtalk', ev.target.checked ? '1' : '0');
   document.getElementById('s-vtest').onclick = () => { applyVoice(); unlockSpeech(); const n = document.getElementById('s-name').value.trim(); speak(`Salut${n ? ' ' + n : ''} ! Moi, c'est BetBot. Ce soir, Chelsea reçoit Crystal Palace à 19 h 30 : je donne 64 pour cent de chances à Chelsea.`); };
   document.getElementById('s-vinst')?.addEventListener('click', () => globalThis.Capacitor.nativePromise('TextToSpeech', 'openInstall', {}).catch(() => toast('Ouvre Paramètres → Synthèse vocale pour installer une voix')));
@@ -4216,6 +4219,7 @@ document.addEventListener('backbutton', () => {
 });
 
 // 🩺 corrections de la sante de l'IA : chargees au demarrage, appliquees aux coupons automatiques
+setAntiDraw(localStorage.getItem('bs_antinul') !== '0');
 const healthReady = loadPdfHistory('journal-stats.json').then(st => setHealth(st?.health)).catch(() => {});
 // ouverture de l'appli : la page d'accueil est BetBot (sauf lien direct vers un match)
 if (!/^#\/match\//.test(location.hash) && location.hash !== '#/chat') history.replaceState(null, '', '#/chat');

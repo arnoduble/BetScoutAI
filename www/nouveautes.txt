@@ -1,1 +1,1 @@
-⚽ Plus / moins de buts : corrections mesurées pour la Bundesliga (plus de buts) et le Championship (moins de buts).
+🛡️ Mode anti-nul : quand le nul dépasse 25 %, BotBet remplace la victoire sèche par « remboursé si nul ». Testé : 46 % de coupons gagnés ou remboursés au lieu de 12 %.
