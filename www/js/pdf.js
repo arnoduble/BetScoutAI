@@ -4,6 +4,7 @@
 import { computeMarkets } from './markets.js';
 import { bookOdds, disagreement } from './picks.js';
 import { isClosed } from './ouverture.js';
+import { stratAdjust } from './strategy.js';
 import { RECOUPON_MARKETS, favSideOk } from './recoupon.js';
 
 // Formule 2 (depuis le 7/12/2026, choix de Dublé) : cote totale ~1,40 avec des matchs « sans surprise ».
@@ -36,11 +37,11 @@ export function legOptions(e) {
   if (disagreement(e.pred)) return []; // match a surprise : l'IA seule et le bookmaker ne voient pas la meme chose
   const all = computeMarkets(e.pred, e.fixture.odds || {}), closed = isClosed(e.pred, e.fixture.odds || {});
   return all.filter(m => PDF_MARKETS.includes(m.id) && favSideOk(m.id, all) && (m.id !== '12' || twelveOk(e.pred)) && !(closed && (m.id === '1' || m.id === '2')))
-    .map(m => ({ m, ...bookOdds(m) }))
+    .map(m => { const st = stratAdjust(m, e.pred, e.fixture.odds || {}); return st ? { m: { ...m, p: st.p }, strat: st.tags, ...bookOdds(m) } : null; }).filter(Boolean)
     // « sans surprise » : cote reelle du bookmaker, et l'IA d'accord avec elle
     .filter(o => !o.estimated && o.odds >= PDF_MIN_ODDS && o.m.p >= PDF_MIN_P && Math.abs(o.m.p - 1 / o.odds / 1.05) <= PDF_MAX_GAP)
     .sort((a, b) => b.m.p - a.m.p)
-    .map(o => ({ key: e.key, league: e.league, home: e.fixture.home, away: e.fixture.away, date: e.fixture.date, marketId: o.m.id, label: o.m.label, p: o.m.p, odds: Math.round(o.odds * 100) / 100, estimated: !!o.estimated }));
+    .map(o => ({ key: e.key, league: e.league, home: e.fixture.home, away: e.fixture.away, date: e.fixture.date, marketId: o.m.id, label: o.m.label, p: o.m.p, odds: Math.round(o.odds * 100) / 100, estimated: !!o.estimated, ...(o.strat?.length ? { why: o.strat.join(' · ') } : {}) }));
 }
 export const bestLeg = (e) => legOptions(e)[0] || null;
 

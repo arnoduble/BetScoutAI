@@ -2902,12 +2902,13 @@ function couponChips(scope = '') {
 }
 // Pourquoi ce pari : les indicateurs de l'appli, en une ligne
 function pickWhy(c) {
-  const out = [`${pct(c.market.p)} de chances`, `cote ${c.estimated ? '~' : ''}${c.odds.toFixed(2).replace('.', ',')}`];
+  const out = [`${pct(c.market.p)} de chances${c.market.raw != null ? ` (brut ${pct(c.market.raw)})` : ''}`, `cote ${c.estimated ? '~' : ''}${c.odds.toFixed(2).replace('.', ',')}`];
   const mt = c.pred.sport ? null : matchType(c.pred, c.fixture.odds || {}); if (mt) out.push(mt.type === 'ferme' ? '🔒 match fermé' : '🔓 match ouvert');
   if (!c.pred.sport && disagreement(c.pred)) out.push('⚖️ IA ≠ bookmaker');
   if (c.pred.retour) out.push('🔁 match retour');
   if (!c.pred.sport && balanced(c.fixture.odds)) out.push('⚖️ match équilibré');
   if (c.ev > 0.03) out.push(`💰 valeur +${Math.round(c.ev * 100)} %`);
+  for (const t of c.strat || []) if (!out.some(o => o.startsWith(t.slice(0, 2)))) out.push('🧠 ' + t);
   return out.join(' · ');
 }
 // Coupons Safe / Standard / Ambitieux / Millionnaire sur la periode demandee (methode des coupons du week-end)
@@ -3353,7 +3354,7 @@ const pdfLegRow = (l) => {
   const lg = leagueByCode(l.league) || { flag: '⚽' };
   const st = l.status ? PDF_ST[l.status][0] + ' ' : '';
   return `<div class="sel"><div class="grow" style="min-width:0"><div class="small muted ellipsis">${lg.flag} ${esc(short(l.home))} - ${esc(short(l.away))} · ${esc(dayLabel(l.date))} ${tFmt.format(new Date(l.date))}${l.score ? ` · <b>${l.score[0]}-${l.score[1]}</b>` : ''}</div>
-    <div class="ellipsis">${st}<b>${esc(l.label)}</b></div></div>
+    <div class="ellipsis">${st}<b>${esc(l.label)}</b></div>${l.why ? `<div class="small" style="color:var(--accent)">🧠 ${esc(l.why)}</div>` : ''}</div>
     <div style="text-align:right;flex:none"><span class="odd">${l.estimated ? '~' : ''}${fmtOdds(l.odds)}</span><div class="small muted">${pct(l.p)}</div></div></div>`;
 };
 function pdfCouponCard(c, today, title) {

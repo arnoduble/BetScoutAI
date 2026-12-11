@@ -1,1 +1,1 @@
-🎯 Score exact : BotBet montre le score le plus probable dans le résultat prévu (et plus seulement 1-1), avec les 3 scores les plus fréquents.
+🧠 Moteur stratégie BotBet : chaque coupon choisit les matchs et le pari le plus sûr avec les effets mesurés (gros favoris, matchs fermés et équilibrés, matchs retour, mi-temps).

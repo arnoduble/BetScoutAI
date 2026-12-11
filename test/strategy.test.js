@@ -1,0 +1,15 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { stratAdjust } from '../www/js/strategy.js';
+
+test('moteur stratégie BotBet', () => {
+  const fav = { final: { h: 0.80, d: 0.13, a: 0.07 }, matrix: [[0.03]] };
+  const w = stratAdjust({ id: '1', p: 0.80 }, fav, { h: 1.2, d: 6, a: 12 });
+  assert.ok(w.p > 0.83 && w.tags[0].includes('gros favori'));
+  assert.equal(stratAdjust({ id: '2', p: 0.45 }, { final: { h: 0.27, d: 0.28, a: 0.45 }, matrix: [[0.07]] }, { h: 3.4, d: 3.5, a: 2.0 }), null); // match equilibre
+  const closed = { final: { h: 0.40, d: 0.32, a: 0.28 }, matrix: [[0.12]] }, o = { h: 2.4, d: 3.0, a: 3.3, o25: 2.4, u25: 1.55 };
+  assert.equal(stratAdjust({ id: '1', p: 0.40 }, closed, o), null);
+  assert.ok(stratAdjust({ id: '12', p: 0.68 }, closed, o).p < 0.68);
+  assert.ok(stratAdjust({ id: '1X', p: 0.72 }, closed, o).p > 0.72);
+  assert.deepEqual(stratAdjust({ id: 'HK_ML1', p: 0.6 }, { sport: 'hockey' }), { p: 0.6, tags: [] });
+});

@@ -2,6 +2,7 @@
 import { computeMarkets, expectedValue, confidence } from './markets.js';
 import { healthAdjust, marketFam } from './health.js';
 import { isClosed } from './ouverture.js';
+import { stratAdjust } from './strategy.js';
 
 // marchés retenus pour les coupons (les plus lisibles / disponibles partout)
 const COUPON_MARKETS = ['1', '2', '1X', 'X2', '12', 'O1.5', 'O2.5', 'U2.5', 'U3.5', 'U4.5', 'BTTS_Y', 'BTTS_N', 'H_O0.5', 'A_O0.5', 'DNB1', 'DNB2', 'HT_O0.5', 'WH_H', 'WH_A',
@@ -41,8 +42,11 @@ export function candidates(entries) {
       // 🩺 sante de l'IA : famille ou championnat trop optimiste de facon prouvee -> probabilite corrigee ou pari retire
       const hp = e.pred.sport ? mk.p : healthAdjust(mk.p, marketFam(mk.id), e.league);
       if (hp == null) continue;
-      const m2 = hp === mk.p ? mk : { ...mk, p: hp };
-      out.push({ ...e, market: m2, odds, estimated, ev: expectedValue(m2.p, odds) });
+      // 🧠 strategie BotBet : effets mesures (gros favori, match ferme / equilibre, match retour, mi-temps)
+      const st = stratAdjust(hp === mk.p ? mk : { ...mk, p: hp }, e.pred, e.fixture.odds || {});
+      if (!st) continue;
+      const m2 = st.p === mk.p ? mk : { ...mk, p: st.p, raw: mk.p };
+      out.push({ ...e, market: m2, odds, estimated, ev: expectedValue(m2.p, odds), strat: st.tags });
     }
   }
   return out;

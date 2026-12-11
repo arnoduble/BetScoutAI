@@ -23,7 +23,7 @@ export function weekendWindow(t, force = false) {
   return { key: sat.toISOString().slice(0, 10), from, to };
 }
 
-const legOf = (c) => ({ key: c.key, league: c.league, home: c.fixture.home, away: c.fixture.away, date: c.fixture.date, marketId: c.market.id, label: c.market.label, p: c.market.p, odds: Math.round(c.odds * 100) / 100, estimated: !!c.estimated });
+const legOf = (c) => ({ key: c.key, league: c.league, home: c.fixture.home, away: c.fixture.away, date: c.fixture.date, marketId: c.market.id, label: c.market.label, p: c.market.p, odds: Math.round(c.odds * 100) / 100, estimated: !!c.estimated, ...(c.strat?.length ? { why: c.strat.join(' · ') } : {}) });
 
 /** Les 4 coupons du week-end (football uniquement). */
 export function buildWeekendCoupons(entries, now = Date.now(), force = false) {
