@@ -1,1 +1,1 @@
-🆚 BotBet publie maintenant ses propres coupons (moteur stratégie) : compare-les à BetBot dans le Bilan.
+💰 Comparateur de cotes : meilleure cote de chaque pari parmi tous les bookmakers, et sélection des matchs selon la vraie valeur.

@@ -82,7 +82,9 @@ export function computeMarkets(pred, odds = {}) {
     const M = m.ht ? HT : pred.matrix;
     let p = sumWhere(M, m.f);
     if (m.voidIf) p = p / (1 - pFT);
-    return { id: m.id, group: m.group, label: m.label, p, odds: realOdds(m.odd, odds) };
+    // comparateur : meilleure cote du marche (tous bookmakers) quand elle est connue
+    const b = odds?.best?.[m.id];
+    return { id: m.id, group: m.group, label: m.label, p, odds: b ? b[0] : realOdds(m.odd, odds), ...(b ? { book: b[1] } : {}) };
   });
 }
 

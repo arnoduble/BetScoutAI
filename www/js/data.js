@@ -586,6 +586,22 @@ export async function loadPlayers(force = false) {
 
 // ---------- blesses et suspendus (API-Football, recuperes toutes les 3 h par le site) ----------
 let injMemo = null;
+/** Comparateur de cotes : meilleure cote de chaque pari parmi tous les bookmakers (API-Football, toutes les 3 h). */
+let cmpMemo = null;
+export async function loadOddsCompare() {
+  if (cmpMemo && Date.now() - cmpMemo.t < 1800000) return cmpMemo.list;
+  const c = cacheGet('oddscmp');
+  let data = c?.data && Date.now() - c.t < 3 * 3600000 ? c.data : null;
+  if (!data) {
+    const urls = isNative() ? ['https://arnoduble.github.io/BetScoutAI/data/odds-compare.json'] : ['data/odds-compare.json', 'https://arnoduble.github.io/BetScoutAI/data/odds-compare.json'];
+    for (const u of urls) {
+      try { const j = JSON.parse(await fetchText(u, 15000)); if (Array.isArray(j?.matches)) { data = j.matches; try { localStorage.setItem(CACHE_PREFIX + 'oddscmp', JSON.stringify({ t: Date.now(), data })); } catch { /* */ } break; } } catch { /* source suivante */ }
+    }
+    data ||= c?.data || [];
+  }
+  cmpMemo = { t: Date.now(), list: data };
+  return data;
+}
 /** Matchs des 7 prochains jours (API-Football, copie du site mise a jour toutes les 3 h). */
 let apiFxMemo = null;
 export async function loadApiFixtures() {

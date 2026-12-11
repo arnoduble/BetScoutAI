@@ -1,4 +1,4 @@
-import { LEAGUES, leagueByCode, loadLeague, loadFixtures, clearCache, diagnose, netLog, espnResults, loadPossession, espnLineup, loadOddsOpen, loadInjuries, loadPlayers, espnLive, ESPN_SLUG } from './data.js';
+import { LEAGUES, leagueByCode, loadLeague, loadFixtures, clearCache, diagnose, netLog, espnResults, loadPossession, espnLineup, loadOddsOpen, loadOddsCompare, loadInjuries, loadPlayers, espnLive, ESPN_SLUG } from './data.js';
 import { fitModel, fitModelShots, predict, possAdjust, lineupAdjust } from './model.js';
 import { computeMarkets, topScores, likelyScore, confidence, mainTip, kelly, settle, fairOdds, marketDefs } from './markets.js';
 import { standings, seasonStart, teamForm, teamTrends, headToHead, backtest } from './stats.js';
@@ -119,11 +119,21 @@ const bar = (f) => `<div class="bar"><i class="h" style="width:${f.h * 100}%"></
 const formBadges = (arr) => `<span class="form">${arr.map(r => `<i class="${r}">${r}</i>`).join('')}</span>`;
 
 // ---------- données + modèle ----------
+// Comparateur de cotes : chaque match recoit la meilleure cote de chaque pari (et les cotes 1N2 de chaque bookmaker)
+async function attachBestOdds(code, fixtures) {
+  const list = (await loadOddsCompare()).filter(m => m.div === code);
+  if (!list.length) return;
+  for (const f of fixtures) {
+    const m = list.find(x => Math.abs(x.date - f.date) < DAY && sameClub(x.home, f.home) && sameClub(x.away, f.away));
+    if (m) { f.odds = { ...(f.odds || {}), best: m.best, books: m.books, nBooks: m.n }; }
+  }
+}
 async function getLeague(code, force = false) {
   const cached = state.leagues[code];
   if (cached && !force) return cached;
   const data = await loadLeague(code, { force });
   const L = { code, data, fitExtra: {} };
+  await attachBestOdds(code, data.fixtures).catch(() => {});
   if (data.league.cup) {
     // coupes d'Europe : niveau de depart = niveau national x force du championnat
     const dom = await domesticModels();
@@ -624,7 +634,7 @@ function renderSimpleDetail(L, f) {
     ${!p.known ? '<div class="warn mt">Peu de matchs connus pour un des deux : prédiction moins fiable.</div>' : ''}
     ${inCoupon ? `<div class="small mt center">🎫 Dans ton coupon : <b>${esc(inCoupon.label)}</b></div>` : ''}
   </div>
-  ${!p.sport ? renderBalanced(f) + renderAggro(L, f) + renderOuverture(f, p) + renderRetour(f, p) + renderDisagree(f, p) + renderBestEvent(L, f, p) : ''}
+  ${!p.sport ? renderCompare(f, p) + renderBalanced(f) + renderAggro(L, f) + renderOuverture(f, p) + renderRetour(f, p) + renderDisagree(f, p) + renderBestEvent(L, f, p) : ''}
   ${values.length ? `<h3>💰 Value bets détectés</h3><div class="card">${values.map(m => mkRow(m, inCoupon)).join('')}</div>` : ''}
   <h3>Probabilités par source</h3>
   <div class="card"><table><tr><th class="l">Source</th><th>${esc(short(f.home))}</th><th>${esc(short(f.away))}</th></tr>
@@ -724,7 +734,7 @@ function renderDetail(L, f) {
     ${inCoupon ? `<div class="small mt center">🎫 Dans ton coupon : <b>${esc(inCoupon.label)}</b></div>` : ''}
   </div>
 
-  ${!p.sport ? renderBalanced(f) + renderAggro(L, f) + renderOuverture(f, p) + renderRetour(f, p) + renderDisagree(f, p) + renderBestEvent(L, f, p) : ''}
+  ${!p.sport ? renderCompare(f, p) + renderBalanced(f) + renderAggro(L, f) + renderOuverture(f, p) + renderRetour(f, p) + renderDisagree(f, p) + renderBestEvent(L, f, p) : ''}
   ${values.length ? `<h3>💰 Value bets détectés</h3><div class="card">${values.map(m => mkRow(m, inCoupon)).join('')}</div>` : ''}
 
   <div class="lineup-done" hidden></div>${renderInjuries(L, f)}${renderScorers(L, f, p)}${renderLineup(L, f)}
@@ -798,6 +808,19 @@ function bindOddsButtons(root, L) {
 }
 
 // Match ferme / ouvert sur la page du match
+// 💰 Comparateur de cotes sur la page du match : meilleure cote par pari et cotes 1N2 de chaque bookmaker
+function renderCompare(f, p) {
+  const o = f.odds || {}; if (!o.best) return '';
+  const fair = (q) => q > 0 ? 1 / q : null;
+  const mks = computeMarkets(p, o).filter(m => m.book && ['1', 'X', '2', '1X', 'X2', '12', 'O1.5', 'O2.5', 'U2.5', 'U3.5', 'BTTS_Y', 'BTTS_N'].includes(m.id));
+  const books = Object.entries(o.books || {}).sort((a, b) => a[0].localeCompare(b[0]));
+  const bestOf = (i) => Math.max(...books.map(([, v]) => v[i]));
+  return `<h3>💰 Comparateur de cotes <span class="small muted">· ${o.nBooks || books.length} bookmakers</span></h3><div class="card small">
+    ${mks.map(m => { const ev = m.p * m.odds - 1, fo = fair(m.p);
+      return `<div class="row between" style="padding:3px 0"><span>${esc(m.label)}</span><span><b>${fmtOdds(m.odds)}</b> <span class="muted">${esc(m.book)}</span> · ${ev > 0.02 ? `<b style="color:var(--accent)">valeur +${Math.round(ev * 100)} %</b>` : `<span class="muted">juste ${fmtOdds(fo)}</span>`}</span></div>`; }).join('')}
+    ${books.length > 1 ? `<details style="margin-top:6px"><summary><b>Cotes 1 / N / 2 par bookmaker</b></summary><table style="width:100%">${books.map(([n, v]) => `<tr><td>${esc(n)}</td>${v.map((x, i) => `<td style="text-align:right;${x === bestOf(i) ? 'color:var(--accent);font-weight:800' : ''}">${fmtOdds(x)}</td>`).join('')}</tr>`).join('')}</table></details>` : ''}
+    <div class="muted" style="margin-top:6px">« Valeur » = la cote dépasse la vraie probabilité calculée par l'IA : c'est le seul type de pari qui rapporte sur la durée. Vérifie que ton bookmaker affiche la même cote avant de jouer.</div></div>`;
+}
 // Match equilibre sur la page du match : ce qui arrive le plus souvent pour ce profil de cotes
 function renderBalanced(f) {
   const b = balanced(f.odds); if (!b) return '';
@@ -2902,7 +2925,7 @@ function couponChips(scope = '') {
 }
 // Pourquoi ce pari : les indicateurs de l'appli, en une ligne
 function pickWhy(c) {
-  const out = [`${pct(c.market.p)} de chances${c.market.raw != null ? ` (brut ${pct(c.market.raw)})` : ''}`, `cote ${c.estimated ? '~' : ''}${c.odds.toFixed(2).replace('.', ',')}`];
+  const out = [`${pct(c.market.p)} de chances${c.market.raw != null ? ` (brut ${pct(c.market.raw)})` : ''}`, `cote ${c.estimated ? '~' : ''}${c.odds.toFixed(2).replace('.', ',')}${c.market.book ? ' chez ' + c.market.book : ''}`];
   const mt = c.pred.sport ? null : matchType(c.pred, c.fixture.odds || {}); if (mt) out.push(mt.type === 'ferme' ? '🔒 match fermé' : '🔓 match ouvert');
   if (!c.pred.sport && disagreement(c.pred)) out.push('⚖️ IA ≠ bookmaker');
   if (c.pred.retour) out.push('🔁 match retour');

@@ -21,6 +21,10 @@ const CODES = {
 const CALENDAR_YEAR = new Set(['NOR', 'SWE', 'BRA', 'ARG', 'USA', 'JPN']);
 const EXTRA = new Set(['AUT', 'SWZ', 'DNK', 'POL', 'ROU', 'NOR', 'SWE', 'BRA', 'ARG', 'MEX', 'USA', 'JPN']);
 const BET365 = 8;
+// paris compares : [id appli, id du pari API-Football, valeur]
+const MARKETS = [['1', 1, 'Home'], ['X', 1, 'Draw'], ['2', 1, 'Away'], ['1X', 12, 'Home/Draw'], ['12', 12, 'Home/Away'], ['X2', 12, 'Draw/Away'],
+  ['O0.5', 5, 'Over 0.5'], ['O1.5', 5, 'Over 1.5'], ['U1.5', 5, 'Under 1.5'], ['O2.5', 5, 'Over 2.5'], ['U2.5', 5, 'Under 2.5'], ['O3.5', 5, 'Over 3.5'], ['U3.5', 5, 'Under 3.5'], ['U4.5', 5, 'Under 4.5'],
+  ['BTTS_Y', 8, 'Yes'], ['BTTS_N', 8, 'No']];
 const pause = (ms) => new Promise(r => setTimeout(r, ms));
 let used = 0;
 
@@ -105,7 +109,7 @@ async function main() {
 
   const now = new Date();
   const from = now.toISOString().slice(0, 10), to = new Date(now.getTime() + 7 * DAY).toISOString().slice(0, 10);
-  const matches = [], report = [];
+  const matches = [], report = [], compare = [];
   for (const [code, lid] of Object.entries(CODES)) {
     const isExtra = EXTRA.has(code);
     const season = CALENDAR_YEAR.has(code) ? now.getUTCFullYear() : (now.getUTCMonth() >= 6 ? now.getUTCFullYear() : now.getUTCFullYear() - 1);
@@ -114,16 +118,23 @@ async function main() {
       const todo = fx.filter(f => ['NS', 'TBD'].includes(f.fixture?.status?.short));
       if (!todo.length) { report.push(`${code} 0`); continue; }
       const map = mapper(fdTeams(code, isExtra));
-      // cotes Bet365 (1N2 et +/- 2,5 buts)
-      const odds = {};
+      // cotes de TOUS les bookmakers (comparateur) : Bet365 garde pour le modele, meilleure cote par pari pour l'appli
+      const odds = {}, cmp = {};
       try {
-        for (let page = 1, total = 1; page <= total && page <= 5; page++) {
-          const j = await api(`/odds?league=${lid}&season=${season}&bookmaker=${BET365}&page=${page}`);
+        for (let page = 1, total = 1; page <= total && page <= 8; page++) {
+          const j = await api(`/odds?league=${lid}&season=${season}&page=${page}`);
           total = j.paging?.total || 1;
           for (const o of j.response || []) {
-            const bets = o.bookmakers?.[0]?.bets || [];
-            const v = (id, name) => +bets.find(b => b.id === id)?.values?.find(x => x.value === name)?.odd || null;
-            odds[o.fixture.id] = { h: v(1, 'Home'), d: v(1, 'Draw'), a: v(1, 'Away'), o25: v(5, 'Over 2.5'), u25: v(5, 'Under 2.5') };
+            const best = {}, books = {};
+            for (const bk of o.bookmakers || []) {
+              const bets = bk.bets || [];
+              const v = (id, name) => { const x = +bets.find(b => b.id === id)?.values?.find(y => String(y.value) === name)?.odd; return x > 1 ? x : null; };
+              const row = {};
+              for (const [mk, id, name] of MARKETS) { const x = v(id, name); if (x) { row[mk] = x; if (!best[mk] || x > best[mk][0]) best[mk] = [x, bk.name]; } }
+              if (row['1'] && row['X'] && row['2']) books[bk.name] = [row['1'], row['X'], row['2']];
+              if (bk.id === BET365) odds[o.fixture.id] = { h: row['1'] || null, d: row['X'] || null, a: row['2'] || null, o25: row['O2.5'] || null, u25: row['U2.5'] || null };
+            }
+            if (Object.keys(best).length) cmp[o.fixture.id] = { best, books, n: (o.bookmakers || []).length };
           }
         }
       } catch (e) { console.log(`Cotes ${code} : ${e.message}`); }
@@ -132,6 +143,7 @@ async function main() {
         const home = map(f.teams.home.name), away = map(f.teams.away.name);
         if (!home || !away || home === away) { missing++; console.log(`  ${code} nom inconnu : ${f.teams.home.name} - ${f.teams.away.name}`); continue; }
         const ts = f.fixture.timestamp * 1000;
+        if (cmp[f.fixture.id]) compare.push({ div: code, date: ts, home, away, ...cmp[f.fixture.id] });
         if (isKnown(code, home, away, ts)) { dup++; continue; }
         matches.push({ div: code, date: ts, home, away, odds: odds[f.fixture.id] || {}, id: f.fixture.id });
         added++;
@@ -141,6 +153,9 @@ async function main() {
   }
   fs.mkdirSync(path.dirname(out), { recursive: true });
   fs.writeFileSync(out, JSON.stringify({ t: Date.now(), matches }));
+  // comparateur de cotes : meilleure cote de chaque pari parmi tous les bookmakers
+  fs.writeFileSync(path.join(path.dirname(out), 'odds-compare.json'), JSON.stringify({ t: Date.now(), matches: compare }));
+  console.log(`Comparateur de cotes : ${compare.length} matchs`);
   console.log(`Matchs API : ${matches.length} ajoutes, ${used} requetes\n${report.join(' | ')}`);
 }
 main().catch(e => { console.log('Matchs API : erreur', e.message); });

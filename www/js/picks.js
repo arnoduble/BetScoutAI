@@ -88,7 +88,7 @@ export function buildCoupon(cands, profile) {
   for (const c of pool) {
     // safe : on maximise la proba ; profils agressifs : proba x log(cote) + valeur
     const s = profile.id === 'sur70'
-      ? c.market.p + (c.market.id === '1' || c.market.id === '2' ? 0.03 : c.market.id === '1X' || c.market.id === 'X2' ? 0.015 : 0) + (c.estimated ? -0.05 : 0)
+      ? c.market.p + (c.market.id === '1' || c.market.id === '2' ? 0.03 : c.market.id === '1X' || c.market.id === 'X2' ? 0.015 : 0) + (c.estimated ? -0.05 : 0.25 * Math.max(-0.1, Math.min(0.1, c.ev || 0)))
       : profile.id === 'safe'
       ? c.market.p + 0.1 * Math.log(c.odds)
       : c.market.p * Math.log(c.odds) + Math.max(0, c.ev) * 0.5 + (c.estimated ? 0 : 0.02);
