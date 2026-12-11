@@ -102,6 +102,9 @@ jobs:
           curl -fsSL --retry 3 -o site/IA-PronoBet.apk https://github.com/arnoduble/BetScoutAI/releases/download/apk-latest/IA-PronoBet.apk \
             && ls -la site/IA-PronoBet.apk || echo "APK pas encore disponible"
           curl -fsSL --retry 3 -o site/version.json https://github.com/arnoduble/BetScoutAI/releases/download/apk-latest/version.json || echo "version.json pas encore disponible"
+          # BotBet (nouvelle appli, installee a cote de BetBot)
+          curl -fsSL --retry 3 -o site/BotBet.apk https://github.com/arnoduble/BetScoutAI/releases/download/botbet-latest/BotBet.apk || echo "BotBet pas encore disponible"
+          curl -fsSL --retry 3 -o site/botbet-version.json https://github.com/arnoduble/BetScoutAI/releases/download/botbet-latest/botbet-version.json || echo "botbet-version.json pas encore disponible"
 
       - uses: actions/configure-pages@v5
 

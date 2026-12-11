@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">BetBot</string>
-    <string name="title_activity_main">BetBot</string>
+    <string name="app_name">BotBet</string>
+    <string name="title_activity_main">BotBet</string>
     <string name="package_name">com.betscoutai.app</string>
     <string name="custom_url_scheme">com.betscoutai.app</string>
 </resources>

@@ -169,8 +169,8 @@ export function clearCache() {
 }
 
 // compacte un match pour le cache
-const pack = (m) => [m.date, m.home, m.away, m.hg, m.ag, m.hthg, m.htag, m.odds.h, m.odds.d, m.odds.a, m.odds.o25, m.odds.u25, m.odds.ch, m.odds.cd, m.odds.ca, m.div, m.id, m.hc, m.ac, m.hst, m.ast, m.hy, m.ay, m.hr, m.ar, m.ref, m.hs, m.as];
-const unpack = (a) => ({ date: a[0], home: a[1], away: a[2], hg: a[3], ag: a[4], hthg: a[5], htag: a[6], odds: { h: a[7], d: a[8], a: a[9], o25: a[10], u25: a[11], ch: a[12], cd: a[13], ca: a[14] }, div: a[15], id: a[16], hc: a[17] ?? null, ac: a[18] ?? null, hst: a[19] ?? null, ast: a[20] ?? null, hy: a[21] ?? null, ay: a[22] ?? null, hr: a[23] ?? null, ar: a[24] ?? null, ref: a[25] ?? null, hs: a[26] ?? null, as: a[27] ?? null });
+const pack = (m) => [m.date, m.home, m.away, m.hg, m.ag, m.hthg, m.htag, m.odds.h, m.odds.d, m.odds.a, m.odds.o25, m.odds.u25, m.odds.ch, m.odds.cd, m.odds.ca, m.div, m.id, m.hc, m.ac, m.hst, m.ast, m.hy, m.ay, m.hr, m.ar, m.ref, m.hs, m.as, m.hf, m.af];
+const unpack = (a) => ({ date: a[0], home: a[1], away: a[2], hg: a[3], ag: a[4], hthg: a[5], htag: a[6], odds: { h: a[7], d: a[8], a: a[9], o25: a[10], u25: a[11], ch: a[12], cd: a[13], ca: a[14] }, div: a[15], id: a[16], hc: a[17] ?? null, ac: a[18] ?? null, hst: a[19] ?? null, ast: a[20] ?? null, hy: a[21] ?? null, ay: a[22] ?? null, hr: a[23] ?? null, ar: a[24] ?? null, ref: a[25] ?? null, hs: a[26] ?? null, as: a[27] ?? null, hf: a[28] ?? null, af: a[29] ?? null });
 
 // journal des derniers telechargements (affiche dans Reglages > Diagnostic)
 export const netLog = [];

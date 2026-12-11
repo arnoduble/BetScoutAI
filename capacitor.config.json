@@ -1,6 +1,6 @@
 {
-  "appId": "com.betscoutai.app",
-  "appName": "BetBot",
+  "appId": "com.betscoutai.botbet",
+  "appName": "BotBet",
   "webDir": "www",
   "android": {
     "backgroundColor": "#f1f2f5"

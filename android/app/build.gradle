@@ -4,7 +4,7 @@ android {
     namespace = "com.betscoutai.app"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "com.betscoutai.app"
+        applicationId "com.betscoutai.botbet"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         // numero de version = minutes ecoulees depuis nov. 2023 : toujours croissant, que l'APK

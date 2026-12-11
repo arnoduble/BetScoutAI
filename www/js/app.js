@@ -14,7 +14,7 @@ import { parseCouponText, rebuildCoupon, RECOUPON_MIN_ODDS, favSideOk } from './
 import { buildPdfCoupon, pdfStats, couponStatus, paidOdds, PDF_STAKE, PDF_LEGS, PDF_MIN_P, PDF_MIN_ODDS, PDF_MAX_LEGS } from './pdf.js';
 import { buildWeekendCoupons, weekendStats, WE_STAKE } from './weekend.js';
 import { ruleFor, regleCoupons } from './regle.js';
-import { APP_BUILD } from './version.js';
+import { APP_BUILD, APP_NAME, APP_FILE, APP_VERSION_FILE } from './version.js';
 import { firstLeg, retourInfo, adjustModel } from './retour.js';
 import { matchType } from './ouverture.js';
 import { shareCouponImage } from './share-img.js';
@@ -2029,7 +2029,7 @@ async function nativeMaleVoice() {
 }
 // ---- avatar anime de l'assistant : attend (clignement), ecoute, reflechit, parle (bouche qui bouge)
 // BetBot : image fournie par le proprietaire de l'appli ; paupieres et bouche animees par-dessus
-const ASSISTANT_NAME = 'BetBot';
+const ASSISTANT_NAME = APP_NAME;
 const WHATSAPP_URL = 'https://whatsapp.com/channel/0029VbEGS3r3bbV5nw9knb33';
 const BOT_AVATAR = `<div class="bot-av idle" id="bot-av" aria-hidden="true"><span class="av-glow"></span><div class="av-face"><img src="img/duble-avatar.jpg" alt=""></div><span class="av-ring"></span><span class="av-dots"><i></i><i></i><i></i></span></div>`;
 let avatarTok = 0;
@@ -3686,13 +3686,13 @@ async function chatWeekend() {
 }
 
 // ---------- Nouvelle version de l'APK disponible ----------
-const APK_URL = 'https://arnoduble.github.io/BetScoutAI/IA-PronoBet.apk';
+const APK_URL = 'https://arnoduble.github.io/BetScoutAI/' + APP_FILE;
 let updT = 0;
 /** Renvoie true si l'avertissement de mise a jour a ete affiche. */
 async function checkUpdate() {
   if (!APP_BUILD || !isNativeApp() || Date.now() - updT < 6 * 3600000) return false;
   updT = Date.now();
-  let v; try { v = await (await fetch('https://arnoduble.github.io/BetScoutAI/version.json?t=' + Math.floor(Date.now() / 600000), { cache: 'no-store' })).json(); } catch { return false; }
+  let v; try { v = await (await fetch('https://arnoduble.github.io/BetScoutAI/' + APP_VERSION_FILE + '?t=' + Math.floor(Date.now() / 600000), { cache: 'no-store' })).json(); } catch { return false; }
   if (!(v?.build > APP_BUILD)) return false;
   try { if (localStorage.getItem('bs_upd_later') === String(v.build) && Date.now() - +localStorage.getItem('bs_upd_t') < DAY) return false; } catch { /* */ }
   if (document.querySelector('.duble-pop')) return false;
