@@ -1,1 +1,1 @@
-💰 Comparateur de cotes : meilleure cote de chaque pari parmi tous les bookmakers, et sélection des matchs selon la vraie valeur.
+⚽ Plus / moins de buts : corrections mesurées pour la Bundesliga (plus de buts) et le Championship (moins de buts).

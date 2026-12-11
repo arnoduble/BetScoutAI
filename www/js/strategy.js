@@ -9,10 +9,17 @@
 //  - « gagne au moins une mi-temps » : +3 points (deja dans le marche WH, markets.js)
 import { matchType, balanced } from './ouverture.js';
 
+// buts par championnat (test 2019-2026, 20 championnats, 49 000 matchs) : seuls 2 ecarts solides (2 lignes dans le meme sens)
+//  Bundesliga : plus de buts que prevu (+1,5 : 83,6 % reels / 80,9 % ; -3,5 : 59,7 % / 62,4 %)
+//  Championship : moins de buts que prevu (-3,5 : 76,2 % / 74,0 % ; -4,5 : 89,6 % / 87,9 %)
+export const LEAGUE_GOALS = {
+  D1: { 'O1.5': 0.025, 'O2.5': 0.015, 'U2.5': -0.015, 'U3.5': -0.025, 'U4.5': -0.01, why: 'Bundesliga : plus de buts que prévu' },
+  E1: { 'U3.5': 0.02, 'U4.5': 0.017, 'U2.5': 0.01, 'O2.5': -0.01, why: 'Championship : moins de buts que prévu' },
+};
 const FAV_WIN_BONUS = 0.035, CLOSED_12 = -0.02, CLOSED_DC = 0.01, RETOUR_HALF = 0.05;
 
 /** Probabilite corrigee + strategies, ou null si la strategie interdit ce pari sur ce match. */
-export function stratAdjust(mk, pred, odds = {}) {
+export function stratAdjust(mk, pred, odds = {}, league = null) {
   if (!pred || pred.sport) return { p: mk.p, tags: [] };
   const id = mk.id, tags = [];
   let p = mk.p;
@@ -39,5 +46,7 @@ export function stratAdjust(mk, pred, odds = {}) {
     if (homeUp && ['2', 'X2', 'DNB2', 'WH_A'].includes(id)) { p -= homeUp * RETOUR_HALF * 0.6; tags.push('🔁 match retour'); }
   }
   if (id === 'WH_H' || id === 'WH_A') tags.push('⏱️ gagne une mi-temps : sous-estimé de 3 points');
+  const lgc = league && LEAGUE_GOALS[league];
+  if (lgc && lgc[id]) { p += lgc[id]; tags.push(`${lgc[id] > 0 ? '⚽' : '⚠️'} ${lgc.why}`); }
   return { p: Math.max(0.01, Math.min(0.98, p)), tags };
 }

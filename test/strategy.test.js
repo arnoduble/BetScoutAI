@@ -13,3 +13,11 @@ test('moteur stratégie BotBet', () => {
   assert.ok(stratAdjust({ id: '1X', p: 0.72 }, closed, o).p > 0.72);
   assert.deepEqual(stratAdjust({ id: 'HK_ML1', p: 0.6 }, { sport: 'hockey' }), { p: 0.6, tags: [] });
 });
+
+test('buts par championnat : Bundesliga et Championship', () => {
+  const pred = { final: { h: 0.45, d: 0.27, a: 0.28 }, matrix: [[0.06]] };
+  assert.ok(stratAdjust({ id: 'U3.5', p: 0.62 }, pred, {}, 'D1').p < 0.62);
+  assert.ok(stratAdjust({ id: 'O1.5', p: 0.80 }, pred, {}, 'D1').p > 0.80);
+  assert.ok(stratAdjust({ id: 'U3.5', p: 0.74 }, pred, {}, 'E1').p > 0.74);
+  assert.equal(stratAdjust({ id: 'U3.5', p: 0.74 }, pred, {}, 'F1').p, 0.74);
+});

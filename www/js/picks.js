@@ -43,7 +43,7 @@ export function candidates(entries) {
       const hp = e.pred.sport ? mk.p : healthAdjust(mk.p, marketFam(mk.id), e.league);
       if (hp == null) continue;
       // 🧠 strategie BotBet : effets mesures (gros favori, match ferme / equilibre, match retour, mi-temps)
-      const st = stratAdjust(hp === mk.p ? mk : { ...mk, p: hp }, e.pred, e.fixture.odds || {});
+      const st = stratAdjust(hp === mk.p ? mk : { ...mk, p: hp }, e.pred, e.fixture.odds || {}, e.league);
       if (!st) continue;
       const m2 = st.p === mk.p ? mk : { ...mk, p: st.p, raw: mk.p };
       out.push({ ...e, market: m2, odds, estimated, ev: expectedValue(m2.p, odds), strat: st.tags });
