@@ -16,7 +16,7 @@ import { buildWeekendCoupons, weekendStats, WE_STAKE } from './weekend.js';
 import { ruleFor, regleCoupons } from './regle.js';
 import { APP_BUILD, APP_NAME, APP_FILE, APP_VERSION_FILE } from './version.js';
 import { firstLeg, retourInfo, adjustModel } from './retour.js';
-import { matchType } from './ouverture.js';
+import { matchType, balanced, BALANCED_EVENTS } from './ouverture.js';
 import { shareCouponImage } from './share-img.js';
 import { setHealth } from './health.js';
 import { cardPick, teamFouls, bookedPlayers } from './cartons.js';
@@ -394,6 +394,7 @@ function renderFixtures(L) {
       ${(() => { const b = sp === 'foot' ? bttsRule(p) : null; return b?.ok ? `<div class="small center" style="margin-top:6px;color:var(--accent)">💡 BTTS Oui ${pct(b.pB)} plus sûr que la victoire de ${esc(short(b.fav))} (${pct(b.pFav)})</div>` : ''; })()}
       ${(() => { const inj = sp === 'foot' ? injuriesFor(L, f) : null; const nh = inj?.home.filter(x => x.t === 'A').length || 0, na = inj?.away.filter(x => x.t === 'A').length || 0; return nh + na >= 2 ? `<div class="small center" style="margin-top:6px;color:var(--amber)">🚑 Absents : ${esc(short(f.home))} ${nh} · ${esc(short(f.away))} ${na}</div>` : ''; })()}
       ${(() => { const mt = sp === 'foot' ? matchType(p, f.odds || {}) : null; return mt ? `<div class="small center" style="margin-top:6px"><span class="disagree-flag">${mt.type === 'ferme' ? `🔒 Match fermé · nul ${pct(mt.pD)}` : `🔓 Match ouvert · +2,5 buts ${pct(mt.pO)}`}</span></div>` : ''; })()}
+      ${sp === 'foot' && balanced(f.odds) ? `<div class="small center" style="margin-top:6px"><span class="disagree-flag">⚖️ Match équilibré : pas de victoire sèche</span></div>` : ''}
       ${sp === 'foot' && aggroBadge(L, f) ? `<div class="small center" style="margin-top:6px">${aggroBadge(L, f)}</div>` : ''}
       ${p.retour ? `<div class="small center" style="margin-top:6px"><span class="disagree-flag">🔁 Retour · aller : ${esc(short(f.away))} ${p.retour.hg}-${p.retour.ag} ${esc(short(f.home))}${p.retour.effect ? ' · ' + esc(p.retour.effect.txt.split(' (')[0]) : ''}</span></div>` : ''}
       ${(() => { const dg = sp === 'foot' ? disagreement(p) : null; return dg ? `<div class="small center" style="margin-top:6px"><span class="disagree-flag">⚖️ IA ≠ bookmaker sur « ${dg.side === 'N' ? 'Nul' : esc(short(dg.side === '1' ? f.home : f.away))} » : ${pct(dg.ia[{ '1': 'h', N: 'd', '2': 'a' }[dg.side]])} contre ${pct(dg.bk[{ '1': 'h', N: 'd', '2': 'a' }[dg.side]])}</span></div>` : ''; })()}
@@ -623,7 +624,7 @@ function renderSimpleDetail(L, f) {
     ${!p.known ? '<div class="warn mt">Peu de matchs connus pour un des deux : prédiction moins fiable.</div>' : ''}
     ${inCoupon ? `<div class="small mt center">🎫 Dans ton coupon : <b>${esc(inCoupon.label)}</b></div>` : ''}
   </div>
-  ${!p.sport ? renderAggro(L, f) + renderOuverture(f, p) + renderRetour(f, p) + renderDisagree(f, p) + renderBestEvent(L, f, p) : ''}
+  ${!p.sport ? renderBalanced(f) + renderAggro(L, f) + renderOuverture(f, p) + renderRetour(f, p) + renderDisagree(f, p) + renderBestEvent(L, f, p) : ''}
   ${values.length ? `<h3>💰 Value bets détectés</h3><div class="card">${values.map(m => mkRow(m, inCoupon)).join('')}</div>` : ''}
   <h3>Probabilités par source</h3>
   <div class="card"><table><tr><th class="l">Source</th><th>${esc(short(f.home))}</th><th>${esc(short(f.away))}</th></tr>
@@ -720,7 +721,7 @@ function renderDetail(L, f) {
     ${inCoupon ? `<div class="small mt center">🎫 Dans ton coupon : <b>${esc(inCoupon.label)}</b></div>` : ''}
   </div>
 
-  ${!p.sport ? renderAggro(L, f) + renderOuverture(f, p) + renderRetour(f, p) + renderDisagree(f, p) + renderBestEvent(L, f, p) : ''}
+  ${!p.sport ? renderBalanced(f) + renderAggro(L, f) + renderOuverture(f, p) + renderRetour(f, p) + renderDisagree(f, p) + renderBestEvent(L, f, p) : ''}
   ${values.length ? `<h3>💰 Value bets détectés</h3><div class="card">${values.map(m => mkRow(m, inCoupon)).join('')}</div>` : ''}
 
   <div class="lineup-done" hidden></div>${renderInjuries(L, f)}${renderScorers(L, f, p)}${renderLineup(L, f)}
@@ -793,6 +794,14 @@ function bindOddsButtons(root, L) {
 }
 
 // Match ferme / ouvert sur la page du match
+// Match equilibre sur la page du match : ce qui arrive le plus souvent pour ce profil de cotes
+function renderBalanced(f) {
+  const b = balanced(f.odds); if (!b) return '';
+  const fav = b.fav === 'h' ? f.home : f.away;
+  return `<h3>⚖️ Match équilibré</h3><div class="card small">Profil de cotes testé sur <b>8 761 matchs</b> (2019-2026) : favori (${esc(fav)}) entre 1,85 et 2,30. Ce qui arrive le plus souvent :
+    <div style="margin-top:6px">${BALANCED_EVENTS.map(([l, p, c]) => `<div class="row between" style="padding:2px 0"><span>${p >= 70 ? '✅' : '❌'} ${esc(l.replace('Le favori', fav))}</span><span><b>${p} %</b> <span class="muted">· cote juste ${fmtOdds(c)}</span></span></div>`).join('')}</div>
+    <div style="margin-top:6px">👉 <b>Règle</b> : pas de victoire sèche, ni « les 2 marquent », ni « +2,5 buts » dans un coupon sûr. Joue un pari ✅ seulement si la cote de ton bookmaker est <b>au moins égale à la cote juste</b>.</div></div>`;
+}
 // Equipe(s) agressive(s) sur la page du match
 function renderAggro(L, f) {
   const km = L?.cards || L?.cardsCup, t = [f.home, f.away].map(x => [x, aggressive(L, x)]).filter(x => x[1]);
@@ -2893,6 +2902,7 @@ function pickWhy(c) {
   const mt = c.pred.sport ? null : matchType(c.pred, c.fixture.odds || {}); if (mt) out.push(mt.type === 'ferme' ? '🔒 match fermé' : '🔓 match ouvert');
   if (!c.pred.sport && disagreement(c.pred)) out.push('⚖️ IA ≠ bookmaker');
   if (c.pred.retour) out.push('🔁 match retour');
+  if (!c.pred.sport && balanced(c.fixture.odds)) out.push('⚖️ match équilibré');
   if (c.ev > 0.03) out.push(`💰 valeur +${Math.round(c.ev * 100)} %`);
   return out.join(' · ');
 }
@@ -3960,6 +3970,26 @@ function betCard(b) {
   </div>`;
 }
 
+// 💰 Gestion de bankroll (comme les pros) : courbe, sommet, baisse depuis le sommet, regles de mise
+function bankrollCard(s, settled) {
+  const seq = [...settled].sort((a, b) => (a.placed || a.id) - (b.placed || b.id));
+  let bal = s.bankroll, peak = bal; const pts = [bal];
+  for (const b of seq) { bal += betReturn(b) - b.stake; pts.push(bal); peak = Math.max(peak, bal); }
+  const dd = peak > 0 ? (peak - bal) / peak : 0, W = 300, H = 60, mn = Math.min(...pts), mx = Math.max(...pts), rg = mx - mn || 1;
+  const path = pts.map((v, i) => `${i ? 'L' : 'M'}${(i / Math.max(1, pts.length - 1) * W).toFixed(1)},${(H - (v - mn) / rg * (H - 6) - 3).toFixed(1)}`).join(' ');
+  const unit = Math.max(1, Math.round(bal * 0.02 / 50) * 50);
+  return `<details class="card" ${dd >= 0.2 ? 'open' : ''}><summary><b>💰 Gestion de bankroll</b> <span class="small muted">· ${dd >= 0.2 ? `⚠️ baisse de ${Math.round(dd * 100)} % depuis le sommet` : 'règles des pros'}</span></summary>
+    ${pts.length > 2 ? `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:70px;margin-top:8px"><path d="${path}" fill="none" stroke="${bal >= s.bankroll ? 'var(--accent)' : 'var(--red)'}" stroke-width="2.5"/></svg>` : ''}
+    <div class="small" style="margin-top:6px">Départ ${money(s.bankroll)} · aujourd'hui <b>${money(bal)}</b> · sommet ${money(peak)}</div>
+    ${dd >= 0.2 ? `<div class="warn small" style="margin-top:6px">⚠️ Tu as perdu ${Math.round(dd * 100)} % depuis ton meilleur niveau. Les pros <b>baissent leurs mises</b> et font une pause de quelques jours dans ce cas.</div>` : ''}
+    <div class="small" style="margin-top:8px"><b>Les règles des pros</b><br>
+      • <b>Mise de base : ${money(unit)}</b> (2 % de ta bankroll). Jamais plus de 5 % sur un seul coupon.<br>
+      • La mise conseillée de chaque coupon (critère de Kelly prudent) est affichée dans 🎫 Coupon : <b>0 F quand la cote est trop basse</b> pour la chance réelle.<br>
+      • Ne jamais « se refaire » en doublant après une perte.<br>
+      • Mise moins quand tu baisses, un peu plus quand tu montes : la mise suit la bankroll.<br>
+      <span class="muted">La gestion de bankroll ne fait pas gagner : elle évite de tout perdre. On ne gagne sur la durée qu'avec des paris dont la cote dépasse la vraie probabilité.</span></div>
+    <div class="small" style="margin-top:6px">Capital de départ modifiable dans ⚙️ Réglages.</div></details>`;
+}
 let lastAutoCheck = 0;
 function viewSuivi() {
   const bets = store.bets, s = store.settings;
@@ -3974,6 +4004,7 @@ function viewSuivi() {
   const profit = ret - staked;
   $view.innerHTML = `<div class="center"><span class="balance">⊕ ${money(s.bankroll + profit - pendingStake)}</span></div>
     <div class="row suivi-stats"><span>Profit <b style="color:${profit >= 0 ? 'var(--accent)' : 'var(--red)'}">${profit >= 0 ? '+' : ''}${money(profit)}</b></span><span>ROI <b>${staked ? pct(profit / staked, 1) : '-'}</b></span><span>En jeu <b>${money(pendingStake)}</b></span></div>
+    ${bankrollCard(s, settled)}
     <div class="chips">${[['pending', `En cours${nPending ? ` (${nPending})` : ''}`], ['done', 'Terminés'], ['won', 'Gagnés']].map(([k, l]) => `<button class="chip ${tab === k ? 'on' : ''}" data-st="${k}">${l}</button>`).join('')}</div>
     ${list.length ? list.map(betCard).join('') : `<div class="empty"><div class="big">📒</div><p>${tab === 'pending' ? 'Aucun pari en cours.' : tab === 'won' ? 'Aucun pari gagné pour le moment.' : 'Aucun pari terminé.'}</p><p class="small">Les résultats sont vérifiés automatiquement à partir des scores officiels.</p></div>`}`;
   const rerender = () => viewSuivi();

@@ -23,3 +23,14 @@ export function matchType(pred, odds = {}) {
   return null;
 }
 export const isClosed = (pred, odds) => matchType(pred, odds)?.type === 'ferme';
+
+// Match equilibre : favori 1,85-2,30, nul 3,30-3,70, outsider 2,90-3,90 (test 2019-2026, 8 761 matchs).
+// Victoire du favori seulement 45 %, « les 2 marquent » 55 %, « +2,5 buts » 51 % ; solides : -4,5 buts 87 %, le favori marque 79 %,
+// but en 2e mi-temps 78 %, +1,5 but 75 %.
+export function balanced(odds = {}) {
+  const { h, d, a } = odds;
+  if (!(h > 1 && d > 1 && a > 1) || d < 3.3 || d > 3.7) return null;
+  const fav = h <= a ? 'h' : 'a', fo = Math.min(h, a), dog = Math.max(h, a);
+  return fo >= 1.85 && fo <= 2.30 && dog >= 2.9 && dog <= 3.9 ? { fav } : null;
+}
+export const BALANCED_EVENTS = [['Moins de 4,5 buts', 87, 1.15], ['Le favori marque', 79, 1.27], ['But en 2e mi-temps', 78, 1.28], ['Plus de 1,5 but', 75, 1.33], ['Favori ou nul', 73, 1.37], ['Les 2 équipes marquent', 55, 1.81], ['Plus de 2,5 buts', 51, 1.96], ['Victoire du favori', 45, 2.2]];

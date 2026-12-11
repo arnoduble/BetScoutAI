@@ -4,7 +4,7 @@ import { healthAdjust, marketFam } from './health.js';
 import { isClosed } from './ouverture.js';
 
 // marchés retenus pour les coupons (les plus lisibles / disponibles partout)
-const COUPON_MARKETS = ['1', '2', '1X', 'X2', '12', 'O1.5', 'O2.5', 'U2.5', 'U3.5', 'U4.5', 'BTTS_Y', 'BTTS_N', 'H_O0.5', 'A_O0.5', 'DNB1', 'DNB2', 'HT_O0.5',
+const COUPON_MARKETS = ['1', '2', '1X', 'X2', '12', 'O1.5', 'O2.5', 'U2.5', 'U3.5', 'U4.5', 'BTTS_Y', 'BTTS_N', 'H_O0.5', 'A_O0.5', 'DNB1', 'DNB2', 'HT_O0.5', 'WH_H', 'WH_A',
   // hockey
   'HK_ML1', 'HK_ML2', 'HK_1X', 'HK_X2', 'HK_12', 'HK_O4.5', 'HK_O5.5', 'HK_U6.5', 'HK_U7.5', 'HK_PL1+', 'HK_PL2+', 'HK_BTTS_Y', 'HK_H1.5', 'HK_A1.5', 'HK_P1O0.5',
   // basket et tennis

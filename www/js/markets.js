@@ -11,6 +11,8 @@ const sumWhere = (M, f) => {
   return s;
 };
 
+export const WH_CORR = 0.03;
+
 /** Definitions des marchés : predicat sur le score final (i = buts dom., j = buts ext.). */
 export function marketDefs(H, A) {
   const d = [];
@@ -57,6 +59,9 @@ export function marketDefs(H, A) {
   add('HT2', 'Mi-temps', `${A} mène à la pause`, (i, j) => i < j, { ht: true });
   add('HT_O0.5', 'Mi-temps', 'Plus de 0.5 but en 1re MT', (i, j) => i + j > 0, { ht: true });
   add('HT_U1.5', 'Mi-temps', 'Moins de 1.5 but en 1re MT', (i, j) => i + j < 2, { ht: true });
+  // gagne au moins une des deux mi-temps (test 2019-2026, 41 977 matchs : le modele sous-estime de 2 a 4 points -> +3 points)
+  add('WH_H', 'Mi-temps', `${H} gagne au moins une mi-temps`, null, { wh: 'h' });
+  add('WH_A', 'Mi-temps', `${A} gagne au moins une mi-temps`, null, { wh: 'a' });
   return d;
 }
 
@@ -68,9 +73,12 @@ export function computeMarkets(pred, odds = {}) {
   if (pred.sport === 'hockey') return computeHockeyMarkets(pred, odds, pred.engine);
   if (pred.sport === 'basket') return computeBasketMarkets(pred, odds);
   if (pred.sport === 'tennis') return computeTennisMarkets(pred, odds);
-  const HT = scoreMatrix(pred.lh * 0.45, pred.la * 0.45, 0);
+  const HT = scoreMatrix(pred.lh * 0.45, pred.la * 0.45, 0), H2 = scoreMatrix(pred.lh * 0.55, pred.la * 0.55, 0);
   const pFT = sumWhere(pred.matrix, (i, j) => i === j);
   return marketDefs(pred.home, pred.away).map(m => {
+    if (m.wh) { const w = m.wh === 'h' ? (i, j) => i > j : (i, j) => j > i;
+      const p = Math.min(0.97, 1 - (1 - sumWhere(HT, w)) * (1 - sumWhere(H2, w)) + WH_CORR);
+      return { id: m.id, group: m.group, label: m.label, p, odds: null }; }
     const M = m.ht ? HT : pred.matrix;
     let p = sumWhere(M, m.f);
     if (m.voidIf) p = p / (1 - pFT);
@@ -94,6 +102,11 @@ export function settle(marketId, r) {
   if (String(marketId).startsWith('TN_')) return settleTennis(marketId, r);
   const def = marketDefs('', '').find(m => m.id === marketId);
   if (!def) return null;
+  if (def.wh) {
+    if (![r.hg, r.ag, r.hthg, r.htag].every(Number.isFinite)) return null;
+    const d1 = r.hthg - r.htag, d2 = (r.hg - r.hthg) - (r.ag - r.htag), s1 = def.wh === 'h' ? d1 : -d1, s2 = def.wh === 'h' ? d2 : -d2;
+    return s1 > 0 || s2 > 0 ? 'won' : 'lost';
+  }
   let i = r.hg, j = r.ag;
   if (def.ht) { i = r.hthg; j = r.htag; }
   if (!Number.isFinite(i) || !Number.isFinite(j)) return null;
