@@ -14,7 +14,7 @@ import { parseCouponText, rebuildCoupon, RECOUPON_MIN_ODDS, favSideOk } from './
 import { buildPdfCoupon, pdfStats, couponStatus, paidOdds, PDF_STAKE, PDF_LEGS, PDF_MIN_P, PDF_MIN_ODDS, PDF_MAX_LEGS } from './pdf.js';
 import { buildWeekendCoupons, weekendStats, WE_STAKE } from './weekend.js';
 import { ruleFor, regleCoupons } from './regle.js';
-import { APP_BUILD, APP_NAME, APP_FILE, APP_VERSION_FILE } from './version.js';
+import { APP_BUILD, APP_NAME, APP_FILE, APP_VERSION_FILE, HIST_PREFIX } from './version.js';
 import { firstLeg, retourInfo, adjustModel } from './retour.js';
 import { matchType, balanced, BALANCED_EVENTS } from './ouverture.js';
 import { shareCouponImage } from './share-img.js';
@@ -3321,7 +3321,7 @@ function newRef() {
 // ---------- COUPON DU PERE DE FAMILLE (meme coupon pour tous, calcule chaque matin par le site) ----------
 const PDF_URL = 'https://arnoduble.github.io/BetScoutAI/data/pdf-history.json';
 const PDF_PROOF = 'https://github.com/arnoduble/BetScoutAI/commits/pdf-history';
-async function loadPdfHistory(file = 'pdf-history.json') {
+async function loadPdfHistory(file = HIST_PREFIX + 'pdf-history.json') {
   const urls = isNativeApp() ? [PDF_URL.replace('pdf-history.json', file)] : ['data/' + file, PDF_URL.replace('pdf-history.json', file)];
   for (const u of urls) {
     try { const r = await fetch(u + '?t=' + Math.floor(Date.now() / 300000), { cache: 'no-store' }); if (r.ok) { const h = await r.json(); await liveSettleHist(h); return h; } } catch { /* source suivante */ }
@@ -3512,6 +3512,20 @@ function healthHtml(H) {
     <div style="margin-top:6px">${fams.map(row).join('')}</div>
     ${lgs.length ? `<details style="margin-top:8px"><summary class="small"><b>Par championnat</b> (${lgs.length})</summary>${lgs.map(row).join('')}</details>` : ''}</div>`;
 }
+// BetBot (ancien moteur) contre BotBet (moteur strategie) : memes regles de publication, coupons fabriques separement
+async function compareApps() {
+  const box = document.getElementById('cmp-apps'); if (!box) return;
+  const ld = (f) => loadPdfHistory(f).catch(() => []);
+  const [p1, w1, p2, w2] = await Promise.all([ld('pdf-history.json'), ld('weekend-history.json'), ld(HIST_PREFIX + 'pdf-history.json'), ld(HIST_PREFIX + 'weekend-history.json')]);
+  const since = Date.parse('2026-12-12T00:00:00Z');
+  const pf = (h) => pdfStats(h.filter(c => Date.parse(c.day + 'T12:00:00Z') >= since));
+  const wf = (h, id) => weekendStats(h.filter(x => (x.coupons || []).some(c => c.createdAt >= since)), id);
+  const cell = (s) => s.played ? `${s.won}/${s.won + s.lost} · <b style="color:${s.profit >= 0 ? 'var(--accent)' : 'var(--danger, #c0392b)'}">${s.profit >= 0 ? '+' : ''}${s.profit.toLocaleString('fr-FR')} F</b>` : '<span class="muted">-</span>';
+  const rows = [['👨‍👧 Père de famille', pf(p1), pf(p2)], ...Object.entries(WE_PROFILES).map(([id, [ic, nm]]) => [`${ic} ${nm}`, wf(w1, id), wf(w2, id)])];
+  box.innerHTML = `<h3>🆚 BetBot contre BotBet</h3><div class="card small">Depuis le 12/12/2026, chaque appli publie ses propres coupons : BetBot avec l'ancien moteur, BotBet avec le 🧠 moteur stratégie. Gagnés / joués et bénéfice pour 1 000 F par coupon.
+    <table style="width:100%;margin-top:8px"><tr><td></td><td><b>BetBot</b></td><td><b>BotBet</b></td></tr>${rows.map(([n, a, b]) => `<tr><td>${n}</td><td>${cell(a)}</td><td>${cell(b)}</td></tr>`).join('')}</table>
+    <div class="muted" style="margin-top:6px">Il faut au moins 4 à 6 semaines pour qu'une différence veuille dire quelque chose.</div></div>`;
+}
 async function viewBilan() {
   $view.innerHTML = `<h2>📊 Bilan de l'IA</h2><div id="bilc">${loader('Chargement du bilan...')}</div>`;
   let st; try { st = await loadPdfHistory('journal-stats.json'); } catch { const el = document.getElementById('bilc'); if (el) el.innerHTML = `<div class="card">Bilan indisponible pour l'instant. Réessaie plus tard.</div>`; return; }
@@ -3532,11 +3546,13 @@ async function viewBilan() {
       ${T.mc && Object.keys(T.mc).length ? `<div style="margin-top:6px">🎯 <b>MyCombi IA</b> (combiné entier, puis sélections une par une) :</div>` + Object.entries(T.mc).map(([k, v]) => `<div class="small">• ${{ sur: 'IA Sûr', equilibre: 'IA Équilibré', audacieux: 'IA Audacieux' }[k]} : <b>${rate(v.ok, v.n)}</b> passés sur ${v.n} <span class="muted">(annoncé ${pct(v.pAvg)})</span> · sélections ${rate(v.legsOk, v.legs)}</div>`).join('') : ''}
       ${T.flagged < 150 ? `<div class="small muted" style="margin-top:6px">⚠️ Moins de 150 matchs 🟰 : le hasard pèse encore beaucoup sur ces chiffres.</div>` : ''}</div>`;
     h += healthHtml(st.health);
+    h += '<div id="cmp-apps"></div>';
     h += `<h3>Par semaine</h3><div class="card"><table class="small" style="width:100%;border-collapse:collapse"><tr><th align="left">Semaine du</th><th>Matchs</th><th>Nuls 🟰</th><th>1N2</th><th>DC</th><th>🔎</th></tr>`
       + st.weeks.map(w => `<tr style="border-top:1px solid var(--line,#eee)"><td>${esc(new Date(w.week).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }))}</td><td align="center">${w.n}</td><td align="center">${rate(w.flaggedDraws, w.flagged)} <span class="muted">(${w.flagged})</span></td><td align="center">${rate(w.singleOk, w.single)}</td><td align="center">${rate(w.dcOk, w.dc)}</td><td align="center">${rate(w.ev?.ok, w.ev?.n)}</td></tr>`).join('') + `</table></div>`;
   }
   h += `<div class="small muted">Si un chiffre reste loin de l'attendu sur plusieurs semaines, la règle correspondante de l'appli devra être corrigée.</div>`;
   el.innerHTML = h;
+  compareApps();
 }
 
 // ---------- REGLE « DOUBLE CHANCE DU FAVORI OU PAS DE NUL » ----------
@@ -3717,7 +3733,7 @@ const curWeekendKey = () => { const d = new Date(), dow = d.getUTCDay(); const b
 async function viewWeekend() {
   $view.innerHTML = `<h2>🗓️ Coupons du week-end</h2><div id="wec">${loader('Chargement des coupons du week-end...')}</div>`;
   let hist;
-  try { hist = await loadPdfHistory('weekend-history.json'); } catch { const el = document.getElementById('wec'); if (el) el.innerHTML = `<div class="card">Impossible de charger les coupons. Vérifie ta connexion et réessaie.</div>`; return; }
+  try { hist = await loadPdfHistory(HIST_PREFIX + 'weekend-history.json'); } catch { const el = document.getElementById('wec'); if (el) el.innerHTML = `<div class="card">Impossible de charger les coupons. Vérifie ta connexion et réessaie.</div>`; return; }
   const el = document.getElementById('wec'); if (!el) return;
   const list = [...hist].sort((a, b) => b.weekend.localeCompare(a.weekend));
   const ck = curWeekendKey(), cur = list.find(h => h.weekend === ck);
@@ -3744,7 +3760,7 @@ async function viewWeekend() {
 }
 async function chatWeekend() {
   try {
-    const hist = await loadPdfHistory('weekend-history.json'), cur = hist.find(h => h.weekend === curWeekendKey());
+    const hist = await loadPdfHistory(HIST_PREFIX + 'weekend-history.json'), cur = hist.find(h => h.weekend === curWeekendKey());
     if (!cur) return `🗓️ Les coupons du week-end sont publiés chaque vendredi vers 18 h. <a href="#/weekend">Voir l'historique</a>`;
     return `🗓️ <b>Coupons du ${esc(weLabel(cur.weekend).toLowerCase())}</b><br>` + cur.coupons.map(c => { const [ic, nm] = WE_PROFILES[c.profile]; return c.none ? `${ic} ${nm} : pas de coupon` : `${ic} ${nm} : ${c.legs.length} matchs, cote <b>${fmtOdds(c.odds)}</b>, ${pct(c.p, 1)} de chances`; }).join('<br>') + `<br><a href="#/weekend">Ouvrir les 4 coupons</a>`;
   } catch { return `Je n'arrive pas à charger les coupons du week-end. Vérifie ta connexion. <a href="#/weekend">Réessayer</a>`; }
@@ -3791,7 +3807,7 @@ async function announceCoupons() {
   if (Date.now() - announceT < 10 * 60000) return false;
   announceT = Date.now();
   const today = new Date().toISOString().slice(0, 10), wk = curWeekendKey();
-  const [pdf, we] = await Promise.all([loadPdfHistory().catch(() => []), loadPdfHistory('weekend-history.json').catch(() => [])]);
+  const [pdf, we] = await Promise.all([loadPdfHistory().catch(() => []), loadPdfHistory(HIST_PREFIX + 'weekend-history.json').catch(() => [])]);
   const cp = pdf.find(c => c.day === today && !c.none && c.legs.some(l => l.date > Date.now()));
   const cw = wk && we.find(h => h.weekend === wk && h.coupons.some(c => !c.none && c.legs.some(l => l.date > Date.now())));
   newCoupons = { pdf: cp ? today : null, we: cw ? wk : null };

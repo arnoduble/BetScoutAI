@@ -1,1 +1,1 @@
-🧠 Moteur stratégie BotBet : chaque coupon choisit les matchs et le pari le plus sûr avec les effets mesurés (gros favoris, matchs fermés et équilibrés, matchs retour, mi-temps).
+🆚 BotBet publie maintenant ses propres coupons (moteur stratégie) : compare-les à BetBot dans le Bilan.

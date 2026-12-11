@@ -4,3 +4,5 @@ export const APP_BUILD = 0;
 export const APP_NAME = 'BotBet';
 export const APP_FILE = 'BotBet.apk';
 export const APP_VERSION_FILE = 'botbet-version.json';
+// coupons publics propres a BotBet (BetBot garde pdf-history.json / weekend-history.json, fabriques avec son ancien moteur)
+export const HIST_PREFIX = 'botbet-';
