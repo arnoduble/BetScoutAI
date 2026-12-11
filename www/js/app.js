@@ -1,6 +1,6 @@
 import { LEAGUES, leagueByCode, loadLeague, loadFixtures, clearCache, diagnose, netLog, espnResults, loadPossession, espnLineup, loadOddsOpen, loadInjuries, loadPlayers, espnLive, ESPN_SLUG } from './data.js';
 import { fitModel, fitModelShots, predict, possAdjust, lineupAdjust } from './model.js';
-import { computeMarkets, topScores, confidence, mainTip, kelly, settle, fairOdds, marketDefs } from './markets.js';
+import { computeMarkets, topScores, likelyScore, confidence, mainTip, kelly, settle, fairOdds, marketDefs } from './markets.js';
 import { standings, seasonStart, teamForm, teamTrends, headToHead, backtest } from './stats.js';
 import { candidates, safest, valueBets, PROFILES, buildCoupon, bookOdds, tipsterPicks, buildC10, C10_MIXES, targetCoupon, subCoupons, subCouponsKeep, prudentP, drawRisk, disagreement } from './picks.js';
 import { store, matchKey, DEFAULT_SETTINGS } from './store.js';
@@ -711,7 +711,10 @@ function renderDetail(L, f) {
     ${bar(p.final)}
     <div class="probs"><span>1 <b>${pct(p.final.h, 1)}</b></span><span>N <b>${pct(p.final.d, 1)}</b></span><span>2 <b>${pct(p.final.a, 1)}</b></span></div>
     <div class="verdict">${confRing(c)}<div class="grow"><div class="small muted">Pronostic IA</div><b>${esc(tip.text)}</b> <span class="muted">(${pct(tip.p)})</span>
-      <div class="small muted">Score le plus probable${p.sport === 'hockey' ? ' (60 min)' : ''} : <b style="color:var(--text)">${ts[0].score}</b> (${pct(ts[0].p, 1)})</div>
+      ${(() => { const ls = p.sport === 'hockey' ? null : likelyScore(p);
+        return ls ? `<div class="small muted">Score le plus probable ${ls.res === 'd' ? 'si match nul' : 'si ' + esc(short(ls.res === 'h' ? f.home : f.away)) + ' gagne'} : <b style="color:var(--text)">${ls.score}</b> (${pct(ls.p, 1)})</div>
+          <div class="small muted">Scores les plus fréquents : ${ts.slice(0, 3).map(x => `${x.score} ${pct(x.p)}`).join(' · ')} <span title="un score exact est un pari risqué">· ⚠️ un score exact passe ~1 fois sur 9</span></div>`
+          : `<div class="small muted">Score le plus probable${p.sport === 'hockey' ? ' (60 min)' : ''} : <b style="color:var(--text)">${ts[0].score}</b> (${pct(ts[0].p, 1)})</div>`; })()}
       ${p.sport !== 'hockey' ? `<div class="small muted">Risque de 0-0 : <b style="color:${M[0][0] >= 0.1 ? 'var(--red)' : M[0][0] < 0.04 ? 'var(--accent)' : 'var(--text)'}">${pct(M[0][0], 1)}</b>${M[0][0] >= 0.1 ? ' · match très fermé' : M[0][0] < 0.04 ? ' · match ouvert' : ''}</div>` : ''}
       ${L.poss && (L.poss[f.home] != null || L.poss[f.away] != null) ? `<div class="small muted">Possession moyenne : <b style="color:var(--text)">${Math.round(50 + (L.poss[f.home] ?? 0))} %</b> - <b style="color:var(--text)">${Math.round(50 + (L.poss[f.away] ?? 0))} %</b></div>` : ''}
       ${(() => { const t = trapInfo(L, f, p); return t ? `<div class="warn" style="margin-top:6px"><b>⚠️ Match piège${t.level > 1 ? ' (risque fort)' : ''}</b>${t.reasons.map(r => `<div class="small" style="margin-top:4px">${esc(r)}</div>`).join('')}<div class="small" style="margin-top:4px">Les paris sur la victoire de ${esc(t.fav)} sont retirés des coupons IA.</div></div>` : ''; })()}
@@ -737,6 +740,7 @@ function renderDetail(L, f) {
   </div>
 
   <h3>Scores exacts</h3>
+  <div class="small muted" style="margin:-4px 0 6px">Le nul tient sur peu de scores (0-0, 1-1, 2-2) : le 1-1 sort souvent en tête même quand une équipe est favorite. Aucun score ne dépasse ~15 % : petite mise seulement.</div>
   <div class="card"><div class="grid3">${ts.map(x => `<div class="stat center"><b>${x.score}</b><span>${pct(x.p, 1)} · ~${fmtOdds(fairOdds(x.p))}</span></div>`).join('')}</div>
     <div class="heat mt">${heat}</div><p class="small muted">Lignes : buts ${esc(short(f.home))} · Colonnes : buts ${esc(short(f.away))} (en %)</p></div>
 
@@ -3063,9 +3067,9 @@ function chatMatch(e) {
   if (p.final && p.final.d != null) html += `<div style="margin-top:6px">1 : <b>${pct(p.final.h)}</b> · N : <b>${pct(p.final.d)}</b> · 2 : <b>${pct(p.final.a)}</b></div>`;
   html += `<div>Pronostic IA : <b>${esc(tip.text)}</b> (${pct(tip.p)})${conf != null ? ` · confiance ${conf}/100` : ''}</div>`;
   if (p.matrix && (p.sport || 'foot') === 'foot') {
-    const sc = topScores(p, 1)[0];
+    const sc = likelyScore(p) || topScores(p, 1)[0];
     let o15 = 0, btts = 0; p.matrix.forEach((r, i) => r.forEach((x, j) => { if (i + j > 1) o15 += x; if (i > 0 && j > 0) btts += x; }));
-    html += `<div class="small">Buts attendus ${p.lh.toFixed(1)} - ${p.la.toFixed(1)} · score le plus probable ${sc.score} · +1,5 buts ${pct(o15)} · les 2 marquent ${pct(btts)} · risque de 0-0 ${pct(p.matrix[0][0])}</div>`;
+    html += `<div class="small">Buts attendus ${p.lh.toFixed(1)} - ${p.la.toFixed(1)} · score le plus probable dans le résultat prévu ${sc.score} (${pct(sc.p)}) · +1,5 buts ${pct(o15)} · les 2 marquent ${pct(btts)} · risque de 0-0 ${pct(p.matrix[0][0])}</div>`;
     const b = bttsRule(p); if (b?.ok) html += `<div class="small" style="color:var(--accent)">💡 BTTS Oui (${pct(b.pB)}) plus sûr que la victoire de ${esc(short(b.fav))} (${pct(b.pFav)}).</div>`;
   }
   if (e.trap) html += `<div class="small" style="color:var(--red)">⚠️ ${esc(e.trap.reasons[0])}</div>`;

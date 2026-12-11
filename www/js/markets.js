@@ -119,6 +119,14 @@ function dcOdds(o1, o2) {
   return 1 / (1 / o1 + 1 / o2);
 }
 
+/** Score le plus probable DANS le resultat prevu (le 1-1 sort souvent en tete car le nul tient sur peu de scores). */
+export function likelyScore(pred) {
+  const f = pred.final || {}, res = f.h >= f.d && f.h >= f.a ? 'h' : f.a >= f.d ? 'a' : 'd';
+  const ok = res === 'h' ? (i, j) => i > j : res === 'a' ? (i, j) => i < j : (i, j) => i === j;
+  const s = topScores(pred, 30).find(x => ok(x.i, x.j));
+  return s ? { ...s, res } : null;
+}
+
 /** Scores exacts les plus probables. */
 export function topScores(pred, n = 8) {
   const list = [];

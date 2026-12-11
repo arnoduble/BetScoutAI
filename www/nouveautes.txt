@@ -1,1 +1,1 @@
-⚖️ Badge Match équilibré (pas de victoire sèche). ⏱️ Nouveau pari : gagne au moins une mi-temps. 💰 Gestion de bankroll dans le Suivi.
+🎯 Score exact : BotBet montre le score le plus probable dans le résultat prévu (et plus seulement 1-1), avec les 3 scores les plus fréquents.
