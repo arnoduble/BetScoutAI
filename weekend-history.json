@@ -376,5 +376,315 @@
     "status": "won"
    }
   ]
+ },
+ {
+  "weekend": "2026-12-12",
+  "createdAt": "2026-12-11T23:22:08.864Z",
+  "coupons": [
+   {
+    "profile": "sur70",
+    "legs": [
+     {
+      "key": "D1|Dortmund|Augsburg|2026-12-12",
+      "league": "D1",
+      "home": "Dortmund",
+      "away": "Augsburg",
+      "date": 1797085800000,
+      "marketId": "1X",
+      "label": "Dortmund ou nul",
+      "p": 0.8135511007992806,
+      "odds": 1.15,
+      "estimated": false
+     },
+     {
+      "key": "NOR|Viking|HamKam|2026-12-13",
+      "league": "NOR",
+      "home": "Viking",
+      "away": "HamKam",
+      "date": 1797177600000,
+      "marketId": "1",
+      "label": "Victoire Viking",
+      "p": 0.8059884943927372,
+      "odds": 1.15,
+      "estimated": false
+     }
+    ],
+    "odds": 1.32,
+    "p": 0.6557128268447662,
+    "status": "pending"
+   },
+   {
+    "profile": "safe",
+    "legs": [
+     {
+      "key": "D1|Dortmund|Augsburg|2026-12-12",
+      "league": "D1",
+      "home": "Dortmund",
+      "away": "Augsburg",
+      "date": 1797085800000,
+      "marketId": "1X",
+      "label": "Dortmund ou nul",
+      "p": 0.8135511007992806,
+      "odds": 1.15,
+      "estimated": false
+     },
+     {
+      "key": "F1|Paris SG|Paris FC|2026-12-12",
+      "league": "F1",
+      "home": "Paris SG",
+      "away": "Paris FC",
+      "date": 1797092100000,
+      "marketId": "12",
+      "label": "Paris SG ou Paris FC (pas de nul)",
+      "p": 0.8111662102104937,
+      "odds": 1.16,
+      "estimated": false
+     },
+     {
+      "key": "E0|Man City|Chelsea|2026-12-12",
+      "league": "E0",
+      "home": "Man City",
+      "away": "Chelsea",
+      "date": 1797096600000,
+      "marketId": "1X",
+      "label": "Man City ou nul",
+      "p": 0.8090625226683492,
+      "odds": 1.17,
+      "estimated": false
+     },
+     {
+      "key": "E0|Brighton|Everton|2026-12-13",
+      "league": "E0",
+      "home": "Brighton",
+      "away": "Everton",
+      "date": 1797170400000,
+      "marketId": "1X",
+      "label": "Brighton ou nul",
+      "p": 0.8088480736547851,
+      "odds": 1.18,
+      "estimated": false
+     }
+    ],
+    "odds": 1.84,
+    "p": 0.4318607437126783,
+    "status": "pending"
+   },
+   {
+    "profile": "standard",
+    "legs": [
+     {
+      "key": "D1|Stuttgart|Union Berlin|2026-12-12",
+      "league": "D1",
+      "home": "Stuttgart",
+      "away": "Union Berlin",
+      "date": 1797085800000,
+      "marketId": "1",
+      "label": "Victoire Stuttgart",
+      "p": 0.6875104972047092,
+      "odds": 1.38,
+      "estimated": false
+     },
+     {
+      "key": "D1|FC Koln|RB Leipzig|2026-12-12",
+      "league": "D1",
+      "home": "FC Koln",
+      "away": "RB Leipzig",
+      "date": 1797085800000,
+      "marketId": "O2.5",
+      "label": "Plus de 2.5 buts",
+      "p": 0.684700331802217,
+      "odds": 1.37,
+      "estimated": false
+     },
+     {
+      "key": "I1|Inter|Torino|2026-12-13",
+      "league": "I1",
+      "home": "Inter",
+      "away": "Torino",
+      "date": 1797170400000,
+      "marketId": "O2.5",
+      "label": "Plus de 2.5 buts",
+      "p": 0.6881017183852135,
+      "odds": 1.37,
+      "estimated": false
+     },
+     {
+      "key": "F1|Lorient|Lille|2026-12-13",
+      "league": "F1",
+      "home": "Lorient",
+      "away": "Lille",
+      "date": 1797170400000,
+      "marketId": "X2",
+      "label": "Lille ou nul",
+      "p": 0.6850817599670393,
+      "odds": 1.37,
+      "estimated": false
+     },
+     {
+      "key": "POL|GKS Katowice|Wisla|2026-12-13",
+      "league": "POL",
+      "home": "GKS Katowice",
+      "away": "Wisla",
+      "date": 1797179400000,
+      "marketId": "1X",
+      "label": "GKS Katowice ou nul",
+      "p": 0.6807610723492615,
+      "odds": 1.39,
+      "estimated": false
+     }
+    ],
+    "odds": 4.93,
+    "p": 0.15106700973842116,
+    "status": "pending"
+   },
+   {
+    "profile": "ambitieux",
+    "legs": [
+     {
+      "key": "N1|Heerenveen|Go Ahead Eagles|2026-12-12",
+      "league": "N1",
+      "home": "Heerenveen",
+      "away": "Go Ahead Eagles",
+      "date": 1797097500000,
+      "marketId": "1",
+      "label": "Victoire Heerenveen",
+      "p": 0.5619457055651155,
+      "odds": 1.67,
+      "estimated": false
+     },
+     {
+      "key": "E0|Brighton|Everton|2026-12-13",
+      "league": "E0",
+      "home": "Brighton",
+      "away": "Everton",
+      "date": 1797170400000,
+      "marketId": "1",
+      "label": "Victoire Brighton",
+      "p": 0.5634432767652342,
+      "odds": 1.69,
+      "estimated": false
+     },
+     {
+      "key": "E0|Sunderland|Nott'm Forest|2026-12-13",
+      "league": "E0",
+      "home": "Sunderland",
+      "away": "Nott'm Forest",
+      "date": 1797170400000,
+      "marketId": "1X",
+      "label": "Sunderland ou nul",
+      "p": 0.5641436762054567,
+      "odds": 1.69,
+      "estimated": false
+     },
+     {
+      "key": "D1|Hoffenheim|Bayern Munich|2026-12-13",
+      "league": "D1",
+      "home": "Hoffenheim",
+      "away": "Bayern Munich",
+      "date": 1797179400000,
+      "marketId": "2",
+      "label": "Victoire Bayern Munich",
+      "p": 0.5607283767140211,
+      "odds": 1.74,
+      "estimated": false
+     },
+     {
+      "key": "ROU|FC Rapid Bucuresti|UTA Arad|2026-12-13",
+      "league": "ROU",
+      "home": "FC Rapid Bucuresti",
+      "away": "UTA Arad",
+      "date": 1797186600000,
+      "marketId": "1",
+      "label": "Victoire FC Rapid Bucuresti",
+      "p": 0.5628976037503709,
+      "odds": 1.69,
+      "estimated": false
+     }
+    ],
+    "odds": 14.03,
+    "p": 0.05637885049344641,
+    "status": "pending"
+   },
+   {
+    "profile": "millionnaire",
+    "legs": [
+     {
+      "key": "JPN|Sanfrecce Hiroshima|Kashima Antlers|2026-12-13",
+      "league": "JPN",
+      "home": "Sanfrecce Hiroshima",
+      "away": "Kashima Antlers",
+      "date": 1797138000000,
+      "marketId": "1",
+      "label": "Victoire Sanfrecce Hiroshima",
+      "p": 0.4763367142767561,
+      "odds": 2.04,
+      "estimated": false
+     },
+     {
+      "key": "JPN|Kyoto|Chiba|2026-12-13",
+      "league": "JPN",
+      "home": "Kyoto",
+      "away": "Chiba",
+      "date": 1797138000000,
+      "marketId": "1",
+      "label": "Victoire Kyoto",
+      "p": 0.4759986915820182,
+      "odds": 2.03,
+      "estimated": false
+     },
+     {
+      "key": "I1|Lazio|Roma|2026-12-13",
+      "league": "I1",
+      "home": "Lazio",
+      "away": "Roma",
+      "date": 1797161400000,
+      "marketId": "2",
+      "label": "Victoire Roma",
+      "p": 0.4765294198088838,
+      "odds": 2.02,
+      "estimated": false
+     },
+     {
+      "key": "E1|Lincoln|Norwich|2026-12-13",
+      "league": "E1",
+      "home": "Lincoln",
+      "away": "Norwich",
+      "date": 1797170400000,
+      "marketId": "2",
+      "label": "Victoire Norwich",
+      "p": 0.4830133451837764,
+      "odds": 2.01,
+      "estimated": false
+     },
+     {
+      "key": "I1|Parma|Fiorentina|2026-12-13",
+      "league": "I1",
+      "home": "Parma",
+      "away": "Fiorentina",
+      "date": 1797181200000,
+      "marketId": "U2.5",
+      "label": "Moins de 2.5 buts",
+      "p": 0.4555671028070121,
+      "odds": 2.09,
+      "estimated": false
+     },
+     {
+      "key": "E0|Crystal Palace|Man United|2026-12-13",
+      "league": "E0",
+      "home": "Crystal Palace",
+      "away": "Man United",
+      "date": 1797188400000,
+      "marketId": "2",
+      "label": "Victoire Man United",
+      "p": 0.4514918374802052,
+      "odds": 2.11,
+      "estimated": false
+     }
+    ],
+    "odds": 74.15,
+    "p": 0.01073423063601935,
+    "status": "pending"
+   }
+  ]
  }
 ]

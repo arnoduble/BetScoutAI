@@ -278,7 +278,12 @@
     "label": "U. Cluj ou CFR Cluj (pas de nul)",
     "p": 0.7866685269097442,
     "odds": 1.17,
-    "estimated": false
+    "estimated": false,
+    "status": "won",
+    "score": [
+     2,
+     0
+    ]
    },
    {
     "key": "B1|Genk|Oud-Heverlee Leuven|2026-12-11",
@@ -290,12 +295,17 @@
     "label": "Genk ou nul",
     "p": 0.8157311061817327,
     "odds": 1.14,
-    "estimated": false
+    "estimated": false,
+    "status": "lost",
+    "score": [
+     0,
+     2
+    ]
    }
   ],
   "odds": 1.33,
   "p": 0.6417099876544398,
-  "status": "pending",
+  "status": "lost",
   "formula": "cote ~1,40, matchs sans surprise"
  }
 ]
