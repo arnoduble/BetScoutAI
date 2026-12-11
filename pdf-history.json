@@ -263,5 +263,39 @@
   "none": true,
   "candidates": 1,
   "formula": "cote ~1,40, matchs sans surprise"
+ },
+ {
+  "day": "2026-12-11",
+  "createdAt": "2026-12-11T09:19:00.328Z",
+  "legs": [
+   {
+    "key": "ROU|U. Cluj|CFR Cluj|2026-12-11",
+    "league": "ROU",
+    "home": "U. Cluj",
+    "away": "CFR Cluj",
+    "date": 1797012000000,
+    "marketId": "12",
+    "label": "U. Cluj ou CFR Cluj (pas de nul)",
+    "p": 0.7866685269097442,
+    "odds": 1.17,
+    "estimated": false
+   },
+   {
+    "key": "B1|Genk|Oud-Heverlee Leuven|2026-12-11",
+    "league": "B1",
+    "home": "Genk",
+    "away": "Oud-Heverlee Leuven",
+    "date": 1797018300000,
+    "marketId": "1X",
+    "label": "Genk ou nul",
+    "p": 0.8157311061817327,
+    "odds": 1.14,
+    "estimated": false
+   }
+  ],
+  "odds": 1.33,
+  "p": 0.6417099876544398,
+  "status": "pending",
+  "formula": "cote ~1,40, matchs sans surprise"
  }
 ]
