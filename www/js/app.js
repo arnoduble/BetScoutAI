@@ -211,11 +211,11 @@ function refitAll() {
 }
 
 // ---------- routeur ----------
-const routes = { premium: viewPremium, matchs: viewMatchs, match: viewMatch, top: viewTop, analyse: viewAnalyse, coupon: viewCoupon, suivi: viewSuivi, chat: viewChat, pdf: viewPdf, weekend: viewWeekend, regle: viewRegle, desaccord: viewDesaccord, cartons: viewCartons, resultats: viewResults, bilan: viewBilan };
+const routes = { premium: viewPremium, matchs: viewMatchs, match: viewMatch, top: viewTop, analyse: viewAnalyse, coupon: viewCoupon, suivi: viewSuivi, chat: viewChat, pdf: viewPdf, weekend: viewWeekend, regle: viewRegle, desaccord: viewDesaccord, cartons: viewCartons, buts: viewButs, resultats: viewResults, bilan: viewBilan };
 async function route() {
   const parts = (location.hash.replace(/^#\/?/, '') || 'chat').split('/').map(decodeURIComponent);
   const name = routes[parts[0]] ? parts[0] : 'chat'; // BetBot est la page d'accueil
-  const tab = name === 'match' ? 'matchs' : (name === 'pdf' || name === 'weekend' || name === 'regle' || name === 'desaccord' || name === 'cartons' || name === 'bilan') ? 'top' : name;
+  const tab = name === 'match' ? 'matchs' : (name === 'pdf' || name === 'weekend' || name === 'regle' || name === 'desaccord' || name === 'cartons' || name === 'buts' || name === 'bilan') ? 'top' : name;
   renderSportBar(['matchs', 'top', 'analyse'].includes(name), name === 'top');
   document.querySelectorAll('.tabbar a').forEach(a => a.classList.toggle('active', a.dataset.tab === tab));
   window.scrollTo(0, 0);
@@ -1035,6 +1035,7 @@ async function viewTop() {
   const ranges = [[1, "Aujourd'hui"], [2, '48 h'], [3, '3 jours'], [7, '7 jours']];
   $view.innerHTML = `<h2 class="row" style="gap:8px"><span class="robot-big">${ROBOT}</span> Sélections de l'IA</h2>
     <a href="#/bilan" class="card pdf-banner">📊 <b>Bilan de l'IA</b><span class="small muted"> · ses pronostics enregistrés avant match, comparés aux vrais résultats</span> ›</a>
+    <a href="#/buts" class="card pdf-banner">⚽ <b>Plus / moins de buts</b><span class="small muted"> · la ligne la plus probable de chaque match, 1 à 30 sélections</span> ›</a>
     <a href="#/cartons" class="card pdf-banner">🟨 <b>Coupons cartons</b><span class="small muted"> · de 1 à 30 sélections, cartons attendus, fautes, joueurs les plus avertis</span> ›</a>
     <a href="#/desaccord" class="card pdf-banner">⚖️ <b>IA contre bookmaker</b><span class="small muted"> · les matchs où ils ne sont pas d'accord, et qui a raison</span> ›</a>
     <a href="#/regle" class="card pdf-banner">🧭 <b>Double chance ou pas de nul ?</b><span class="small muted"> · la bonne protection pour chaque match</span> ›</a>
@@ -3526,6 +3527,54 @@ async function viewBilan() {
 // ---------- REGLE « DOUBLE CHANCE DU FAVORI OU PAS DE NUL » ----------
 const REGLE_TABLE = [['80 % et plus', '17,7 %', '9,8 %', '1X / X2 (passe 90 %)'], ['70-80 %', '24,7 %', '19,4 %', '1X / X2 (passe 81 %)'], ['55-70 %', '~26-29 %', '~26-29 %', 'les deux se valent'], ['50-55 % (serré)', '29,2 %', '33,8 %', '12 « pas de nul » (passe 71 %)']];
 // ---------- ⚖️ IA contre bookmaker : matchs en desaccord a suivre ----------
+function bindOpen(el) { el.querySelectorAll('[data-open]').forEach(d => d.onclick = (ev) => { if (ev.target.closest('button,a')) return; const [code, k] = d.dataset.open.split('§'); const idx = state.leagues[code]?.data.fixtures.findIndex(f => matchKey(code, f) === k); if (idx >= 0) location.hash = `#/match/${code}/${idx}`; }); }
+// ---------- ⚽ Rubrique plus / moins de buts (deux variables : « plus de » OU « moins de ») ----------
+// Test 2022-2026 (6 670 matchs, 5 grands championnats) : la ligne la plus probable entre +1,5 / +2,5 / -2,5 / -3,5
+// annoncee 78,2 % -> 79,2 % reels ; « -2,5 » est un pari a ~50 % par nature : jamais dans les selections sures.
+const OU_LINES = { both: ['O1.5', 'O2.5', 'U3.5', 'U2.5', 'U4.5'], over: ['O1.5', 'O2.5', 'O3.5'], under: ['U3.5', 'U2.5', 'U4.5'] };
+async function viewButs() {
+  const bt = state.bt ||= { days: 2, mode: 'both', minP: 0.75, n: 5 };
+  $view.innerHTML = `<h2>⚽ Plus / moins de buts</h2>
+    <div class="card small">Pour chaque match, l'IA garde <b>la ligne la plus probable</b>. Testé sur 6 670 matchs (2022-2026) : annoncé 78 %, <b>79 % réels</b>. Les probabilités sont corrigées automatiquement par la 🩺 Santé de l'IA, et chaque coupon ajouté au Suivi est réglé après le match.</div>
+    <div class="small" style="margin:10px 0 4px"><b>Période</b></div><div class="chips">${[[1, "Aujourd'hui"], [2, '48 heures'], [7, '7 jours']].map(([d, l]) => `<button class="chip ${bt.days === d ? 'on' : ''}" data-btd="${d}">${l}</button>`).join('')}</div>
+    <div class="small" style="margin:10px 0 4px"><b>Choix</b></div><div class="chips" style="flex-wrap:wrap">${[['both', '⚖️ Plus OU moins (le plus probable)'], ['over', '📈 Plus de buts'], ['under', '📉 Moins de buts']].map(([k, l]) => `<button class="chip ${bt.mode === k ? 'on' : ''}" data-btm="${k}">${l}</button>`).join('')}</div>
+    <div class="small" style="margin:10px 0 4px"><b>Sûreté minimum par sélection</b></div><div class="chips">${[[0.7, '70 %'], [0.75, '75 %'], [0.8, '80 %'], [0.85, '85 %']].map(([v, l]) => `<button class="chip ${bt.minP === v ? 'on' : ''}" data-btp="${v}">${l}</button>`).join('')}</div>
+    <div class="small" style="margin:10px 0 4px"><b>Nombre de sélections : <span id="btn-v">${bt.n}</span></b></div><input type="range" id="btn" min="1" max="30" value="${bt.n}" style="width:100%">
+    <div id="btc">${loader('Analyse des buts...')}</div>`;
+  $view.querySelectorAll('[data-btd]').forEach(b => b.onclick = () => { bt.days = +b.dataset.btd; viewButs(); });
+  $view.querySelectorAll('[data-btm]').forEach(b => b.onclick = () => { bt.mode = b.dataset.btm; viewButs(); });
+  $view.querySelectorAll('[data-btp]').forEach(b => b.onclick = () => { bt.minP = +b.dataset.btp; viewButs(); });
+  const rg = document.getElementById('btn'); rg.oninput = () => { document.getElementById('btn-v').textContent = rg.value; }; rg.onchange = () => { bt.n = +rg.value; viewButs(); };
+  const top = await ensureTop(null, 'foot').catch(() => null);
+  const el = document.getElementById('btc'); if (!el) return;
+  const now = Date.now(), end = bt.days === 1 ? new Date().setHours(23, 59, 59, 999) : now + bt.days * DAY;
+  const ents = (top?.entries || []).filter(e => !e.pred.sport && e.fixture.date > now && e.fixture.date <= end);
+  const lines = new Set(OU_LINES[bt.mode]);
+  // une seule ligne par match : la plus probable parmi celles qui paient encore (cote >= 1,12)
+  const per = new Map();
+  for (const c of candidates(ents)) {
+    if (!lines.has(c.market.id) || c.market.p < bt.minP || c.odds < 1.12) continue;
+    const cur = per.get(c.key); if (!cur || c.market.p > cur.market.p) per.set(c.key, c);
+  }
+  const all = [...per.values()].sort((a, b) => b.market.p - a.market.p);
+  if (!all.length) { el.innerHTML = `<div class="card">Aucune ligne à ${pct(bt.minP)} ou plus sur cette période. Baisse la sûreté minimum ou prends « 7 jours ».</div>`; return; }
+  const sel = all.slice(0, bt.n).sort((a, b) => a.fixture.date - b.fixture.date);
+  const odds = sel.reduce((s, c) => s * c.odds, 1), p = sel.reduce((s, c) => s * c.market.p, 1);
+  const why = (c) => { const pr = c.pred, mt = matchType(pr, c.fixture.odds || {});
+    return `${(pr.lh + pr.la).toFixed(1).replace('.', ',')} buts attendus (${esc(short(c.fixture.home))} ${pr.lh.toFixed(1).replace('.', ',')} · ${esc(short(c.fixture.away))} ${pr.la.toFixed(1).replace('.', ',')})${mt ? (mt.type === 'ferme' ? ' · 🔒 match fermé' : ' · 🔓 match ouvert') : ''}${c.estimated ? '' : ' · cote réelle'}`; };
+  el.innerHTML = `<h3>🎯 Ton coupon buts · ${sel.length} sélection${sel.length > 1 ? 's' : ''}</h3>
+    <div class="card">${sel.map(c => `<div class="sel" data-open="${esc(c.league + '§' + c.key)}" style="cursor:pointer;align-items:flex-start"><div class="grow" style="min-width:0">
+      <div class="small muted ellipsis">${(leagueByCode(c.league) || {}).flag || ''} ${esc(short(c.fixture.home))} - ${esc(short(c.fixture.away))} · ${esc(dayLabel(c.fixture.date))} ${tFmt.format(new Date(c.fixture.date))}</div>
+      <div class="ellipsis"><b>${esc(c.market.label)}</b></div><div class="small muted">${why(c)}</div></div>
+      <div class="small" style="text-align:right;flex:none"><b>${pct(c.market.p)}</b><br>${c.estimated ? '~' : ''}${fmtOdds(c.odds)}</div></div>`).join('')}</div>
+    <div class="card small"><b>Cote ${fmtOdds(odds)}</b> · chance ${pct(p, 1)} · 1 000 F rapporteraient ${money(1000 * odds)}
+      <div class="muted">Les ${sel.length} meilleures lignes parmi ${all.length} matchs à ${pct(bt.minP)} ou plus.${sel.length > 4 ? ` ⚠️ Avec ${sel.length} sélections, le coupon passe environ ${Math.max(1, Math.round(p * 10))} fois sur 10${p < 0.1 ? ' (moins d\'1 fois sur 10)' : ''}.` : ''}</div></div>
+    ${chatPicksHtml(sel, 'Mettre dans mon coupon (puis Suivi pour le règlement)').replace(/^<div class="card chat-card">[\s\S]*?<\/div><button/, '<button')}
+    <button class="btn block wa" style="margin-top:8px" data-shareimg="${regShareImg({ title: '⚽ Coupon buts', legs: sel.map(c => ({ home: c.fixture.home, away: c.fixture.away, date: c.fixture.date, label: c.market.label, odds: c.odds, estimated: c.estimated })), odds, stake: 1000 })}">📸 Partager en image (WhatsApp)</button>`;
+  el.querySelectorAll('[data-chatadd]').forEach(b => b.onclick = () => { const list = state.chatPicks?.[b.dataset.chatadd]; if (!list) return;
+    list.forEach(c => store.addToCoupon(c._sel || toSelection(c))); updateBadge(); b.textContent = '✓ Dans ton coupon : enregistre-le pour le suivi'; b.disabled = true; });
+  bindOpen(el);
+}
 // ---------- 🟨 Rubrique cartons ----------
 function cardInfo(e) {
   const L = state.leagues[e.league], f = e.fixture; if (!L || e.pred.sport) return null;
@@ -3572,6 +3621,7 @@ async function viewCartons() {
     <button class="btn block wa" data-shareimg="${regShareImg({ title: '🟨 Coupon cartons', legs: sel.map(x => ({ home: x.c.f.home, away: x.c.f.away, date: x.c.f.date, label: x.pk.label, odds: 0.93 / x.pk.p, estimated: true })), odds, stake: 1000 })}">📸 Partager en image (WhatsApp)</button>
     <h3 style="margin-top:16px">📋 Tous les matchs analysés (${infos.length})</h3><div class="small muted" style="margin-bottom:4px">Du plus grand nombre de cartons attendus au plus petit.</div>
     <div class="card">${[...infos].sort((a, b) => (b.kh + b.ka) - (a.kh + a.ka)).slice(0, 60).map(c => row(c, null)).join('')}</div>`;
+  bindOpen(el);
 }
 async function viewDesaccord() {
   const days = state.disDays ||= 3;
