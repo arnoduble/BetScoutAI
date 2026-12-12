@@ -307,5 +307,54 @@
   "p": 0.6417099876544398,
   "status": "lost",
   "formula": "cote ~1,40, matchs sans surprise"
+ },
+ {
+  "day": "2026-12-12",
+  "createdAt": "2026-12-12T09:24:04.700Z",
+  "legs": [
+   {
+    "key": "D1|Stuttgart|Union Berlin|2026-12-12",
+    "league": "D1",
+    "home": "Stuttgart",
+    "away": "Union Berlin",
+    "date": 1797085800000,
+    "marketId": "O1.5",
+    "label": "Plus de 1.5 buts",
+    "p": 0.8999234223187629,
+    "odds": 1.12,
+    "estimated": false,
+    "why": "🔓 match ouvert : buts attendus · ⚽ Bundesliga : plus de buts que prévu"
+   },
+   {
+    "key": "D1|M'gladbach|Ein Frankfurt|2026-12-12",
+    "league": "D1",
+    "home": "M'gladbach",
+    "away": "Ein Frankfurt",
+    "date": 1797096600000,
+    "marketId": "O1.5",
+    "label": "Plus de 1.5 buts",
+    "p": 0.8949296860350064,
+    "odds": 1.13,
+    "estimated": false,
+    "why": "🔓 match ouvert : buts attendus · ⚽ Bundesliga : plus de buts que prévu"
+   },
+   {
+    "key": "SWZ|Young Boys|Lausanne|2026-12-12",
+    "league": "SWZ",
+    "home": "Young Boys",
+    "away": "Lausanne",
+    "date": 1797103800000,
+    "marketId": "O1.5",
+    "label": "Plus de 1.5 buts",
+    "p": 0.8971361939075898,
+    "odds": 1.13,
+    "estimated": false,
+    "why": "🔓 match ouvert : buts attendus"
+   }
+  ],
+  "odds": 1.43,
+  "p": 0.7225249488950487,
+  "status": "pending",
+  "formula": "cote ~1,40, matchs sans surprise"
  }
 ]

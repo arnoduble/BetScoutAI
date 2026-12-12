@@ -307,5 +307,39 @@
   "p": 0.6417099876544398,
   "status": "lost",
   "formula": "cote ~1,40, matchs sans surprise"
+ },
+ {
+  "day": "2026-12-12",
+  "createdAt": "2026-12-12T09:24:21.460Z",
+  "legs": [
+   {
+    "key": "D1|Stuttgart|Union Berlin|2026-12-12",
+    "league": "D1",
+    "home": "Stuttgart",
+    "away": "Union Berlin",
+    "date": 1797085800000,
+    "marketId": "12",
+    "label": "Stuttgart ou Union Berlin (pas de nul)",
+    "p": 0.8271380297237274,
+    "odds": 1.14,
+    "estimated": false
+   },
+   {
+    "key": "E0|Man City|Chelsea|2026-12-12",
+    "league": "E0",
+    "home": "Man City",
+    "away": "Chelsea",
+    "date": 1797096600000,
+    "marketId": "1X",
+    "label": "Man City ou nul",
+    "p": 0.809061798306599,
+    "odds": 1.17,
+    "estimated": false
+   }
+  ],
+  "odds": 1.33,
+  "p": 0.669205781776056,
+  "status": "pending",
+  "formula": "cote ~1,40, matchs sans surprise"
  }
 ]
