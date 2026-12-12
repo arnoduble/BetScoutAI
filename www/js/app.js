@@ -3584,7 +3584,19 @@ async function compareApps() {
   const rows = [['👨‍👧 Père de famille', pf(p1), pf(p2)], ...Object.entries(WE_PROFILES).map(([id, [ic, nm]]) => [`${ic} ${nm}`, wf(w1, id), wf(w2, id)])];
   box.innerHTML = `<h3>🆚 BetBot contre BotBet</h3><div class="card small">Depuis le 12/12/2026, chaque appli publie ses propres coupons : BetBot avec l'ancien moteur, BotBet avec le 🧠 moteur stratégie. Gagnés / joués et bénéfice pour 1 000 F par coupon.
     <table style="width:100%;margin-top:8px"><tr><td></td><td><b>BetBot</b></td><td><b>BotBet</b></td></tr>${rows.map(([n, a, b]) => `<tr><td>${n}</td><td>${cell(a)}</td><td>${cell(b)}</td></tr>`).join('')}</table>
-    <div class="muted" style="margin-top:6px">Il faut au moins 4 à 6 semaines pour qu'une différence veuille dire quelque chose.</div></div>`;
+    <div class="muted" style="margin-top:6px">Il faut au moins 4 à 6 semaines pour qu'une différence veuille dire quelque chose.</div></div>` + duelHtml(pf(p2), Object.keys(WE_PROFILES).map(id => wf(w2, id)), since);
+}
+/** 🧑 Toi contre l'IA : tes paris de Suivi contre les coupons publiés par BotBet, même calcul (1 000 F par coupon). */
+function duelHtml(pdfS, weS, since) {
+  const mine = store.bets.filter(b => (b.placed || b.id) >= since && ['won', 'lost'].includes(b.status) && b.stake > 0);
+  const me = { played: mine.length, won: mine.filter(b => b.status === 'won').length, profit: Math.round(mine.reduce((x, b) => x + 1000 * (betReturn(b) / b.stake - 1), 0)) };
+  const ia = [pdfS, ...weS].reduce((t, x) => ({ played: t.played + x.won + x.lost, won: t.won + x.won, profit: t.profit + x.profit }), { played: 0, won: 0, profit: 0 });
+  const col = (x) => x.played ? `<b>${x.won}/${x.played}</b> gagnés (${pct(x.won / x.played)})<br><b style="color:${x.profit >= 0 ? 'var(--accent)' : 'var(--danger, #c0392b)'}">${x.profit >= 0 ? '+' : ''}${x.profit.toLocaleString('fr-FR')} F</b>` : '<span class="muted">pas encore de pari réglé</span>';
+  const verdict = me.played < 20 || ia.played < 20 ? 'Il faut au moins 20 coupons réglés de chaque côté pour désigner un gagnant.'
+    : me.profit > ia.profit ? '🏆 Pour l\'instant, <b>tu fais mieux que l\'IA</b> : continue, et dis-moi tes paris pour que l\'IA apprenne de toi.' : '🏆 Pour l\'instant, <b>l\'IA fait mieux</b> que tes paris.';
+  return `<h3>🧑 Toi contre l'IA</h3><div class="card small">Tes paris enregistrés dans 📈 Suivi contre tous les coupons publiés par BotBet (père de famille + week-end), depuis le 12/12/2026. Bénéfice compté pour 1 000 F par coupon, des deux côtés.
+    <table style="width:100%;margin-top:8px"><tr><td><b>🧑 Toi</b></td><td><b>🤖 BotBet</b></td></tr><tr><td>${col(me)}</td><td>${col(ia)}</td></tr></table>
+    <div style="margin-top:6px">${verdict}</div></div>`;
 }
 async function viewBilan() {
   $view.innerHTML = `<h2>📊 Bilan de l'IA</h2><div id="bilc">${loader('Chargement du bilan...')}</div>`;
@@ -3787,7 +3799,7 @@ async function viewRegle() {
 }
 
 // ---------- COUPONS DU WEEK-END (memes coupons pour tous, publies le vendredi soir) ----------
-const WE_PROFILES = { sur70: ['🎯', 'Sûr 70 %', 'cote ~1,35'], safe: ['🛡️', 'Safe', 'cote ~2'], standard: ['⚖️', 'Standard', 'cote ~4'], ambitieux: ['🚀', 'Ambitieux', 'cote ~12'], millionnaire: ['💎', 'Millionnaire', 'cote ~60'] };
+const WE_PROFILES = { sur70: ['🎯', 'Sûr 70 %', 'cote ~1,35'], safe: ['🛡️', 'Safe', 'cote ~1,5, championnats fiables'], standard: ['⚖️', 'Standard', 'cote ~4'], ambitieux: ['🚀', 'Ambitieux', 'cote ~12'], millionnaire: ['💎', 'Millionnaire', 'cote ~60'] };
 const weLabel = (key) => { const d = new Date(key + 'T12:00:00Z'), e = new Date(d.getTime() + 86400000); return `Week-end du ${d.getUTCDate()} au ${e.getUTCDate()} ${e.toLocaleDateString('fr-FR', { month: 'long', timeZone: 'UTC' })}`; };
 const curWeekendKey = () => { const d = new Date(), dow = d.getUTCDay(); const back = dow === 6 ? 0 : dow === 0 ? 1 : dow === 5 ? -1 : null; if (back == null) return null; return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() - back)).toISOString().slice(0, 10); };
 async function viewWeekend() {

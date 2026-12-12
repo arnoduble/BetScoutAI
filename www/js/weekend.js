@@ -6,6 +6,7 @@ import { couponStatus, paidOdds } from './pdf.js';
 
 export const WE_HOUR_UTC = 18;     // vendredi 18 h
 export const WE_STAKE = 1000;
+export const WE_MAX_USE = 2;   // un meme match dans 2 coupons du week-end au plus
 const DAY = 86400000;
 
 /** Week-end visé à l'instant t : du vendredi 18 h au samedi 12 h, c'est le week-end en cours. Renvoie null sinon. */
@@ -31,9 +32,12 @@ export function buildWeekendCoupons(entries, now = Date.now(), force = false) {
   if (!w) return null;
   const ents = entries.filter(e => !e.pred?.sport && e.fixture.date > now + 30 * 60000 && e.fixture.date >= w.from && e.fixture.date <= w.to);
   const cands = candidates(ents);
+  // variete : un meme match dans 2 coupons au plus (avant, un match rate faisait tomber les 5 coupons)
+  const used = new Map();
   const coupons = PROFILES.map(pr => {
-    const cp = buildCoupon(cands, pr);
+    const cp = buildCoupon(cands.filter(c => (used.get(c.key) || 0) < WE_MAX_USE), pr);
     if (!cp) return { profile: pr.id, none: true };
+    cp.picks.forEach(c => used.set(c.key, (used.get(c.key) || 0) + 1));
     const legs = cp.picks.map(legOf).sort((a, b) => a.date - b.date);
     return { profile: pr.id, legs, odds: Math.round(legs.reduce((x, l) => x * l.odds, 1) * 100) / 100, p: legs.reduce((x, l) => x * l.p, 1), status: 'pending' };
   });

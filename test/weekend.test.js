@@ -35,3 +35,20 @@ test('week-end : 5 coupons, uniquement des matchs du samedi et du dimanche', () 
   const s = weekendStats(h, 'safe');
   if (!h[0].coupons[si].none) { assert.equal(s.won, 1); assert.ok(s.profit > 0); }
 });
+
+test('week-end : un même match dans 2 coupons au plus', async () => {
+  const { buildWeekendCoupons, WE_MAX_USE } = await import('../www/js/weekend.js');
+  const { scoreMatrix } = await import('../www/js/model.js');
+  const now = Date.parse('2026-12-11T18:10:00Z'), H = 3600000, LG = ['E0', 'SP1', 'I1', 'D1', 'F1', 'P1', 'N1', 'B1', 'T1', 'G1', 'SC0', 'E2'];
+  const ents = [];
+  for (let i = 0; i < 24; i++) { const lh = 1.2 + (i % 6) * 0.3, la = 0.6 + (i % 4) * 0.2, m = scoreMatrix(lh, la); let h = 0, d = 0, a = 0;
+    m.forEach((r, x) => r.forEach((v, y) => { if (x > y) h += v; else if (x === y) d += v; else a += v; }));
+    ents.push({ league: LG[i % LG.length], key: 'w' + i, fixture: { home: 'H' + i, away: 'A' + i, date: now + (20 + i) * H, odds: { h: 1 / (h * 1.05), d: 1 / (d * 1.05), a: 1 / (a * 1.05) } }, pred: { home: 'H' + i, away: 'A' + i, lh, la, matrix: m, final: { h, d, a }, known: true } }); }
+  const we = buildWeekendCoupons(ents, now);
+  const cnt = {}; we.coupons.filter(c => !c.none).forEach(c => c.legs.forEach(l => { cnt[l.key] = (cnt[l.key] || 0) + 1; }));
+  assert.ok(Object.values(cnt).every(n => n <= WE_MAX_USE));
+  const safe = we.coupons.find(c => c.profile === 'safe');
+  assert.ok(!safe.none && safe.legs.length >= 1 && safe.legs.length <= 3);
+  assert.ok(safe.legs.every(l => l.p >= 0.82 && !l.estimated));
+  assert.equal(new Set(safe.legs.map(l => l.league)).size, safe.legs.length);
+});

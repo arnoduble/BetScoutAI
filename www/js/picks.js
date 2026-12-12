@@ -2,7 +2,7 @@
 import { computeMarkets, expectedValue, confidence } from './markets.js';
 import { healthAdjust, marketFam } from './health.js';
 import { isClosed } from './ouverture.js';
-import { stratAdjust } from './strategy.js';
+import { stratAdjust, SAFE_LEAGUES, TESTED_LEAGUES } from './strategy.js';
 
 // marchés retenus pour les coupons (les plus lisibles / disponibles partout)
 const COUPON_MARKETS = ['1', '2', '1X', 'X2', '12', 'O1.5', 'O2.5', 'U2.5', 'U3.5', 'U4.5', 'BTTS_Y', 'BTTS_N', 'H_O0.5', 'A_O0.5', 'DNB1', 'DNB2', 'HT_O0.5', 'WH_H', 'WH_A',
@@ -73,16 +73,21 @@ export function valueBets(cands, edge = 0.05, limit = 30) {
 
 export const PROFILES = [
   // test 2019-2026 (48 495 matchs) : 2 selections a 78-85 % -> coupon gagne ~68-71 % du temps ; la victoire du favori est le pari le plus sous-estime
-  { id: 'sur70', name: 'Sûr 70 %', icon: '🎯', minP: 0.78, target: 9, max: 2, desc: '2 sélections à 78 %+ · gagne ~7 fois sur 10 · cote ~1,35' },
-  { id: 'safe', name: 'Safe', icon: '🛡️', minP: 0.8, target: 2, max: 4, desc: 'Sélections à 80 %+ - cote ~2' },
-  { id: 'standard', name: 'Standard', icon: '⚖️', minP: 0.68, target: 4, max: 5, desc: 'Équilibre fiabilité / cote ~4' },
-  { id: 'ambitieux', name: 'Ambitieux', icon: '🚀', minP: 0.56, target: 12, max: 7, desc: 'Cote ~12 avec des paris solides' },
-  { id: 'millionnaire', name: 'Millionnaire', icon: '💎', minP: 0.45, target: 60, max: 10, desc: 'Gros coup - cote 60+' },
+  // safeOnly : seulement les championnats fiables ; maxUntested : sélections permises hors des 20 championnats testés
+  { id: 'sur70', name: 'Sûr 70 %', icon: '🎯', minP: 0.78, target: 9, max: 2, safeOnly: true, desc: '2 sélections à 78 %+ · gagne ~7 fois sur 10 · cote ~1,35' },
+  // test : 2 sélections à 80 %+ de championnats différents -> coupon gagné 76 % ; 3 -> 67 % ; 4 -> ~55 %
+  { id: 'safe', name: 'Safe', icon: '🛡️', minP: 0.82, target: 1.6, max: 3, safeOnly: true, desc: '2 à 3 sélections à 82 %+ dans les championnats fiables · cote ~1,5' },
+  { id: 'standard', name: 'Standard', icon: '⚖️', minP: 0.68, target: 4, max: 5, maxUntested: 1, desc: 'Équilibre fiabilité / cote ~4' },
+  { id: 'ambitieux', name: 'Ambitieux', icon: '🚀', minP: 0.56, target: 12, max: 7, maxUntested: 2, desc: 'Cote ~12 avec des paris solides' },
+  { id: 'millionnaire', name: 'Millionnaire', icon: '💎', minP: 0.45, target: 60, max: 10, maxUntested: 3, desc: 'Gros coup - cote 60+' },
 ];
 
 /** Construit un coupon pour un profil (1 sélection max par match). */
+const isGoals = (id) => /^(O|U)\d|^BTTS_/.test(id);
 export function buildCoupon(cands, profile) {
-  const pool = cands.filter(c => isCouponMarket(c.market.id) && c.market.p >= profile.minP && c.odds >= 1.15);
+  const foot = (c) => !c.pred?.sport;
+  const pool = cands.filter(c => isCouponMarket(c.market.id) && c.market.p >= profile.minP && c.odds >= 1.15
+    && !(profile.safeOnly && foot(c) && (!SAFE_LEAGUES.has(c.league) || c.estimated)));
   // meilleure option par match selon le profil
   const perMatch = new Map();
   for (const c of pool) {
@@ -100,10 +105,19 @@ export function buildCoupon(cands, profile) {
   let odds = 1, p = 1;
   // coupon mixte : on alterne les sports (pas plus de la moitie des selections d'un meme sport)
   const perSport = {}, cap = profile.mixed ? Math.max(1, Math.ceil(profile.max / 2)) : Infinity;
+  // variete : pas que des paris sur les buts ; peu de selections dans des championnats jamais testes ;
+  // coupons surs : une selection par championnat (une mauvaise journee d'un championnat ne fait pas tout tomber)
+  const goalCap = Math.max(2, Math.ceil(profile.max / 2)), untestedCap = profile.maxUntested ?? Infinity;
+  let nGoals = 0, nUntested = 0; const lgs = new Set();
   for (const c of sorted) {
     if (picks.length >= profile.max || odds >= profile.target) break;
     const sp = c.pred?.sport || 'foot';
     if ((perSport[sp] ?? 0) >= cap) continue;
+    const g = isGoals(c.market.id), un = foot(c) && !TESTED_LEAGUES.has(c.league);
+    if (g && nGoals >= goalCap) continue;
+    if (un && nUntested >= untestedCap) continue;
+    if (profile.safeOnly && foot(c) && lgs.has(c.league)) continue;
+    nGoals += g; nUntested += un; lgs.add(c.league);
     perSport[sp] = (perSport[sp] ?? 0) + 1;
     picks.push(c); odds *= c.odds; p *= c.market.p;
   }

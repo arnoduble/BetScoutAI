@@ -103,9 +103,16 @@ test('coupons automatiques', () => {
   const lg = synthLeague();
   const m = fitModel(lg);
   const fixtures = [['Fort', 'Faible1'], ['Bon', 'Faible2'], ['Fort', 'Moyen2'], ['Moyen1', 'Faible2'], ['Bon', 'Moyen1']];
-  const entries = fixtures.map(([h, a], i) => ({ league: 'F1', key: `k${i}`, fixture: { home: h, away: a, date: Date.now(), odds: {} }, pred: predict(m, h, a, {}) }));
-  const safe = buildCoupon(candidates(entries), PROFILES.find(p => p.id === 'safe'));
-  assert.ok(safe && safe.picks.length >= 1);
-  assert.ok(safe.picks.every(p => p.market.p >= 0.8));
-  assert.equal(new Set(safe.picks.map(p => p.key)).size, safe.picks.length);
+  const LG = ['F1', 'E0', 'SP1', 'I1', 'D1'];
+  const entries = fixtures.map(([h, a], i) => ({ league: LG[i], key: `k${i}`, fixture: { home: h, away: a, date: Date.now(), odds: {} }, pred: predict(m, h, a, {}) }));
+  // sans vraie cote du bookmaker : pas de coupon Safe
+  assert.equal(buildCoupon(candidates(entries), PROFILES.find(p => p.id === 'safe')), null);
+  // profil Standard : selections sures, un pari par match
+  const std = buildCoupon(candidates(entries), PROFILES.find(p => p.id === 'standard'));
+  assert.ok(std && std.picks.length >= 1);
+  assert.ok(std.picks.every(p => p.market.p >= 0.68));
+  assert.equal(new Set(std.picks.map(p => p.key)).size, std.picks.length);
+  // championnat non fiable : jamais dans le Safe
+  entries.forEach(e => { e.league = 'ROU'; });
+  assert.equal(buildCoupon(candidates(entries), PROFILES.find(p => p.id === 'safe')), null);
 });

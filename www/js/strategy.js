@@ -19,6 +19,15 @@ export const LEAGUE_GOALS = {
 // 🛡️ anti-nul (test 2019-2026, 48 495 matchs) : coupons de 3 favoris avec nul >= 25 %
 //  victoire seche : 12,5 % de coupons gagnes ; « rembourse si nul » : 46,4 % gagnes ou rembourses, rendement equivalent (-15 %)
 //  au-dela de 28 % de nul, le « rembourse si nul » rapporte meme plus que la victoire seche (-4,8 % contre -6,1 %)
+// Championnats fiables pour les coupons sûrs (test 2019-2026, 48 495 matchs, cotes réelles) : le favori en
+// double chance à 80 %+ et la victoire du favori à 70 %+ y passent au moins aussi souvent que les cotes l'annoncent
+// (ex. Portugal 90,5 %, Écosse 89,7 %, Grèce 90,3 %). Exclus : Championship, LaLiga 2, Ligue 2, Serie B, Scottish
+// Championship et League One écossaise (16 à 19 % de ratés), et les championnats non testés (Roumanie, Pologne...).
+export const SAFE_LEAGUES = new Set(['P1', 'SC0', 'G1', 'T1', 'N1', 'I1', 'SP1', 'B1', 'D1', 'F1', 'E0', 'E2', 'E3', 'D2']);
+export const TESTED_LEAGUES = new Set([...SAFE_LEAGUES, 'E1', 'SP2', 'F2', 'I2', 'SC1', 'SC2']);
+/** 'sur' (coupons sûrs autorisés), 'teste' (vérifié mais plus de surprises), 'non' (jamais testé). */
+export const leagueTrust = (c) => SAFE_LEAGUES.has(c) ? 'sur' : TESTED_LEAGUES.has(c) ? 'teste' : 'non';
+
 export const ANTI_DRAW_LIMIT = 0.25;
 let antiDraw = true;
 export function setAntiDraw(on) { antiDraw = on !== false; }

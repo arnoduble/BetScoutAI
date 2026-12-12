@@ -4,18 +4,18 @@
 import { computeMarkets } from './markets.js';
 import { bookOdds, disagreement } from './picks.js';
 import { isClosed } from './ouverture.js';
-import { stratAdjust } from './strategy.js';
+import { stratAdjust, SAFE_LEAGUES } from './strategy.js';
 import { RECOUPON_MARKETS, favSideOk } from './recoupon.js';
 
 // Formule 2 (depuis le 7/12/2026, choix de Dublé) : cote totale ~1,40 avec des matchs « sans surprise ».
 // 2 paris de preference (moins de marge du bookmaker), 3 au plus ; chaque pari >= 78 % et cote reelle du bookmaker ;
 // l'IA et le bookmaker doivent etre d'accord (ecart <= 6 points) : pas de match ou l'un des deux voit autre chose.
-export const PDF_FORMULA = 'cote ~1,40, matchs sans surprise';
+export const PDF_FORMULA = 'cote ~1,35, matchs sans surprise, championnats fiables';
 export const PDF_LEGS = 2;             // nombre de paris vise (3 au plus si 2 ne suffisent pas)
 export const PDF_MAX_LEGS = 3;
 export const PDF_MIN_ODDS = 1.12;      // cote minimum par pari
-export const PDF_MIN_P = 0.78;         // chance minimum par pari
-export const PDF_TARGET = [1.33, 1.55]; // cote totale visee
+export const PDF_MIN_P = 0.80;         // chance minimum par pari (test : 2 paris a 80 %+ -> coupon gagne ~76 %)
+export const PDF_TARGET = [1.25, 1.50]; // cote totale visee
 export const PDF_MAX_GAP = 0.06;       // ecart maximum IA / bookmaker sur le pari
 export const PDF_MARKETS = [...RECOUPON_MARKETS, '1', '2']; // + victoire seche du gros favori
 export const PDF_HOUR_UTC = 9;           // 9 h à Abidjan (UTC+0)
@@ -50,13 +50,14 @@ export const bestLeg = (e) => legOptions(e)[0] || null;
 export function buildPdfCoupon(entries, now = Date.now()) {
   const day = dayKey(now), end = Date.parse(day + 'T23:59:59Z');
   const best = entries
-    .filter(e => !e.pred?.sport && e.fixture.date > now + PDF_LEAD && e.fixture.date <= end)
+    .filter(e => !e.pred?.sport && SAFE_LEAGUES.has(e.league) && e.fixture.date > now + PDF_LEAD && e.fixture.date <= end)
     .map(e => legOptions(e)[0]).filter(Boolean)
     .sort((a, b) => b.p - a.p).slice(0, 14);
   const createdAt = new Date(now).toISOString();
   let top = null;
   const consider = (legs) => {
     if (legs.filter(l => l.marketId === '12').length > PDF_MAX_12) return;
+    if (new Set(legs.map(l => l.league)).size < legs.length) return; // championnats differents
     const odds = legs.reduce((x, l) => x * l.odds, 1), p = legs.reduce((x, l) => x * l.p, 1);
     if (odds < PDF_TARGET[0] || odds > PDF_TARGET[1]) return;
     if (!top || p > top.p) top = { legs, odds, p };
