@@ -394,7 +394,12 @@
       "label": "Dortmund ou nul",
       "p": 0.8135511007992806,
       "odds": 1.15,
-      "estimated": false
+      "estimated": false,
+      "status": "won",
+      "score": [
+       4,
+       2
+      ]
      },
      {
       "key": "NOR|Viking|HamKam|2026-12-13",
@@ -426,7 +431,12 @@
       "label": "Dortmund ou nul",
       "p": 0.8135511007992806,
       "odds": 1.15,
-      "estimated": false
+      "estimated": false,
+      "status": "won",
+      "score": [
+       4,
+       2
+      ]
      },
      {
       "key": "F1|Paris SG|Paris FC|2026-12-12",
@@ -438,7 +448,12 @@
       "label": "Paris SG ou Paris FC (pas de nul)",
       "p": 0.8111662102104937,
       "odds": 1.16,
-      "estimated": false
+      "estimated": false,
+      "status": "won",
+      "score": [
+       2,
+       0
+      ]
      },
      {
       "key": "E0|Man City|Chelsea|2026-12-12",
@@ -450,7 +465,12 @@
       "label": "Man City ou nul",
       "p": 0.8090625226683492,
       "odds": 1.17,
-      "estimated": false
+      "estimated": false,
+      "status": "won",
+      "score": [
+       3,
+       3
+      ]
      },
      {
       "key": "E0|Brighton|Everton|2026-12-13",
@@ -482,7 +502,12 @@
       "label": "Victoire Stuttgart",
       "p": 0.6875104972047092,
       "odds": 1.38,
-      "estimated": false
+      "estimated": false,
+      "status": "won",
+      "score": [
+       2,
+       1
+      ]
      },
      {
       "key": "D1|FC Koln|RB Leipzig|2026-12-12",
@@ -494,7 +519,12 @@
       "label": "Plus de 2.5 buts",
       "p": 0.684700331802217,
       "odds": 1.37,
-      "estimated": false
+      "estimated": false,
+      "status": "won",
+      "score": [
+       4,
+       1
+      ]
      },
      {
       "key": "I1|Inter|Torino|2026-12-13",
@@ -550,7 +580,12 @@
       "label": "Victoire Heerenveen",
       "p": 0.5619457055651155,
       "odds": 1.67,
-      "estimated": false
+      "estimated": false,
+      "status": "won",
+      "score": [
+       3,
+       0
+      ]
      },
      {
       "key": "E0|Brighton|Everton|2026-12-13",

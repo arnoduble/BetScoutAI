@@ -322,7 +322,12 @@
     "label": "Stuttgart ou Union Berlin (pas de nul)",
     "p": 0.8271380297237274,
     "odds": 1.14,
-    "estimated": false
+    "estimated": false,
+    "status": "won",
+    "score": [
+     2,
+     1
+    ]
    },
    {
     "key": "E0|Man City|Chelsea|2026-12-12",
@@ -334,12 +339,17 @@
     "label": "Man City ou nul",
     "p": 0.809061798306599,
     "odds": 1.17,
-    "estimated": false
+    "estimated": false,
+    "status": "won",
+    "score": [
+     3,
+     3
+    ]
    }
   ],
   "odds": 1.33,
   "p": 0.669205781776056,
-  "status": "pending",
+  "status": "won",
   "formula": "cote ~1,40, matchs sans surprise"
  }
 ]

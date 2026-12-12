@@ -323,7 +323,12 @@
     "p": 0.8999234223187629,
     "odds": 1.12,
     "estimated": false,
-    "why": "🔓 match ouvert : buts attendus · ⚽ Bundesliga : plus de buts que prévu"
+    "why": "🔓 match ouvert : buts attendus · ⚽ Bundesliga : plus de buts que prévu",
+    "status": "won",
+    "score": [
+     2,
+     1
+    ]
    },
    {
     "key": "D1|M'gladbach|Ein Frankfurt|2026-12-12",
@@ -336,7 +341,12 @@
     "p": 0.8949296860350064,
     "odds": 1.13,
     "estimated": false,
-    "why": "🔓 match ouvert : buts attendus · ⚽ Bundesliga : plus de buts que prévu"
+    "why": "🔓 match ouvert : buts attendus · ⚽ Bundesliga : plus de buts que prévu",
+    "status": "won",
+    "score": [
+     2,
+     2
+    ]
    },
    {
     "key": "SWZ|Young Boys|Lausanne|2026-12-12",
@@ -349,12 +359,17 @@
     "p": 0.8971361939075898,
     "odds": 1.13,
     "estimated": false,
-    "why": "🔓 match ouvert : buts attendus"
+    "why": "🔓 match ouvert : buts attendus",
+    "status": "won",
+    "score": [
+     5,
+     1
+    ]
    }
   ],
   "odds": 1.43,
   "p": 0.7225249488950487,
-  "status": "pending",
+  "status": "won",
   "formula": "cote ~1,40, matchs sans surprise"
  }
 ]
