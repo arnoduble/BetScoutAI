@@ -24,6 +24,7 @@ import { setAntiDraw } from './strategy.js';
 import { specialKind, cornerProb, saferCornerLine, findScorer, verdict } from './special.js';
 import { matchLeg } from './recoupon.js';
 import { journalSnapshot } from './journal.js';
+import { buildGrille, buildWeekendGrille, grilleStats, GR_DRAW_MIN } from './grille.js';
 import { bestEvents, EVENT_FAMS, shotModel, expectedShots, SHOT_LEAGUES } from './event.js';
 import * as PREM from './premium.js';
 import { cardModel, expectedCards, cornerModel, expectedCorners, buildEngine, jointProb, legProbs, autoCombi, COMBI_PROFILES, COMBI_MARGIN, settleCombi, settleLeg, legLabel } from './mycombi.js';
@@ -222,7 +223,7 @@ function refitAll() {
 }
 
 // ---------- routeur ----------
-const routes = { premium: viewPremium, matchs: viewMatchs, match: viewMatch, top: viewTop, analyse: viewAnalyse, coupon: viewCoupon, suivi: viewSuivi, chat: viewChat, pdf: viewPdf, weekend: viewWeekend, regle: viewRegle, desaccord: viewDesaccord, cartons: viewCartons, buts: viewButs, resultats: viewResults, bilan: viewBilan };
+const routes = { premium: viewPremium, matchs: viewMatchs, match: viewMatch, top: viewTop, analyse: viewAnalyse, coupon: viewCoupon, suivi: viewSuivi, chat: viewChat, pdf: viewPdf, weekend: viewWeekend, regle: viewRegle, desaccord: viewDesaccord, grille: viewGrille, cartons: viewCartons, buts: viewButs, resultats: viewResults, bilan: viewBilan };
 async function route() {
   const parts = (location.hash.replace(/^#\/?/, '') || 'chat').split('/').map(decodeURIComponent);
   const name = routes[parts[0]] ? parts[0] : 'chat'; // BetBot est la page d'accueil
@@ -1076,6 +1077,7 @@ async function viewTop() {
     <a href="#/cartons" class="card pdf-banner">🟨 <b>Coupons cartons</b><span class="small muted"> · de 1 à 30 sélections, cartons attendus, fautes, joueurs les plus avertis</span> ›</a>
     <a href="#/desaccord" class="card pdf-banner">⚖️ <b>IA contre bookmaker</b><span class="small muted"> · les matchs où ils ne sont pas d'accord, et qui a raison</span> ›</a>
     <a href="#/regle" class="card pdf-banner">🧭 <b>Double chance ou pas de nul ?</b><span class="small muted"> · la bonne protection pour chaque match</span> ›</a>
+    <a href="#/grille" class="card pdf-banner">🔢 <b>Grille IA 12</b><span class="small muted"> · 12 matchs, 4 à 5 nuls ciblés, 7 à 8 victoires, avec le suivi</span> ›</a>
     <a href="#/weekend" class="card pdf-banner">🗓️ <b>Coupons du week-end</b><span class="small muted"> · Safe, Standard, Ambitieux, Millionnaire, avec l'historique</span> ›</a>
     <a href="#/pdf" class="card pdf-banner">👨‍👧 <b>Coupon du père de famille</b><span class="small muted"> · le coupon du jour pour tous, avec l'historique des résultats</span> ›</a>
     <div class="chips">${ranges.map(([d, l]) => `<button class="chip ${state.topRange === d ? 'on' : ''}" data-range="${d}">${l}</button>`).join('')}</div>
@@ -1979,7 +1981,7 @@ function selRow(c, showEv = false) {
 }
 
 // ---------- ASSISTANT IA (gratuit, sans Internet ni cle) ----------
-const CHAT_SUGGEST = ['Fais-moi un coupon', 'Les paris les plus sûrs aujourd\'hui', 'Crée-moi un coupon de 20 matchs en 1N2', 'Combiné de 10 en mixte', 'Coupon cote 3 demain', 'Matchs pièges', 'Comment utiliser l\'appli ?', 'Les nuls probables', 'Le tipster du jour', 'BTTS ce week-end'];
+const CHAT_SUGGEST = ['Fais-moi un coupon', 'Les paris les plus sûrs aujourd\'hui', 'Crée-moi un coupon de 20 matchs en 1N2', 'Combiné de 10 en mixte', 'Coupon cote 3 demain', 'Matchs pièges', 'Comment utiliser l\'appli ?', 'Les nuls probables', 'La grille IA 12', 'Le tipster du jour', 'BTTS ce week-end'];
 const SPORT_NAME = { foot: 'football', hockey: 'hockey', basket: 'basket', tennis: 'tennis', mixte: 'tous les sports' };
 // ---- synthese vocale : module natif sur Android (la WebView ne parle pas), voix du navigateur sur iPhone / web
 const voiceOn = () => { try { return localStorage.getItem('bs_voice') !== '0'; } catch { return true; } };
@@ -2632,6 +2634,7 @@ async function chatAnswer(text) {
   if (/bilan de l.?ia|journal des pronos|fiabilit[ée] de l.?ia|taux de r[ée]ussite de l.?ia/i.test(text)) return '📊 Le bilan de mes pronostics, enregistrés avant chaque match et comparés aux vrais résultats : <a href="#/bilan">ouvrir le bilan</a>.';
   if (/d[eé]saccord|pas d.accord avec (le )?bookmaker|ia contre (le )?bookmaker/i.test(text)) return '⚖️ Les matchs où l\'IA et le bookmaker ne sont pas d\'accord, avec le bilan de qui a raison : <a href="#/desaccord">ouvrir la rubrique</a>.';
   if (/double chance ou (pas de )?nul|pas de nul ou double chance|r[eè]gle (dc|double chance|12)|1x ou 12|12 ou 1x/i.test(text)) return '🧭 Pour chaque match, je choisis entre la double chance du favori et « pas de nul » selon notre étude sur 24 373 matchs : <a href="#/regle">ouvrir la rubrique</a>.';
+  if (/grille|loto ?foot/i.test(text)) return chatGrille();
   if (/coupons? (du|de ce|ce) (week.?end|we)\b|coupons? week.?end/i.test(text)) return chatWeekend();
   const prog = parseProgramme(text);
   if (prog) { state.wiz = null; return chatProgramme(prog); }
@@ -3790,6 +3793,66 @@ async function chatWeekend() {
   } catch { return `Je n'arrive pas à charger les coupons du week-end. Vérifie ta connexion. <a href="#/weekend">Réessayer</a>`; }
 }
 
+// ---------- GRILLE IA 12 ----------
+const GR_URL_FILE = HIST_PREFIX + 'grille-history.json';
+const pickTxt = (l, k = 'pick') => ({ '1': `1 · ${l.home}`, 'X': 'N · match nul', '2': `2 · ${l.away}`, '1X': '1N', 'X2': 'N2', '12': '12' }[l[k]] || l[k]);
+function grilleCard(g, live) {
+  const done = g.status === 'done';
+  const rows = g.legs.map((l, i) => {
+    const st = typeof l.ok === 'boolean' ? (l.ok ? '✅' : (l.dbl && l.okd ? '🟡' : '❌')) : '⏳';
+    const o = l.o ? ` · cote ${fmtOdds(l.o[l.pick === '1' ? 0 : l.pick === 'X' ? 1 : 2])}` : '';
+    return `<div class="row" style="justify-content:space-between;gap:6px;padding:5px 0;border-bottom:1px solid var(--line, #eee)">
+      <span class="small" style="min-width:18px">${i + 1}</span>
+      <span class="grow"><b>${esc(l.home)} - ${esc(l.away)}</b><div class="small muted">${esc(leagueByCode(l.league)?.name || l.league)} · ${esc(dayLabel(l.date))}${Array.isArray(l.s) ? ` · <b>${l.s[0]}-${l.s[1]}</b>` : ''}</div></span>
+      <span class="small" style="text-align:right"><b style="color:${l.pick === 'X' ? '#b7791f' : 'var(--accent)'}">${esc(pickTxt(l))}</b> ${st}<div class="muted">${pct(l.p)}${o}${l.dbl ? ` · sécurisé ${esc(l.dbl)} ${pct(l.pd)}` : ''}</div></span></div>`;
+  }).join('');
+  const odds1 = 1 / Math.max(g.pAll, 1e-9), odds2 = 1 / Math.max(g.pSec, 1e-9);
+  return `<div class="card"><b>🔢 ${g.legs.length} matchs : ${g.draws} nuls, ${g.wins} victoires</b>${live ? ' <span class="small muted">(aperçu, pas encore publiée)</span>' : ''}
+    ${g.fewDraws ? `<div class="small" style="color:#b7791f;margin-top:4px">⚠️ Seulement ${g.draws} match(s) avec un vrai risque de nul (${pct(GR_DRAW_MIN)} ou plus) : l'IA n'invente pas de nuls pour remplir la grille.</div>` : ''}
+    <div style="margin-top:6px">${rows}</div>
+    ${done ? `<div style="margin-top:8px"><b>Résultat : ${g.good}/${g.legs.length} bons</b> · version sécurisée : ${g.goodSec}/${g.legs.length}</div>` : ''}
+    <div class="small muted" style="margin-top:8px">En moyenne, l'IA attend <b>${(g.exp).toFixed(1)} bons résultats sur ${g.legs.length}</b>.<br>
+    Grille entièrement juste : environ <b>1 fois sur ${Math.round(odds1).toLocaleString('fr-FR')}</b>.<br>
+    Version sécurisée (${g.legs.filter(l => l.dbl).length} doubles) : environ <b>1 fois sur ${Math.round(odds2).toLocaleString('fr-FR')}</b>.</div></div>`;
+}
+async function viewGrille() {
+  $view.innerHTML = `<h2>🔢 Grille IA 12</h2><div id="grc">${loader('Préparation de la grille...')}</div>`;
+  let hist = [];
+  try { hist = await loadPdfHistory(GR_URL_FILE); } catch { hist = []; }
+  const el = document.getElementById('grc'); if (!el) return;
+  const ck = curWeekendKey(), cur = hist.find(h => h.weekend === ck && !h.none);
+  let h = `<div class="small muted" style="margin-bottom:8px">Chaque vendredi vers 18 h, l'IA publie une grille de 12 matchs du week-end au maximum : les 4 à 5 matchs où le nul est le plus probable, et les 7 à 8 victoires les plus sûres. Elle est enregistrée avant le premier match, jamais modifiée, puis vérifiée avec les vrais scores.</div>
+    <div class="card small" style="border-left:4px solid #b7791f">⚠️ <b>À savoir :</b> une grille avec des nuls sert à viser un <b>gros gain</b> (Loto Foot, paris mutuels où peu de joueurs jouent le nul), pas à gagner souvent. Même les nuls les plus probables n'arrivent qu'environ 1 fois sur 3. Mise seulement ce que tu peux perdre.</div>`;
+  if (cur) h += `<h3>${esc(weLabel(cur.weekend))}</h3>` + grilleCard(cur, false);
+  else {
+    let live = null;
+    try { const top = await ensureTop(null, 'foot'); const now = Date.now(); live = buildGrille(top.entries, now, now + 3 * DAY, now); } catch { /* */ }
+    h += `<div class="card">⏳ La grille officielle du week-end est publiée vendredi vers 18 h.</div>` + (live ? `<h3>Aperçu des 3 prochains jours</h3>` + grilleCard(live, true) : '');
+  }
+  const st = grilleStats(hist);
+  h += `<h3 style="margin-top:16px">📊 Suivi des grilles</h3><div class="card">` + (st.grids ? `
+    <div>Grilles vérifiées : <b>${st.grids}</b></div>
+    <div>Bons résultats par grille : <b>${st.avgGood.toFixed(1)}</b> en moyenne (l'IA en attendait ${st.avgExp.toFixed(1)}) · meilleure : <b>${st.best}</b></div>
+    <div>Grilles entièrement justes : <b>${st.full}</b> · en version sécurisée : <b>${st.fullSec}</b></div>
+    <div>Nuls choisis : <b>${st.draws.ok}/${st.draws.n}</b> réussis (${pct(st.draws.n ? st.draws.ok / st.draws.n : 0)}, annoncé ${pct(st.draws.pAvg)})</div>
+    <div>Victoires choisies : <b>${st.wins.ok}/${st.wins.n}</b> réussies (${pct(st.wins.n ? st.wins.ok / st.wins.n : 0)}, annoncé ${pct(st.wins.pAvg)})</div>
+    <div class="small muted">Si le réel reste proche de l'annoncé, l'IA est honnête. <a href="${PDF_PROOF}" target="_blank" rel="noopener">Voir chaque enregistrement</a>.</div>` : `<div class="small muted">Pas encore de grille vérifiée : le suivi commence avec la première grille publiée.</div>`) + `</div>`;
+  const past = [...hist].filter(g => g !== cur && !g.none).sort((a, b) => b.weekend.localeCompare(a.weekend)).slice(0, 10);
+  h += past.map(g => `<h3>${esc(weLabel(g.weekend))}</h3>` + grilleCard(g, false)).join('');
+  el.innerHTML = h;
+}
+async function chatGrille() {
+  try {
+    const hist = await loadPdfHistory(GR_URL_FILE).catch(() => []), cur = hist.find(h => h.weekend === curWeekendKey() && !h.none);
+    let g = cur;
+    if (!g) { const top = await ensureTop(null, 'foot'), now = Date.now(); g = buildGrille(top.entries, now, now + 3 * DAY, now); }
+    if (!g) return `🔢 Pas assez de matchs analysés pour faire une grille en ce moment. <a href="#/grille">Ouvrir la Grille IA 12</a>`;
+    return `🔢 <b>Grille IA 12${cur ? ' du week-end' : ' (aperçu)'}</b> : ${g.draws} nuls, ${g.wins} victoires<br>` + g.legs.map((l, i) => `${i + 1}. ${esc(l.home)} - ${esc(l.away)} : <b>${esc(l.pick === 'X' ? 'N' : l.pick)}</b> (${pct(l.p)})${l.dbl ? ` · sécurisé ${esc(l.dbl)}` : ''}`).join('<br>')
+      + `<br>Entièrement juste : 1 fois sur ${Math.round(1 / Math.max(g.pAll, 1e-9)).toLocaleString('fr-FR')} · sécurisée : 1 fois sur ${Math.round(1 / Math.max(g.pSec, 1e-9)).toLocaleString('fr-FR')}. Une grille avec des nuls vise un gros gain, pas un gain fréquent.<br><a href="#/grille">Ouvrir la grille et son suivi</a>`;
+  } catch { return `Je n'arrive pas à préparer la grille. <a href="#/grille">Réessayer</a>`; }
+}
+window.__grilleBuild = async (now, force) => { await healthReady; const top = await ensureTop(null, 'foot'); return buildWeekendGrille(top.entries, now ?? Date.now(), !!force); };
+
 // ---------- Nouvelle version de l'APK disponible ----------
 const APK_URL = 'https://arnoduble.github.io/BetScoutAI/' + APP_FILE;
 let updT = 0;
@@ -4227,7 +4290,7 @@ if (!/^#\/match\//.test(location.hash) && location.hash !== '#/chat') history.re
 // premier lancement : avertissement
 try {
   if (!localStorage.getItem('bs_ok')) {
-    document.getElementById('sheet-body').innerHTML = `<h2>⚽ Bienvenue sur BetBot</h2>
+    document.getElementById('sheet-body').innerHTML = `<h2>⚽ Bienvenue sur ${APP_NAME}</h2>
       <p>L'application analyse plus de 30 championnats et les 3 coupes d'Europe avec un modèle statistique (Poisson Dixon-Coles + Elo + cotes du marche) pour calculer la probabilite de chaque issue.</p>
       <ul class="small muted"><li>Matchs : pronostics de chaque rencontre</li><li>Top IA : coupons automatiques, MyCombi, paris les plus sûrs et value bets</li><li>Analyse : n'importe quelle affiche</li><li>Suivi : bankroll et vérification auto des résultats</li></ul>
       <div class="warn">Aucun pronostic n'est garanti. Réservé aux majeurs. Ne mise que ce que tu peux te permettre de perdre.</div>

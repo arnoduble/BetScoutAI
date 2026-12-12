@@ -1,1 +1,1 @@
-🛡️ Mode anti-nul : quand le nul dépasse 25 %, BotBet remplace la victoire sèche par « remboursé si nul ». Testé : 46 % de coupons gagnés ou remboursés au lieu de 12 %.
+🔢 Nouveau : Grille IA 12 (Top IA). 12 matchs du week-end : 4 à 5 nuls ciblés, 7 à 8 victoires, version sécurisée avec doubles, et suivi des résultats.

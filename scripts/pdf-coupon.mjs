@@ -17,24 +17,28 @@ import { addSnapshot, journalStats, mcResult, MC_PROFILES } from '../www/js/jour
 import { settleLeg } from '../www/js/mycombi.js';
 import { settleEvent } from '../www/js/event.js';
 import { sameClub } from '../www/js/euro.js';
+import { buildWeekendGrille, addGrilleIfDue, settleGrille } from '../www/js/grille.js';
 
-const [siteDir = 'site', histFile = 'pdf-history.json', weFile = 'weekend-history.json', jFile = 'journal.json'] = process.argv.slice(2);
+const [siteDir = 'site', histFile = 'pdf-history.json', weFile = 'weekend-history.json', jFile = 'journal.json', grFile = ''] = process.argv.slice(2);
 const CHROME = process.env.CHROME_PATH || '/usr/bin/google-chrome';
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.csv': 'text/csv', '.jpg': 'image/jpeg', '.png': 'image/png', '.webmanifest': 'application/manifest+json', '.svg': 'image/svg+xml' };
 
 const history = fs.existsSync(histFile) ? JSON.parse(fs.readFileSync(histFile, 'utf8')) : [];
 const weHistory = fs.existsSync(weFile) ? JSON.parse(fs.readFileSync(weFile, 'utf8')) : [];
+const grHistory = grFile && fs.existsSync(grFile) ? JSON.parse(fs.readFileSync(grFile, 'utf8')) : [];
 const journal = fs.existsSync(jFile) ? JSON.parse(fs.readFileSync(jFile, 'utf8')) : [];
 const now = Number(process.env.PDF_NOW) || Date.now(); // PDF_NOW : tests uniquement
 const allCoupons = () => [...history.filter(c => !c.none), ...weHistory.flatMap(h => h.coupons).filter(c => !c.none)];
 const due = (l) => !l.status && now - l.date > 110 * 60000;
-const needSettle = allCoupons().some(c => c.legs.some(due));
+const grDue = grHistory.filter(g => !g.none).flatMap(g => g.legs).filter(l => !Array.isArray(l.s) && now - l.date > 110 * 60000 && now - l.date < 10 * 86400000);
+const needSettle = allCoupons().some(c => c.legs.some(due)) || grDue.length > 0;
 const mcOpen = (j) => j.mc && MC_PROFILES.some(k => j.mc[k] && j.mc[k].ok == null);
 const jDue = journal.filter(j => (!j.s || (j.ev && j.ev.ok == null) || mcOpen(j)) && now - j.t > 110 * 60000 && now - j.t < 10 * 86400000);
 const needBuild = new Date(now).getUTCHours() >= PDF_HOUR_UTC && !history.some(c => c.day === dayKey(now));
 const force = process.env.WE_FORCE === '1'; // publication manuelle en retard du week-end en cours
 const win = weekendWindow(now, force);
 const needWeekend = !!win && !weHistory.some(h => h.weekend === win.key);
+const needGrille = !!grFile && !!win && !grHistory.some(h => h.weekend === win.key);
 // le journal des pronostics demande un passage a chaque fois (instantane des matchs a venir)
 
 // petit serveur local pour le site
@@ -106,11 +110,11 @@ try {
     const legs = allCoupons().flatMap(c => c.legs).filter(due);
     // 1) resultats officiels d'API-Football (via le relais de l'appli) ; 2) puis ESPN / football-data par le code de l'appli
     let apiRes = [];
-    if (RELAY) for (const d of [...new Set([...legs.map(l => l.date), ...jDue.map(j => j.t)].map(t => new Date(t).toISOString().slice(0, 10)))]) {
+    if (RELAY) for (const d of [...new Set([...legs.map(l => l.date), ...grDue.map(l => l.date), ...jDue.map(j => j.t)].map(t => new Date(t).toISOString().slice(0, 10)))]) {
       try { const j = await (await fetch(`${RELAY}/results?date=${d}`, { signal: AbortSignal.timeout(20000) })).json(); apiRes.push(...(j.matches || [])); if (j.error) console.log(`API-Football ${d} : ${j.error}`); }
       catch (e) { console.log(`API-Football ${d} : indisponible (${e.message})`); }
     }
-    if (process.env.APISPORTS_KEY) for (const d of [...new Set(legs.map(l => new Date(l.date).toISOString().slice(0, 10)))]) {
+    if (process.env.APISPORTS_KEY) for (const d of [...new Set([...legs, ...grDue].map(l => new Date(l.date).toISOString().slice(0, 10)))]) {
       try {
         const j = await (await fetch(`https://v3.football.api-sports.io/fixtures?date=${d}&status=FT-AET-PEN`, { headers: { 'x-apisports-key': process.env.APISPORTS_KEY }, signal: AbortSignal.timeout(20000) })).json();
         for (const x of j.response || []) { const ft = x.score?.fulltime || {}, ht = x.score?.halftime || {};
@@ -121,6 +125,13 @@ try {
     const done = await page.evaluate(([s, res]) => window.__pdfSettle(s, res), [legs.map(l => ({ league: l.league, home: l.home, away: l.away, date: l.date, marketId: l.marketId })), apiRes]);
     done.forEach((d, i) => { if (d.status) { legs[i].status = d.status; legs[i].score = d.score; changed = true; } });
     for (const c of allCoupons()) { const st = couponStatus(c); if (st !== c.status) { c.status = st; changed = true; } }
+    // Grille IA 12 : score final de chaque match, puis bilan de la grille
+    if (grDue.length) {
+      const gs = await page.evaluate(([s, res]) => window.__pdfSettle(s, res), [grDue.map(l => ({ league: l.league, home: l.home, away: l.away, date: l.date, marketId: '1' })), apiRes]);
+      gs.forEach((d, i) => { if (Array.isArray(d.score)) { grDue[i].s = d.score; changed = true; } });
+      grHistory.forEach(settleGrille);
+      console.log(`Grille IA 12 : ${gs.filter(d => Array.isArray(d.score)).length}/${grDue.length} score(s) ajouté(s).`);
+    }
     // journal : score final de chaque match enregistre
     const jLeft = jDue.filter(j => !j.s);
     if (jLeft.length) {
@@ -156,10 +167,17 @@ try {
       console.log(`Coupons du week-end ${built.weekend} : ` + built.coupons.map(c => `${c.profile} ${c.none ? 'aucun' : '@' + c.odds + ' (' + c.legs.length + ' matchs)'}`).join(' | '));
     }
   }
+  if (needGrille) {
+    const g = await page.evaluate((a) => window.__grilleBuild?.(a[0], a[1]), [now, force]);
+    if (g && addGrilleIfDue(grHistory, g)) {
+      changed = true;
+      console.log(`Grille IA 12 du ${g.weekend} : ` + (g.none ? 'aucune' : g.legs.map(l => `${l.home}-${l.away} ${l.pick}`).join(' | ') + ` (${g.draws} nuls, ${g.wins} victoires)`));
+    }
+  }
 } finally {
   await browser.close();
   server.close();
 }
-if (changed) { fs.writeFileSync(histFile, JSON.stringify(history, null, 1)); fs.writeFileSync(weFile, JSON.stringify(weHistory, null, 1)); fs.writeFileSync(jFile, JSON.stringify(journal)); }
+if (changed) { fs.writeFileSync(histFile, JSON.stringify(history, null, 1)); fs.writeFileSync(weFile, JSON.stringify(weHistory, null, 1)); fs.writeFileSync(jFile, JSON.stringify(journal)); if (grFile) fs.writeFileSync(grFile, JSON.stringify(grHistory, null, 1)); }
 fs.writeFileSync(path.join(path.dirname(jFile), 'journal-stats.json'), JSON.stringify(journalStats(journal)));
 console.log(changed ? 'Historique mis à jour.' : 'Historique inchangé.');

@@ -89,7 +89,8 @@ jobs:
           # BotBet (moteur strategie) : ses propres coupons, demarres a partir de l'historique commun
           [ -f pdfh/botbet-pdf-history.json ] || cp pdfh/pdf-history.json pdfh/botbet-pdf-history.json
           [ -f pdfh/botbet-weekend-history.json ] || cp pdfh/weekend-history.json pdfh/botbet-weekend-history.json
-          PDF_PREVIEW=${{ inputs.pdf_preview && '1' || '0' }} WE_FORCE=${{ inputs.weekend_force && '1' || '0' }} node scripts/pdf-coupon.mjs site pdfh/botbet-pdf-history.json pdfh/botbet-weekend-history.json pdfh/journal.json || echo "BotBet : echec, nouvel essai au prochain passage"
+          [ -f pdfh/botbet-grille-history.json ] || echo '[]' > pdfh/botbet-grille-history.json
+          PDF_PREVIEW=${{ inputs.pdf_preview && '1' || '0' }} WE_FORCE=${{ inputs.weekend_force && '1' || '0' }} node scripts/pdf-coupon.mjs site pdfh/botbet-pdf-history.json pdfh/botbet-weekend-history.json pdfh/journal.json pdfh/botbet-grille-history.json || echo "BotBet : echec, nouvel essai au prochain passage"
           # BetBot (fige au build 193) : memes coupons publics qu'avant, avec son ancien moteur
           BETBOT_SHA=2251ea7706adacaa208c0978b32dbfdae33549dc; git fetch -q --depth 1 origin $BETBOT_SHA && mkdir -p oldsrc && git --work-tree=oldsrc checkout $BETBOT_SHA -- www && git reset -q
           mkdir -p oldsite && cp -r oldsrc/www/. oldsite/ && cp -r site/data oldsite/ && mkdir -p /tmp/jold && echo '[]' > /tmp/jold/journal.json
@@ -98,6 +99,7 @@ jobs:
           cp pdfh/weekend-history.json site/data/weekend-history.json
           cp pdfh/botbet-pdf-history.json site/data/botbet-pdf-history.json
           cp pdfh/botbet-weekend-history.json site/data/botbet-weekend-history.json
+          cp pdfh/botbet-grille-history.json site/data/botbet-grille-history.json
           cp pdfh/journal-stats.json site/data/journal-stats.json 2>/dev/null || true
           cd pdfh
           if [ -n "$(git status --porcelain)" ]; then
