@@ -1,0 +1,242 @@
+[
+ {
+  "weekend": "2026-12-12",
+  "createdAt": "2026-12-12T07:30:29.422Z",
+  "legs": [
+   {
+    "key": "G1|Iraklis|Aris|2026-12-12",
+    "league": "G1",
+    "home": "Iraklis",
+    "away": "Aris",
+    "date": 1797089400000,
+    "pick": "X",
+    "p": 0.32,
+    "q": [
+     0.256,
+     0.32,
+     0.424
+    ],
+    "o": [
+     3.31,
+     3.2,
+     2.07
+    ]
+   },
+   {
+    "key": "G1|Levadeiakos|Asteras Tripolis|2026-12-12",
+    "league": "G1",
+    "home": "Levadeiakos",
+    "away": "Asteras Tripolis",
+    "date": 1797093000000,
+    "pick": "X",
+    "p": 0.338,
+    "q": [
+     0.413,
+     0.338,
+     0.249
+    ],
+    "o": [
+     2.17,
+     2.97,
+     3.35
+    ]
+   },
+   {
+    "key": "SP1|Malaga|Barcelona|2026-12-12",
+    "league": "SP1",
+    "home": "Malaga",
+    "away": "Barcelona",
+    "date": 1797096600000,
+    "pick": "2",
+    "p": 0.85,
+    "q": [
+     0.049,
+     0.101,
+     0.85
+    ],
+    "o": [
+     16.94,
+     10.13,
+     1.11
+    ]
+   },
+   {
+    "key": "POL|Korona Kielce|Jagiellonia|2026-12-13",
+    "league": "POL",
+    "home": "Korona Kielce",
+    "away": "Jagiellonia",
+    "date": 1797160500000,
+    "pick": "X",
+    "p": 0.306,
+    "q": [
+     0.37,
+     0.306,
+     0.324
+    ],
+    "o": [
+     2.29,
+     3.44,
+     2.71
+    ],
+    "dbl": "1X",
+    "pd": 0.676
+   },
+   {
+    "key": "N1|PSV Eindhoven|Telstar|2026-12-13",
+    "league": "N1",
+    "home": "PSV Eindhoven",
+    "away": "Telstar",
+    "date": 1797160500000,
+    "pick": "1",
+    "p": 0.842,
+    "q": [
+     0.842,
+     0.102,
+     0.056
+    ],
+    "o": [
+     1.11,
+     9.44,
+     15.94
+    ]
+   },
+   {
+    "key": "E0|Sunderland|Nott'm Forest|2026-12-13",
+    "league": "E0",
+    "home": "Sunderland",
+    "away": "Nott'm Forest",
+    "date": 1797170400000,
+    "pick": "X",
+    "p": 0.307,
+    "q": [
+     0.257,
+     0.307,
+     0.436
+    ],
+    "o": [
+     3.68,
+     3.11,
+     2.12
+    ],
+    "dbl": "X2",
+    "pd": 0.743
+   },
+   {
+    "key": "I2|Virtus Entella|Arezzo|2026-12-13",
+    "league": "I2",
+    "home": "Virtus Entella",
+    "away": "Arezzo",
+    "date": 1797170400000,
+    "pick": "X",
+    "p": 0.303,
+    "q": [
+     0.471,
+     0.303,
+     0.227
+    ],
+    "o": [
+     1.9,
+     3.18,
+     3.97
+    ],
+    "dbl": "1X",
+    "pd": 0.774
+   },
+   {
+    "key": "NOR|Bodo/Glimt|Sarpsborg 08|2026-12-13",
+    "league": "NOR",
+    "home": "Bodo/Glimt",
+    "away": "Sarpsborg 08",
+    "date": 1797177600000,
+    "pick": "1",
+    "p": 0.853,
+    "q": [
+     0.853,
+     0.092,
+     0.055
+    ],
+    "o": [
+     1.08,
+     10.06,
+     15.06
+    ]
+   },
+   {
+    "key": "N1|Twente|Sparta Rotterdam|2026-12-13",
+    "league": "N1",
+    "home": "Twente",
+    "away": "Sparta Rotterdam",
+    "date": 1797177600000,
+    "pick": "1",
+    "p": 0.822,
+    "q": [
+     0.822,
+     0.115,
+     0.064
+    ]
+   },
+   {
+    "key": "G1|AEK|Volos NFC|2026-12-13",
+    "league": "G1",
+    "home": "AEK",
+    "away": "Volos NFC",
+    "date": 1797181200000,
+    "pick": "1",
+    "p": 0.819,
+    "q": [
+     0.819,
+     0.136,
+     0.044
+    ],
+    "o": [
+     1.11,
+     8,
+     15.57
+    ]
+   },
+   {
+    "key": "SP1|Real Madrid|Osasuna|2026-12-13",
+    "league": "SP1",
+    "home": "Real Madrid",
+    "away": "Osasuna",
+    "date": 1797192000000,
+    "pick": "1",
+    "p": 0.831,
+    "q": [
+     0.831,
+     0.115,
+     0.054
+    ],
+    "o": [
+     1.12,
+     9.04,
+     16.13
+    ]
+   },
+   {
+    "key": "P1|Porto|Estrela|2026-12-13",
+    "league": "P1",
+    "home": "Porto",
+    "away": "Estrela",
+    "date": 1797193800000,
+    "pick": "1",
+    "p": 0.813,
+    "q": [
+     0.813,
+     0.128,
+     0.059
+    ],
+    "o": [
+     1.14,
+     7.54,
+     15.44
+    ]
+   }
+  ],
+  "pAll": 0.0008548628536948583,
+  "pSec": 0.01167536552428275,
+  "exp": 7.404,
+  "draws": 5,
+  "wins": 7
+ }
+]
