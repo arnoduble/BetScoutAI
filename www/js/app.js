@@ -24,7 +24,7 @@ import { setAntiDraw } from './strategy.js';
 import { specialKind, cornerProb, saferCornerLine, findScorer, verdict } from './special.js';
 import { matchLeg } from './recoupon.js';
 import { journalSnapshot } from './journal.js';
-import { buildGrille, buildWeekendGrille, grilleStats, GR_DRAW_MIN } from './grille.js';
+import { buildGrille, buildWeekendGrille, buildFixedGrille, grilleStats, GR_DRAW_MIN } from './grille.js';
 import { bestEvents, EVENT_FAMS, shotModel, expectedShots, SHOT_LEAGUES } from './event.js';
 import * as PREM from './premium.js';
 import { cardModel, expectedCards, cornerModel, expectedCorners, buildEngine, jointProb, legProbs, autoCombi, COMBI_PROFILES, COMBI_MARGIN, settleCombi, settleLeg, legLabel } from './mycombi.js';
@@ -2210,8 +2210,10 @@ function viewChat() {
     try {
       const texts = []; for (const f of files) { try { texts.push(await readCouponImage(f)); } catch (e) { if (files.length === 1) throw e; } }
       // programme(s) de matchs : on fusionne les captures en une seule liste
+      const grids = texts.map(t => parseGrilleText(t || '')).filter(Boolean).flat();
       const progs = texts.map(t => parseProgramme(t || '')).filter(Boolean).flat();
-      if (progs.length) send('Programme du jour !\n' + progs.map((m, i) => `${i + 1}. ${m.home} - ${m.away}${m.time ? ` (${m.time})` : ''} | ${m.odds.map(o => o ? String(o).replace('.', ',') : '').join(' | ')}`).join('\n'));
+      if (grids.length) send('Grille Loto Foot !\n' + grids.map((m, i) => `${i + 1}. ${m.home} - ${m.away}`).join('\n'));
+      else if (progs.length) send('Programme du jour !\n' + progs.map((m, i) => `${i + 1}. ${m.home} - ${m.away}${m.time ? ` (${m.time})` : ''} | ${m.odds.map(o => o ? String(o).replace('.', ',') : '').join(' | ')}`).join('\n'));
       else {
         // coupons sur plusieurs captures : une seule liste, sans doublon (meme match vu deux fois)
         const legs = [], seen = new Set();
@@ -2522,6 +2524,35 @@ async function wizardStep(text) {
 // ---------- Lecture d'une capture de coupon ----------
 /** Reduit l'image (1600 px max, JPEG) puis l'envoie au relais, qui renvoie le coupon en texte. */
 // Programme de matchs lu sur une capture (liste d'un bookmaker) : analyse de chaque match + coupons proposes
+function parseGrilleText(text) {
+  if (!/^\s*grille( loto ?foot)?\s*!/i.test(text)) return null;
+  const out = [];
+  for (const ln of text.split(/\n/)) { const m = ln.match(/^\s*\d+[.)]\s*(.+?)\s+-\s+(.+?)\s*$/); if (m) out.push({ home: m[1].trim(), away: m[2].trim() }); }
+  return out.length ? out : null;
+}
+/** Grille Loto Foot envoyée par l'utilisateur : 1, N ou 2 sur chaque match imposé. */
+async function chatGrilleMine(list) {
+  const top = await ensureTop(chatProgress, 'foot'), now = Date.now() - 10 * 60000;
+  const pool = top.entries.filter(e => !e.pred.sport && e.fixture.date > now && e.fixture.date < now + 7 * DAY);
+  const rows = list.map(m => { const fx = pool.map(e => e.fixture), q = `${m.home} ${m.away}`;
+    let f = findFixture(q, fx) || findFixture(q, fx, { fuzzy: true });
+    if (f && !(sameClub(f.home, m.home) || sameClub(f.away, m.away) || findFixture(m.home, [f], { fuzzy: true }))) f = null;
+    return { m, e: f && pool.find(x => x.fixture === f) }; });
+  const ents = [...new Set(rows.filter(r => r.e).map(r => r.e))];
+  const g = buildFixedGrille(ents);
+  if (!g) return `🔢 J'ai lu ${list.length} matchs sur ta grille, mais je n'en retrouve aucun dans mes données (championnats non suivis ou matchs pas encore programmés).`;
+  state.myGrille = g;
+  const byKey = new Map(g.legs.map(l => [l.key, l]));
+  let h = `🔢 <b>Ta grille de ${list.length} matchs</b> : ${g.draws} nuls ciblés, ${g.wins} victoires.`
+    + (g.fewDraws ? `<br><span class="small">⚠️ Seulement ${g.draws} match(s) avec un vrai risque de nul (28 % ou plus) : je n'invente pas de nuls.</span>` : '')
+    + `<div class="card chat-card">` + rows.map((r, i) => { const l = r.e && byKey.get(r.e.key);
+      return `<div class="row" style="justify-content:space-between;gap:6px;padding:3px 0"><span class="grow small">${i + 1}. ${esc(r.m.home)} - ${esc(r.m.away)}</span>`
+        + (l ? `<span class="small" style="text-align:right"><b style="color:${l.pick === 'X' ? '#b7791f' : 'var(--accent)'}">${l.pick === 'X' ? 'N' : l.pick}</b> ${pct(l.p)}${l.dbl ? ` · sécurisé <b>${l.dbl === '1X' ? '1N' : l.dbl === 'X2' ? 'N2' : l.dbl}</b>` : ''}</span>` : `<span class="small muted">non analysé</span>`) + `</div>`; }).join('') + `</div>`
+    + `<div class="small">L'IA attend environ <b>${g.exp.toFixed(1)} bons sur ${g.legs.length}</b> analysés. Tout juste : 1 fois sur ${Math.round(1 / Math.max(g.pAll, 1e-9)).toLocaleString('fr-FR')} · sécurisée : 1 fois sur ${Math.round(1 / Math.max(g.pSec, 1e-9)).toLocaleString('fr-FR')}.</div>`
+    + (rows.some(r => !r.e) ? `<div class="small muted">Pour les matchs non analysés, choisis toi-même (championnat non suivi ou match pas encore programmé).</div>` : '')
+    + `<button class="btn block secondary" data-mygrille="1" style="margin-top:8px">📈 Suivre cette grille dans Suivi</button>`;
+  return h;
+}
 function parseProgramme(text) {
   if (!/^\s*programme du jour/i.test(text)) return null;
   const out = [];
@@ -2636,6 +2667,8 @@ async function chatAnswer(text) {
   if (/double chance ou (pas de )?nul|pas de nul ou double chance|r[eè]gle (dc|double chance|12)|1x ou 12|12 ou 1x/i.test(text)) return '🧭 Pour chaque match, je choisis entre la double chance du favori et « pas de nul » selon notre étude sur 24 373 matchs : <a href="#/regle">ouvrir la rubrique</a>.';
   if (/grille|loto ?foot/i.test(text)) return chatGrille();
   if (/coupons? (du|de ce|ce) (week.?end|we)\b|coupons? week.?end/i.test(text)) return chatWeekend();
+  const grl = parseGrilleText(text);
+  if (grl) { state.wiz = null; return chatGrilleMine(grl); }
   const prog = parseProgramme(text);
   if (prog) { state.wiz = null; return chatProgramme(prog); }
   const legs = parseCouponText(text);
@@ -3794,6 +3827,13 @@ async function chatWeekend() {
 }
 
 // ---------- GRILLE IA 12 ----------
+document.addEventListener('click', (ev) => {
+  const b = ev.target.closest?.('[data-mygrille],[data-grfollow]'); if (!b) return;
+  const g = b.dataset.mygrille ? state.myGrille : state.curGrille; if (!g) return;
+  const sels = g.legs.filter(l => l.date > Date.now()).map(l => toSelection({ key: l.key, league: l.league, fixture: { home: l.home, away: l.away, date: l.date }, market: { id: l.pick, label: l.pick === 'X' ? 'Match nul' : `Victoire ${l.pick === '1' ? l.home : l.away}`, p: l.p }, odds: l.o ? l.o[l.pick === '1' ? 0 : l.pick === 'X' ? 1 : 2] : Math.round(100 / l.p) / 100, estimated: !l.o }));
+  if (!sels.length) { toast('Tous les matchs de cette grille ont commencé'); return; }
+  store.saveCoupon(sels); updateBadge(); location.hash = '#/coupon';
+});
 const GR_URL_FILE = HIST_PREFIX + 'grille-history.json';
 const pickTxt = (l, k = 'pick') => ({ '1': `1 · ${l.home}`, 'X': 'N · match nul', '2': `2 · ${l.away}`, '1X': '1N', 'X2': 'N2', '12': '12' }[l[k]] || l[k]);
 function grilleCard(g, live) {
@@ -3820,14 +3860,16 @@ async function viewGrille() {
   let hist = [];
   try { hist = await loadPdfHistory(GR_URL_FILE); } catch { hist = []; }
   const el = document.getElementById('grc'); if (!el) return;
+  markSeen('gr', curWeekendKey());
   const ck = curWeekendKey(), cur = hist.find(h => h.weekend === ck && !h.none);
-  let h = `<div class="small muted" style="margin-bottom:8px">Chaque vendredi vers 18 h, l'IA publie une grille de 12 matchs du week-end au maximum : les 4 à 5 matchs où le nul est le plus probable, et les 7 à 8 victoires les plus sûres. Elle est enregistrée avant le premier match, jamais modifiée, puis vérifiée avec les vrais scores.</div>
+  let h = `<div class="card small">📸 <b>Tu as une grille Loto Foot ?</b> Envoie sa capture à BotBet (bouton 📷 du chat) : il met 1, N ou 2 sur chaque match imposé.</div><div class="small muted" style="margin-bottom:8px">Chaque vendredi vers 18 h, l'IA publie une grille de 12 matchs du week-end au maximum : les 4 à 5 matchs où le nul est le plus probable, et les 7 à 8 victoires les plus sûres. Elle est enregistrée avant le premier match, jamais modifiée, puis vérifiée avec les vrais scores.</div>
     <div class="card small" style="border-left:4px solid #b7791f">⚠️ <b>À savoir :</b> une grille avec des nuls sert à viser un <b>gros gain</b> (Loto Foot, paris mutuels où peu de joueurs jouent le nul), pas à gagner souvent. Même les nuls les plus probables n'arrivent qu'environ 1 fois sur 3. Mise seulement ce que tu peux perdre.</div>`;
-  if (cur) h += `<h3>${esc(weLabel(cur.weekend))}</h3>` + grilleCard(cur, false);
+  if (cur) { state.curGrille = cur; h += `<h3>${esc(weLabel(cur.weekend))}</h3>` + grilleCard(cur, false) + (cur.legs.some(l => l.date > Date.now()) ? `<button class="btn block secondary" data-grfollow="1" style="margin:-4px 0 10px">📈 Suivre cette grille dans Suivi</button>` : ''); }
   else {
     let live = null;
     try { const top = await ensureTop(null, 'foot'); const now = Date.now(); live = buildGrille(top.entries, now, now + 3 * DAY, now); } catch { /* */ }
-    h += `<div class="card">⏳ La grille officielle du week-end est publiée vendredi vers 18 h.</div>` + (live ? `<h3>Aperçu des 3 prochains jours</h3>` + grilleCard(live, true) : '');
+    state.curGrille = live;
+    h += `<div class="card">⏳ La grille officielle du week-end est publiée vendredi vers 18 h.</div>` + (live ? `<h3>Aperçu des 3 prochains jours</h3>` + grilleCard(live, true) + `<button class="btn block secondary" data-grfollow="1" style="margin:-4px 0 10px">📈 Suivre cette grille dans Suivi</button>` : '');
   }
   const st = grilleStats(hist);
   h += `<h3 style="margin-top:16px">📊 Suivi des grilles</h3><div class="card">` + (st.grids ? `
@@ -3894,7 +3936,8 @@ async function announceCoupons() {
   if (Date.now() - announceT < 10 * 60000) return false;
   announceT = Date.now();
   const today = new Date().toISOString().slice(0, 10), wk = curWeekendKey();
-  const [pdf, we] = await Promise.all([loadPdfHistory().catch(() => []), loadPdfHistory(HIST_PREFIX + 'weekend-history.json').catch(() => [])]);
+  const [pdf, we, gr] = await Promise.all([loadPdfHistory().catch(() => []), loadPdfHistory(HIST_PREFIX + 'weekend-history.json').catch(() => []), loadPdfHistory(GR_URL_FILE).catch(() => [])]);
+  const cg = wk && gr.find(h => h.weekend === wk && !h.none && h.legs.some(l => l.date > Date.now()));
   const cp = pdf.find(c => c.day === today && !c.none && c.legs.some(l => l.date > Date.now()));
   const cw = wk && we.find(h => h.weekend === wk && h.coupons.some(c => !c.none && c.legs.some(l => l.date > Date.now())));
   newCoupons = { pdf: cp ? today : null, we: cw ? wk : null };
@@ -3902,7 +3945,8 @@ async function announceCoupons() {
   const items = [];
   if (cp && !isSeen('pdf', today)) items.push({ k: 'pdf', v: today, href: '#/pdf', txt: `👨‍👧 Le <b>coupon du père de famille</b> du jour est prêt : ${cp.legs.length} matchs, cote ${fmtOdds(cp.odds)}.` });
   if (cw && !isSeen('we', wk)) items.push({ k: 'we', v: wk, href: '#/weekend', txt: `🗓️ Les <b>4 coupons du week-end</b> sont prêts : Safe, Standard, Ambitieux, Millionnaire.` });
-  if (!items.length || document.querySelector('.duble-pop') || location.hash === '#/pdf' || location.hash === '#/weekend') return false;
+  if (cg && !isSeen('gr', wk)) items.push({ k: 'gr', v: wk, href: '#/grille', txt: `🔢 La <b>Grille IA 12</b> du week-end est prête : ${cg.draws} nuls ciblés, ${cg.wins} victoires.` });
+  if (!items.length || document.querySelector('.duble-pop') || location.hash === '#/pdf' || location.hash === '#/weekend' || location.hash === '#/grille') return false;
   const it = items[0], name = userName();
   const d = document.createElement('div');
   d.className = 'duble-pop';

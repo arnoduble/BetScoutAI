@@ -146,6 +146,11 @@ EXCEPTION : si l'image montre une LISTE DE MATCHS à venir avec leurs cotes (pro
 réponds à la place exactement dans ce format, un match par ligne, sans aucun autre texte (60 matchs au plus) :
 Programme du jour !
 1. <équipe à domicile> - <équipe à l'extérieur> (<heure>) | <cote 1> | <cote N> | <cote 2>
+2. ...
+EXCEPTION 2 : si l'image montre une GRILLE de type Loto Foot (liste numérotée de matchs avec des cases 1 / N / 2 à cocher, sans cotes),
+réponds à la place exactement dans ce format, un match par ligne, sans aucun autre texte :
+Grille Loto Foot !
+1. <équipe à domicile> - <équipe à l'extérieur>
 2. ...`;
 const ocrHits = new Map();
 async function ocr(request, env, h, origin) {

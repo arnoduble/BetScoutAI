@@ -49,3 +49,12 @@ test('grille : doubles, réglage et suivi', () => {
   assert.equal(st.grids, 1); assert.equal(st.best, g.legs.length - 1);
   assert.equal(st.draws.n + st.wins.n, g.legs.length);
 });
+
+import { buildFixedGrille } from '../www/js/grille.js';
+test('grille imposée : chaque match reçoit 1, N ou 2, nuls limités à 5', () => {
+  const e = []; for (let i = 0; i < 15; i++) e.push(mk(i, 0.38, 0.29 + (i % 3) * 0.01, 0.33 - (i % 3) * 0.01));
+  const g = buildFixedGrille(e);
+  assert.equal(g.legs.length, 15);
+  assert.equal(g.draws, 5);
+  assert.ok(g.legs.every(l => ['1', 'X', '2'].includes(l.pick)));
+});

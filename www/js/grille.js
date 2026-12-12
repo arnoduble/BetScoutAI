@@ -49,6 +49,18 @@ export function buildGrille(entries, from, to, now = Date.now()) {
   return { legs, ...grilleProbs(legs), draws: draws.length, wins: wins.length, ...(draws.length < GR_DRAWS[0] ? { fewDraws: true } : {}) };
 }
 
+/** Grille sur une liste de matchs imposée (ex. grille Loto Foot) : chaque match reçoit 1, N ou 2.
+ *  Nuls : les 4 à 5 plus probables (au moins 28 %) ; les autres : le favori. */
+export function buildFixedGrille(entries) {
+  const pool = entries.filter(e => e.pred?.final).map(e => { const { h, d, a } = e.pred.final, dd = Math.min(0.5, d + (DRAW_BONUS[e.league] || 0)), s = h + dd + a; return { e, q: [h / s, dd / s, a / s] }; });
+  if (!pool.length) return null;
+  const draws = pool.filter(x => x.q[1] >= GR_DRAW_MIN).sort((x, y) => y.q[1] - x.q[1]).slice(0, GR_DRAWS[1]);
+  const legs = pool.map(x => { const pick = draws.includes(x) ? 'X' : x.q[0] >= x.q[2] ? '1' : '2';
+    return { key: x.e.key, league: x.e.league, home: x.e.fixture.home, away: x.e.fixture.away, date: x.e.fixture.date, pick, p: r3(pOf(pick, x.q)), q: x.q.map(r3) }; });
+  [...legs].sort((a, b) => a.p - b.p).slice(0, GR_DOUBLES).forEach(l => { l.dbl = doubleOf(l.pick, l.q); l.pd = r3(pOf(l.dbl, l.q)); });
+  return { legs, ...grilleProbs(legs), draws: draws.length, wins: legs.length - draws.length, ...(draws.length < GR_DRAWS[0] ? { fewDraws: true } : {}) };
+}
+
 /** Probabilités : grille entièrement juste (sèche / sécurisée) et nombre moyen de bons résultats. */
 export function grilleProbs(legs) {
   return {
