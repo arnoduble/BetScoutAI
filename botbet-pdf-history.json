@@ -371,5 +371,41 @@
   "p": 0.7225249488950487,
   "status": "won",
   "formula": "cote ~1,40, matchs sans surprise"
+ },
+ {
+  "day": "2026-12-13",
+  "createdAt": "2026-12-13T13:31:25.403Z",
+  "legs": [
+   {
+    "key": "G1|AEK|Volos NFC|2026-12-13",
+    "league": "G1",
+    "home": "AEK",
+    "away": "Volos NFC",
+    "date": 1797181200000,
+    "marketId": "O1.5",
+    "label": "Plus de 1.5 buts",
+    "p": 0.8761065112947813,
+    "odds": 1.13,
+    "estimated": false,
+    "why": "🔓 match ouvert : buts attendus"
+   },
+   {
+    "key": "D1|Werder Bremen|Leverkusen|2026-12-13",
+    "league": "D1",
+    "home": "Werder Bremen",
+    "away": "Leverkusen",
+    "date": 1797186600000,
+    "marketId": "O1.5",
+    "label": "Plus de 1.5 buts",
+    "p": 0.8997160928878792,
+    "odds": 1.12,
+    "estimated": false,
+    "why": "🔓 match ouvert : buts attendus · ⚽ Bundesliga : plus de buts que prévu"
+   }
+  ],
+  "odds": 1.27,
+  "p": 0.7882471272957713,
+  "status": "pending",
+  "formula": "cote ~1,35, matchs sans surprise, championnats fiables"
  }
 ]

@@ -351,5 +351,39 @@
   "p": 0.669205781776056,
   "status": "won",
   "formula": "cote ~1,40, matchs sans surprise"
+ },
+ {
+  "day": "2026-12-13",
+  "createdAt": "2026-12-13T13:31:34.127Z",
+  "legs": [
+   {
+    "key": "ROU|FC Voluntari|Din. Bucuresti|2026-12-13",
+    "league": "ROU",
+    "home": "FC Voluntari",
+    "away": "Din. Bucuresti",
+    "date": 1797176700000,
+    "marketId": "12",
+    "label": "FC Voluntari ou Din. Bucuresti (pas de nul)",
+    "p": 0.790488253197379,
+    "odds": 1.2,
+    "estimated": false
+   },
+   {
+    "key": "SP1|Real Madrid|Osasuna|2026-12-13",
+    "league": "SP1",
+    "home": "Real Madrid",
+    "away": "Osasuna",
+    "date": 1797192000000,
+    "marketId": "1",
+    "label": "Victoire Real Madrid",
+    "p": 0.8307690353296567,
+    "odds": 1.12,
+    "estimated": false
+   }
+  ],
+  "odds": 1.34,
+  "p": 0.656713163548212,
+  "status": "pending",
+  "formula": "cote ~1,40, matchs sans surprise"
  }
 ]

@@ -395,7 +395,12 @@
       "p": 0.9065966873063063,
       "odds": 1.18,
       "estimated": false,
-      "why": "🔒 match fermé : peu de buts"
+      "why": "🔒 match fermé : peu de buts",
+      "status": "won",
+      "score": [
+       2,
+       1
+      ]
      },
      {
       "key": "NOR|Brann|Aalesund|2026-12-13",
@@ -462,7 +467,12 @@
       "p": 0.9065966873063063,
       "odds": 1.18,
       "estimated": false,
-      "why": "🔒 match fermé : peu de buts"
+      "why": "🔒 match fermé : peu de buts",
+      "status": "won",
+      "score": [
+       2,
+       1
+      ]
      },
      {
       "key": "NOR|Brann|Aalesund|2026-12-13",
@@ -512,7 +522,12 @@
       "p": 0.782848611262512,
       "odds": 1.49,
       "estimated": false,
-      "why": "🔒 match fermé : peu de buts"
+      "why": "🔒 match fermé : peu de buts",
+      "status": "won",
+      "score": [
+       2,
+       1
+      ]
      },
      {
       "key": "SWZ|Sion|Basel|2026-12-13",
@@ -561,7 +576,12 @@
       "label": "Moins de 2.5 buts",
       "p": 0.57488718167248,
       "odds": 2.22,
-      "estimated": false
+      "estimated": false,
+      "status": "lost",
+      "score": [
+       2,
+       1
+      ]
      },
      {
       "key": "AUT|Salzburg|Wolfsberger AC|2026-12-13",
@@ -590,7 +610,7 @@
     ],
     "odds": 13.44,
     "p": 0.1591442130615105,
-    "status": "pending"
+    "status": "lost"
    },
    {
     "profile": "millionnaire",
@@ -622,7 +642,12 @@
       "label": "Moins de 2.5 buts",
       "p": 0.57488718167248,
       "odds": 2.22,
-      "estimated": false
+      "estimated": false,
+      "status": "lost",
+      "score": [
+       2,
+       1
+      ]
      },
      {
       "key": "SWZ|Sion|Basel|2026-12-13",

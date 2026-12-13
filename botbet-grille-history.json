@@ -94,7 +94,13 @@
      2.71
     ],
     "dbl": "1X",
-    "pd": 0.676
+    "pd": 0.676,
+    "s": [
+     2,
+     1
+    ],
+    "ok": false,
+    "okd": true
    },
    {
     "key": "N1|PSV Eindhoven|Telstar|2026-12-13",
@@ -113,7 +119,12 @@
      1.11,
      9.44,
      15.94
-    ]
+    ],
+    "s": [
+     4,
+     1
+    ],
+    "ok": true
    },
    {
     "key": "E0|Sunderland|Nott'm Forest|2026-12-13",
