@@ -411,12 +411,17 @@
       "label": "Victoire Viking",
       "p": 0.8059884943927372,
       "odds": 1.15,
-      "estimated": false
+      "estimated": false,
+      "status": "won",
+      "score": [
+       3,
+       0
+      ]
      }
     ],
     "odds": 1.32,
     "p": 0.6557128268447662,
-    "status": "pending"
+    "status": "won"
    },
    {
     "profile": "safe",
@@ -482,12 +487,17 @@
       "label": "Brighton ou nul",
       "p": 0.8088480736547851,
       "odds": 1.18,
-      "estimated": false
+      "estimated": false,
+      "status": "won",
+      "score": [
+       2,
+       1
+      ]
      }
     ],
     "odds": 1.84,
     "p": 0.4318607437126783,
-    "status": "pending"
+    "status": "won"
    },
    {
     "profile": "standard",
@@ -536,7 +546,12 @@
       "label": "Plus de 2.5 buts",
       "p": 0.6881017183852135,
       "odds": 1.37,
-      "estimated": false
+      "estimated": false,
+      "status": "won",
+      "score": [
+       3,
+       3
+      ]
      },
      {
       "key": "F1|Lorient|Lille|2026-12-13",
@@ -548,7 +563,12 @@
       "label": "Lille ou nul",
       "p": 0.6850817599670393,
       "odds": 1.37,
-      "estimated": false
+      "estimated": false,
+      "status": "lost",
+      "score": [
+       2,
+       0
+      ]
      },
      {
       "key": "POL|GKS Katowice|Wisla|2026-12-13",
@@ -560,12 +580,17 @@
       "label": "GKS Katowice ou nul",
       "p": 0.6807610723492615,
       "odds": 1.39,
-      "estimated": false
+      "estimated": false,
+      "status": "won",
+      "score": [
+       5,
+       3
+      ]
      }
     ],
     "odds": 4.93,
     "p": 0.15106700973842116,
-    "status": "pending"
+    "status": "lost"
    },
    {
     "profile": "ambitieux",
@@ -597,7 +622,12 @@
       "label": "Victoire Brighton",
       "p": 0.5634432767652342,
       "odds": 1.69,
-      "estimated": false
+      "estimated": false,
+      "status": "won",
+      "score": [
+       2,
+       1
+      ]
      },
      {
       "key": "E0|Sunderland|Nott'm Forest|2026-12-13",
@@ -609,7 +639,12 @@
       "label": "Sunderland ou nul",
       "p": 0.5641436762054567,
       "odds": 1.69,
-      "estimated": false
+      "estimated": false,
+      "status": "won",
+      "score": [
+       2,
+       2
+      ]
      },
      {
       "key": "D1|Hoffenheim|Bayern Munich|2026-12-13",
@@ -621,7 +656,12 @@
       "label": "Victoire Bayern Munich",
       "p": 0.5607283767140211,
       "odds": 1.74,
-      "estimated": false
+      "estimated": false,
+      "status": "lost",
+      "score": [
+       3,
+       1
+      ]
      },
      {
       "key": "ROU|FC Rapid Bucuresti|UTA Arad|2026-12-13",
@@ -633,12 +673,17 @@
       "label": "Victoire FC Rapid Bucuresti",
       "p": 0.5628976037503709,
       "odds": 1.69,
-      "estimated": false
+      "estimated": false,
+      "status": "lost",
+      "score": [
+       2,
+       2
+      ]
      }
     ],
     "odds": 14.03,
     "p": 0.05637885049344641,
-    "status": "pending"
+    "status": "lost"
    },
    {
     "profile": "millionnaire",
@@ -704,7 +749,12 @@
       "label": "Victoire Norwich",
       "p": 0.4830133451837764,
       "odds": 2.01,
-      "estimated": false
+      "estimated": false,
+      "status": "lost",
+      "score": [
+       2,
+       2
+      ]
      },
      {
       "key": "I1|Parma|Fiorentina|2026-12-13",
@@ -716,7 +766,12 @@
       "label": "Moins de 2.5 buts",
       "p": 0.4555671028070121,
       "odds": 2.09,
-      "estimated": false
+      "estimated": false,
+      "status": "won",
+      "score": [
+       1,
+       0
+      ]
      },
      {
       "key": "E0|Crystal Palace|Man United|2026-12-13",
@@ -728,7 +783,12 @@
       "label": "Victoire Man United",
       "p": 0.4514918374802052,
       "odds": 2.11,
-      "estimated": false
+      "estimated": false,
+      "status": "lost",
+      "score": [
+       2,
+       1
+      ]
      }
     ],
     "odds": 74.15,

@@ -412,12 +412,17 @@
       "label": "Plus de 2.5 buts",
       "p": 0.9082151578575431,
       "odds": 1.24,
-      "estimated": false
+      "estimated": false,
+      "status": "lost",
+      "score": [
+       0,
+       2
+      ]
      }
     ],
     "odds": 1.46,
     "p": 0.8233848534750227,
-    "status": "pending"
+    "status": "lost"
    },
    {
     "profile": "safe",
@@ -484,12 +489,17 @@
       "label": "Plus de 2.5 buts",
       "p": 0.9082151578575431,
       "odds": 1.24,
-      "estimated": false
+      "estimated": false,
+      "status": "lost",
+      "score": [
+       0,
+       2
+      ]
      }
     ],
     "odds": 2.09,
     "p": 0.6587654804895003,
-    "status": "pending"
+    "status": "lost"
    },
    {
     "profile": "standard",
@@ -539,12 +549,17 @@
       "label": "Moins de 3.5 buts",
       "p": 0.6864632727118329,
       "odds": 1.73,
-      "estimated": false
+      "estimated": false,
+      "status": "lost",
+      "score": [
+       3,
+       2
+      ]
      }
     ],
     "odds": 4.12,
     "p": 0.4109429109928828,
-    "status": "pending"
+    "status": "lost"
    },
    {
     "profile": "ambitieux",
@@ -593,7 +608,12 @@
       "label": "Les deux équipes marquent : Oui",
       "p": 0.6509317015347185,
       "odds": 1.75,
-      "estimated": false
+      "estimated": false,
+      "status": "won",
+      "score": [
+       2,
+       2
+      ]
      },
      {
       "key": "SWZ|Sion|Basel|2026-12-13",
@@ -605,7 +625,12 @@
       "label": "Moins de 3.5 buts",
       "p": 0.6864632727118329,
       "odds": 1.73,
-      "estimated": false
+      "estimated": false,
+      "status": "lost",
+      "score": [
+       3,
+       2
+      ]
      }
     ],
     "odds": 13.44,
@@ -659,7 +684,12 @@
       "label": "Moins de 2.5 buts",
       "p": 0.4636130795846198,
       "odds": 2.75,
-      "estimated": false
+      "estimated": false,
+      "status": "lost",
+      "score": [
+       3,
+       2
+      ]
      },
      {
       "key": "NOR|Lillestrom|Tromso|2026-12-13",
@@ -671,7 +701,12 @@
       "label": "Moins de 2.5 buts",
       "p": 0.4886442728381351,
       "odds": 2.45,
-      "estimated": false
+      "estimated": false,
+      "status": "lost",
+      "score": [
+       0,
+       3
+      ]
      },
      {
       "key": "POL|GKS Katowice|Wisla|2026-12-13",
@@ -683,7 +718,12 @@
       "label": "Les deux équipes marquent : Non",
       "p": 0.4662770351796049,
       "odds": 2.62,
-      "estimated": false
+      "estimated": false,
+      "status": "lost",
+      "score": [
+       5,
+       3
+      ]
      }
     ],
     "odds": 96.79,

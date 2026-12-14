@@ -387,7 +387,12 @@
     "p": 0.8761065112947813,
     "odds": 1.13,
     "estimated": false,
-    "why": "🔓 match ouvert : buts attendus"
+    "why": "🔓 match ouvert : buts attendus",
+    "status": "won",
+    "score": [
+     4,
+     0
+    ]
    },
    {
     "key": "D1|Werder Bremen|Leverkusen|2026-12-13",
@@ -400,12 +405,17 @@
     "p": 0.8997160928878792,
     "odds": 1.12,
     "estimated": false,
-    "why": "🔓 match ouvert : buts attendus · ⚽ Bundesliga : plus de buts que prévu"
+    "why": "🔓 match ouvert : buts attendus · ⚽ Bundesliga : plus de buts que prévu",
+    "status": "won",
+    "score": [
+     0,
+     3
+    ]
    }
   ],
   "odds": 1.27,
   "p": 0.7882471272957713,
-  "status": "pending",
+  "status": "won",
   "formula": "cote ~1,35, matchs sans surprise, championnats fiables"
  }
 ]
