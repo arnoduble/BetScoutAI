@@ -72,6 +72,78 @@
    "ev": -0.295,
    "stake": 1000,
    "status": "pending"
+  },
+  {
+   "id": "Qmxnm0kzg",
+   "t": 1797273127996,
+   "mode": "requin",
+   "legs": [
+    {
+     "key": "I1|Juventus|Monza|2026-12-14",
+     "league": "I1",
+     "home": "Juventus",
+     "away": "Monza",
+     "date": 1797277500000,
+     "marketId": "U4.5",
+     "label": "Moins de 4.5 buts",
+     "p": 0.83,
+     "odds": 1.2
+    },
+    {
+     "key": "SP1|Espanol|Celta|2026-12-14",
+     "league": "SP1",
+     "home": "Espanol",
+     "away": "Celta",
+     "date": 1797278400000,
+     "marketId": "U3.5",
+     "label": "Moins de 3.5 buts",
+     "p": 0.762,
+     "odds": 1.29
+    },
+    {
+     "key": "E2|Peterboro|Notts County|2026-12-15",
+     "league": "E2",
+     "home": "Peterboro",
+     "away": "Notts County",
+     "date": 1797363900000,
+     "marketId": "H_U2.5",
+     "label": "Peterboro moins de 2.5 buts",
+     "p": 0.806,
+     "odds": 1.15,
+     "estimated": true
+    },
+    {
+     "key": "E3|Colchester|Port Vale|2026-12-15",
+     "league": "E3",
+     "home": "Colchester",
+     "away": "Port Vale",
+     "date": 1797363900000,
+     "marketId": "A_O0.5",
+     "label": "Port Vale plus de 0.5 buts",
+     "p": 0.762,
+     "odds": 1.25,
+     "estimated": true,
+     "why": "🦈 le favori marque plus souvent que prévu"
+    },
+    {
+     "key": "G1|Atromitos|AEK|2026-12-16",
+     "league": "G1",
+     "home": "Atromitos",
+     "away": "AEK",
+     "date": 1797440400000,
+     "marketId": "X2",
+     "label": "AEK ou nul",
+     "p": 0.878,
+     "odds": 1.15,
+     "why": "🦈 double chance du favori sous-estimée"
+    }
+   ],
+   "odds": 2.56,
+   "p": 0.341,
+   "estimated": true,
+   "ev": -0.127,
+   "stake": 1000,
+   "status": "pending"
   }
  ],
  "log": [
@@ -82,6 +154,10 @@
   {
    "t": 1797245596755,
    "msg": "1 coupon : 🦈 Requin de 5 @1.06, mise 1000 F"
+  },
+  {
+   "t": 1797273127996,
+   "msg": "1 coupon : 🦈 Requin de 5 @2.56, mise 1000 F"
   }
  ],
  "start": 100000
