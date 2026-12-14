@@ -74,7 +74,7 @@ import { requinLegs, requinCoupon } from '../www/js/robot.js';
 const rq = (key, id, p, { league = 'E0', favH = true, odds = 1.15, estimated = true } = {}) => ({ key, league, fixture: { home: key + 'H', away: key + 'A', date: NOW + 6 * H, odds: {} },
   pred: { final: favH ? { h: 0.6, d: 0.25, a: 0.15 } : { h: 0.15, d: 0.25, a: 0.6 } }, market: { id, label: id, p }, odds, estimated, strat: [] });
 
-test('robot Requin : petites cotes du côté du favori, cote 1,15 minimum, une par match', () => {
+test('robot Requin : petites cotes du côté du favori, cote 1,10 minimum, une par match', () => {
   assert.equal(requinLegs([rq('x', '1X', 0.9, { odds: 1.03 })], NOW).length, 0); // cote trop basse
   const legs = requinLegs([rq('a', 'H_O0.5', 0.88), rq('a', '1X', 0.9), rq('b', 'A_O0.5', 0.86), rq('c', 'U4.5', 0.97), rq('d', 'H_U2.5', 0.84, { league: 'ROU' }), rq('e', 'WH_H', 0.8)], NOW);
   assert.deepEqual(legs.map(l => l.key + ':' + l.marketId), ['a:1X', 'e:WH_H']); // b : outsider, c : trop sûr (cote ~1,0), d : championnat non fiable
