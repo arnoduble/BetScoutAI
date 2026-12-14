@@ -15,7 +15,12 @@
      "label": "Gaziantep moins de 2.5 buts",
      "p": 0.909,
      "odds": 1.02,
-     "estimated": true
+     "estimated": true,
+     "status": "won",
+     "score": [
+      1,
+      3
+     ]
     },
     {
      "key": "E0|Hull|Tottenham|2026-12-14",
