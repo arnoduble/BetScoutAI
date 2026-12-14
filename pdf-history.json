@@ -395,5 +395,39 @@
   "p": 0.656713163548212,
   "status": "won",
   "formula": "cote ~1,40, matchs sans surprise"
+ },
+ {
+  "day": "2026-12-14",
+  "createdAt": "2026-12-14T10:53:31.777Z",
+  "legs": [
+   {
+    "key": "I1|Juventus|Monza|2026-12-14",
+    "league": "I1",
+    "home": "Juventus",
+    "away": "Monza",
+    "date": 1797277500000,
+    "marketId": "12",
+    "label": "Juventus ou Monza (pas de nul)",
+    "p": 0.8085285907762759,
+    "odds": 1.18,
+    "estimated": false
+   },
+   {
+    "key": "E0|Hull|Tottenham|2026-12-14",
+    "league": "E0",
+    "home": "Hull",
+    "away": "Tottenham",
+    "date": 1797278400000,
+    "marketId": "X2",
+    "label": "Tottenham ou nul",
+    "p": 0.7977916964508723,
+    "odds": 1.18,
+    "estimated": false
+   }
+  ],
+  "odds": 1.39,
+  "p": 0.6450373960644383,
+  "status": "pending",
+  "formula": "cote ~1,40, matchs sans surprise"
  }
 ]

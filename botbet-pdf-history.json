@@ -417,5 +417,40 @@
   "p": 0.7882471272957713,
   "status": "won",
   "formula": "cote ~1,35, matchs sans surprise, championnats fiables"
+ },
+ {
+  "day": "2026-12-14",
+  "createdAt": "2026-12-14T10:53:16.755Z",
+  "legs": [
+   {
+    "key": "E0|Hull|Tottenham|2026-12-14",
+    "league": "E0",
+    "home": "Hull",
+    "away": "Tottenham",
+    "date": 1797278400000,
+    "marketId": "U4.5",
+    "label": "Moins de 4.5 buts",
+    "p": 0.8675425835101063,
+    "odds": 1.13,
+    "estimated": false
+   },
+   {
+    "key": "P1|Benfica|Sp Braga|2026-12-14",
+    "league": "P1",
+    "home": "Benfica",
+    "away": "Sp Braga",
+    "date": 1797279300000,
+    "marketId": "1X",
+    "label": "Benfica ou nul",
+    "p": 0.8644286007889969,
+    "odds": 1.14,
+    "estimated": false,
+    "why": "🦈 double chance du favori sous-estimée"
+   }
+  ],
+  "odds": 1.29,
+  "p": 0.7499286215885126,
+  "status": "pending",
+  "formula": "cote ~1,35, matchs sans surprise, championnats fiables"
  }
 ]

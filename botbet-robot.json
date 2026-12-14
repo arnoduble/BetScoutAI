@@ -1,9 +1,87 @@
 {
- "coupons": [],
+ "coupons": [
+  {
+   "id": "Qmxn5mhqr",
+   "t": 1797245596755,
+   "mode": "requin",
+   "legs": [
+    {
+     "key": "T1|Gaziantep|Besiktas|2026-12-14",
+     "league": "T1",
+     "home": "Gaziantep",
+     "away": "Besiktas",
+     "date": 1797267600000,
+     "marketId": "H_U2.5",
+     "label": "Gaziantep moins de 2.5 buts",
+     "p": 0.909,
+     "odds": 1.02,
+     "estimated": true
+    },
+    {
+     "key": "E0|Hull|Tottenham|2026-12-14",
+     "league": "E0",
+     "home": "Hull",
+     "away": "Tottenham",
+     "date": 1797278400000,
+     "marketId": "H_U2.5",
+     "label": "Hull moins de 2.5 buts",
+     "p": 0.925,
+     "odds": 1.01,
+     "estimated": true
+    },
+    {
+     "key": "P1|Benfica|Sp Braga|2026-12-14",
+     "league": "P1",
+     "home": "Benfica",
+     "away": "Sp Braga",
+     "date": 1797279300000,
+     "marketId": "A_U2.5",
+     "label": "Sp Braga moins de 2.5 buts",
+     "p": 0.928,
+     "odds": 1.01,
+     "estimated": true
+    },
+    {
+     "key": "E2|Barnsley|Milton Keynes Dons|2026-12-15",
+     "league": "E2",
+     "home": "Barnsley",
+     "away": "Milton Keynes Dons",
+     "date": 1797363900000,
+     "marketId": "H_U3.5",
+     "label": "Barnsley moins de 3.5 buts",
+     "p": 0.925,
+     "odds": 1.01,
+     "estimated": true
+    },
+    {
+     "key": "E2|Doncaster|Oxford|2026-12-15",
+     "league": "E2",
+     "home": "Doncaster",
+     "away": "Oxford",
+     "date": 1797363900000,
+     "marketId": "A_U3.5",
+     "label": "Oxford moins de 3.5 buts",
+     "p": 0.922,
+     "odds": 1.01,
+     "estimated": true
+    }
+   ],
+   "odds": 1.06,
+   "p": 0.665,
+   "estimated": true,
+   "ev": -0.295,
+   "stake": 1000,
+   "status": "pending"
+  }
+ ],
  "log": [
   {
    "t": 1797231131913,
    "msg": "Aucun pari : pas de gros favori avec un avantage dans les 48 heures. Je garde l'argent."
+  },
+  {
+   "t": 1797245596755,
+   "msg": "1 coupon : 🦈 Requin de 5 @1.06, mise 1000 F"
   }
  ],
  "start": 100000
