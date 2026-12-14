@@ -34,6 +34,7 @@ export function setAntiDraw(on) { antiDraw = on !== false; }
 export const antiDrawOn = () => antiDraw;
 // Serie B : nuls sous-estimes de 2,7 points (2 651 matchs) ; les autres championnats sont justes
 export const LEAGUE_DRAWS = { I2: { '12': -0.027, '1X': 0.01, 'X2': 0.01, why: 'Serie B : plus de nuls que prévu' } };
+const FAV_SCORES = 0.015, FAV_SCORES2 = 0.025, FAV_DC = 0.02, O15_HIGH = 0.015;
 const FAV_WIN_BONUS = 0.035, CLOSED_12 = -0.02, CLOSED_DC = 0.01, RETOUR_HALF = 0.05;
 
 /** Probabilite corrigee + strategies, ou null si la strategie interdit ce pari sur ce match. */
@@ -67,6 +68,16 @@ export function stratAdjust(mk, pred, odds = {}, league = null) {
     if (homeUp && ['2', 'X2', 'DNB2', 'WH_A'].includes(id)) { p -= homeUp * RETOUR_HALF * 0.6; tags.push('🔁 match retour'); }
   }
   if (id === 'WH_H' || id === 'WH_A') tags.push('⏱️ gagne une mi-temps : sous-estimé de 3 points');
+  // 🦈 paris a petites cotes (test 2019-2026, 48 482 matchs, scripts/test-pro-requin.mjs) : cote du FAVORI sous-estimee
+  //  favori marque 1 but ou + : +1,7 pt ; 2 buts ou + : +3 pts ; double chance du favori : +2,2 pts ; plus de 1,5 but (80 %+) : +1,7 pt
+  //  (memes ecarts sur 2019-23 et 2023-26). Moins de buts (match ou equipe), outsider et « gagne une mi-temps » : justes.
+  if (mk.p >= 0.7) {
+    const favId = (h, a) => id === (favH ? h : a);
+    if (favId('H_O0.5', 'A_O0.5')) { p += FAV_SCORES; tags.push('🦈 le favori marque plus souvent que prévu'); }
+    else if (favId('H_O1.5', 'A_O1.5')) { p += FAV_SCORES2; tags.push('🦈 le favori marque 2 buts plus souvent que prévu'); }
+    else if (favId('1X', 'X2')) { p += FAV_DC; tags.push('🦈 double chance du favori sous-estimée'); }
+    else if (id === 'O1.5' && mk.p >= 0.8) { p += O15_HIGH; tags.push('🦈 plus de 1,5 but sous-estimé'); }
+  }
   const lgd = league && LEAGUE_DRAWS[league];
   if (lgd && lgd[id]) { p += lgd[id]; tags.push(`⚠️ ${lgd.why}`); }
   const lgc = league && LEAGUE_GOALS[league];

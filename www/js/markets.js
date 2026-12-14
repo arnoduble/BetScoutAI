@@ -45,6 +45,11 @@ export function marketDefs(H, A) {
     add(`H_O${l}`, 'Buts par équipe', `${H} plus de ${l} buts`, (i) => i > l);
     add(`A_O${l}`, 'Buts par équipe', `${A} plus de ${l} buts`, (i, j) => j > l);
   }
+  // moins de buts pour une equipe (« Total de buts - Lyon : - de 2,5 ») : paris type coupons longs a petites cotes
+  for (const l of [1.5, 2.5, 3.5]) {
+    add(`H_U${l}`, 'Buts par équipe', `${H} moins de ${l} buts`, (i) => i < l);
+    add(`A_U${l}`, 'Buts par équipe', `${A} moins de ${l} buts`, (i, j) => j < l);
+  }
   add('CS_H', 'Clean sheet', `${H} ne prend pas de but`, (i, j) => j === 0);
   add('CS_A', 'Clean sheet', `${A} ne prend pas de but`, (i) => i === 0);
   add('WTN_H', 'Clean sheet', `${H} gagne sans encaisser`, (i, j) => i > 0 && j === 0);

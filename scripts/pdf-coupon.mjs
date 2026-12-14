@@ -181,11 +181,12 @@ try {
   if (robotFile && robotDue(robot, now)) {
     const legs = await page.evaluate((t) => window.__robotLegs?.(t), now);
     if (Array.isArray(legs)) {
-      const added = robotCycle(robot, legs, now);
+      const rq = (await page.evaluate((t) => window.__robotRequin?.(t), now)) || [];
+      const added = robotCycle(robot, legs, now, rq);
       changed = true;
       const st = robotState(robot, now);
-      console.log(`Robot : ${robot.log.at(-1).msg} | bankroll ${st.balance} F, en jeu ${st.inPlay} F, ${legs.length} sélection(s) possible(s).`);
-      added.forEach(c => console.log('  ' + c.legs.map(l => `${l.home}-${l.away} ${l.label} @${l.odds} (juste ${Math.round(l.fair * 100)} %, BotBet ${Math.round(l.p * 100)} %)`).join(' + ') + ` -> @${c.odds}, mise ${c.stake} F`));
+      console.log(`Robot : ${robot.log.at(-1).msg} | bankroll ${st.balance} F, en jeu ${st.inPlay} F, ${legs.length} gros favori(s), ${rq.length} petite(s) cote(s) Requin possible(s).`);
+      added.forEach(c => console.log('  ' + c.legs.map(l => `${l.home}-${l.away} ${l.label} @${l.odds} (${l.fair ? `juste ${Math.round(l.fair * 100)} %, ` : ''}BotBet ${Math.round(l.p * 100)} %)`).join(' + ') + ` -> @${c.odds}, mise ${c.stake} F`));
     }
   }
 } finally {

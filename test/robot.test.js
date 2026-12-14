@@ -69,3 +69,25 @@ test('robot : réglage, bankroll et pause après -10 % dans la journée', () => 
   assert.equal(robotCycle(hist, [cand('z', { fairH: 0.84, p: 0.9 })], NOW).length, 0);
   assert.match(hist.log.at(-1).msg, /Pause/);
 });
+
+import { requinLegs, requinCoupon } from '../www/js/robot.js';
+const rq = (key, id, p, { league = 'E0', favH = true, odds = 1.15, estimated = true } = {}) => ({ key, league, fixture: { home: key + 'H', away: key + 'A', date: NOW + 6 * H, odds: {} },
+  pred: { final: favH ? { h: 0.6, d: 0.25, a: 0.15 } : { h: 0.15, d: 0.25, a: 0.6 } }, market: { id, label: id, p }, odds, estimated, strat: [] });
+
+test('robot Requin : petites cotes du côté du favori, 78 à 93 %, une par match', () => {
+  const legs = requinLegs([rq('a', 'H_O0.5', 0.88), rq('a', '1X', 0.9), rq('b', 'A_O0.5', 0.86), rq('c', 'U4.5', 0.97), rq('d', 'H_U2.5', 0.84, { league: 'ROU' }), rq('e', 'WH_H', 0.8)], NOW);
+  assert.deepEqual(legs.map(l => l.key + ':' + l.marketId), ['a:1X', 'e:WH_H']); // b : outsider, c : trop sûr (cote ~1,0), d : championnat non fiable
+});
+
+test('robot Requin : coupon de 3 à 5 sélections, 40 %+ en tout, mise 1 %', () => {
+  const legs = ['a', 'b', 'c', 'd', 'e', 'f'].map((k, i) => ({ key: k, league: ['E0', 'SP1', 'I1', 'D1', 'F1', 'P1'][i], date: NOW + (i + 2) * H, marketId: '1X', p: 0.86, odds: 1.12 }));
+  const c = requinCoupon(legs);
+  assert.ok(c.legs.length >= 3 && c.legs.length <= 5 && c.p >= 0.4);
+  assert.equal(requinCoupon(legs.slice(0, 2)), null);
+  const hist = {};
+  const added = robotCycle(hist, [], NOW, legs);
+  assert.equal(added.length, 1);
+  assert.equal(added[0].mode, 'requin');
+  assert.equal(added[0].stake, 1000);
+  assert.match(hist.log.at(-1).msg, /Requin/);
+});

@@ -26,11 +26,56 @@ export const ROBOT_DAY_STOP = 0.10;     // -10 % dans la journée : pause jusqu'
 export const ROBOT_DD_HALF = 0.25;      // -25 % depuis le sommet : mises divisées par 2
 export const ROBOT_LEAD = 45 * 60000;   // pas de match qui commence dans moins de 45 min
 export const ROBOT_AHEAD = 48 * 3600000; // matchs des 48 prochaines heures
+// 🦈 Mode Requin (choix de Dublé : il accepte le risque) : les petites cotes des coupons longs (type fifi007), mais en 3 à 5 sélections.
+// Marchés calibrés sur 48 482 matchs (scripts/test-pro-requin.mjs, corrections dans strategy.js). Cotes souvent estimées
+// (le bookmaker ne les publie pas dans nos données) : la mise est fixe, 1 % de la bankroll, sans critère de Kelly.
+export const REQUIN_MARKETS = ['1X', 'X2', 'H_O0.5', 'A_O0.5', 'H_O1.5', 'A_O1.5', 'O1.5', 'U3.5', 'U4.5', 'H_U2.5', 'A_U2.5', 'H_U3.5', 'A_U3.5', 'WH_H', 'WH_A', 'DNB1', 'DNB2', '1', '2'];
+export const REQUIN_P = [0.78, 0.93];   // chance de chaque sélection (cote ~1,10 à ~1,35)
+export const REQUIN_LEGS = [3, 5];
+export const REQUIN_MIN_TOTAL = 0.40;   // chance que tout le coupon passe
+export const REQUIN_STAKE = 0.01;       // 1 % de la bankroll
+export const REQUIN_PER_DAY = 3;
+const FAV_SIDE = { '1X': 'H', X2: 'A', 'H_O0.5': 'H', 'A_O0.5': 'A', 'H_O1.5': 'H', 'A_O1.5': 'A', WH_H: 'H', WH_A: 'A', DNB1: 'H', DNB2: 'A', '1': 'H', '2': 'A' };
+
+/** Sélections du mode Requin (une par match, la plus probable), championnats fiables, 45 min à 48 h. c = candidat de picks.candidates() */
+export function requinLegs(cands, now = Date.now(), ahead = ROBOT_AHEAD) {
+  const best = new Map();
+  for (const c of cands) {
+    const f = c.fixture, id = c.market?.id, p = c.market?.p;
+    if (!f || c.pred?.sport || !REQUIN_MARKETS.includes(id) || !SAFE_LEAGUES.has(c.league)) continue;
+    if (!(f.date > now + ROBOT_LEAD && f.date <= now + ahead) || !(p >= REQUIN_P[0] && p <= REQUIN_P[1])) continue;
+    // cote du cote du favori seulement (« le favori marque », « double chance du favori »...) : jamais l'outsider
+    const fin = c.pred?.final || {}, favH = (fin.h ?? 0) >= (fin.a ?? 0);
+    if (FAV_SIDE[id] && FAV_SIDE[id] !== (favH ? 'H' : 'A')) continue;
+    const leg = { key: c.key, league: c.league, home: f.home, away: f.away, date: f.date, marketId: id, label: c.market.label,
+      p: Math.round(p * 1000) / 1000, odds: r2(c.odds), ...(c.estimated ? { estimated: true } : {}), ...(c.strat?.length ? { why: c.strat.join(' · ') } : {}) };
+    const cur = best.get(c.key);
+    if (!cur || leg.p > cur.p) best.set(c.key, leg);
+  }
+  return [...best.values()].sort((a, b) => b.p - a.p);
+}
+
+/** Coupon Requin : 3 à 5 sélections de matchs et championnats variés, tant que la chance totale reste >= 40 %. null sinon. */
+export function requinCoupon(legs) {
+  const pick = [], lgs = new Map();
+  let p = 1;
+  for (const l of legs) {
+    if (pick.length >= REQUIN_LEGS[1]) break;
+    if ((lgs.get(l.league) || 0) >= 2) continue; // 2 sélections au plus par championnat
+    if (p * l.p < REQUIN_MIN_TOTAL) break;
+    pick.push(l); p *= l.p; lgs.set(l.league, (lgs.get(l.league) || 0) + 1);
+  }
+  if (pick.length < REQUIN_LEGS[0]) return null;
+  const odds = r2(pick.reduce((x, l) => x * l.odds, 1));
+  return { legs: [...pick].sort((a, b) => a.date - b.date), odds, p: Math.round(p * 1000) / 1000, estimated: pick.some(l => l.estimated) };
+}
+
 export const ROBOT_RULES = [
   'Victoire des gros favoris seulement (75 % de chances ou plus d\'après le marché), championnats fiables',
   'Pari seulement si BotBet voit un avantage : chance × cote ≥ 1,01',
   'Simple ou combiné de 2, jamais de nul, d\'outsider ni de score exact',
   'Mise : quart de Kelly, 2 % de la bankroll au plus, 5 % en jeu en même temps au plus',
+  '🦈 Mode Requin : 1 coupon de 3 à 5 petites cotes (favori marque, double chance, moins de buts, gagne une mi-temps…), 78 à 93 % chacune, 40 %+ en tout, mise 1 %, 3 par jour au plus',
   '-10 % dans la journée : pause jusqu\'au lendemain · -25 % depuis le sommet : mises divisées par 2',
 ];
 
@@ -110,7 +155,7 @@ export const ROBOT_EVERY = 150 * 60000; // un passage toutes les 2 h 30 au plus 
 
 /** Un passage du robot : ajoute 0, 1 ou 2 coupons à l'historique et note la décision. Renvoie les coupons ajoutés.
  * cands : candidats de picks.candidates() ou sélections déjà filtrées par robotLegs(). */
-export function robotCycle(hist, cands, now = Date.now()) {
+export function robotCycle(hist, cands, now = Date.now(), requin = []) {
   hist.start ||= ROBOT_START; hist.coupons ||= []; hist.log ||= [];
   const note = (msg) => { hist.log.push({ t: now, msg }); if (hist.log.length > 60) hist.log.splice(0, hist.log.length - 60); };
   const st = robotState(hist, now);
@@ -118,8 +163,8 @@ export function robotCycle(hist, cands, now = Date.now()) {
   if (st.todayCount >= ROBOT_MAX_PER_DAY) { note(`Déjà ${st.todayCount} coupons aujourd'hui : maximum atteint.`); return []; }
   const used = new Set(hist.coupons.filter(c => c.status === 'pending').flatMap(c => c.legs.map(l => l.key)));
   let legs = (cands.length && cands[0].fixture ? robotLegs(cands, now) : cands).filter(l => !used.has(l.key));
-  if (!legs.length) { note('Aucun pari : pas de gros favori avec un avantage dans les 48 heures. Je garde l\'argent.'); return []; }
-  const added = [];
+  const added = [], why = [];
+  if (!legs.length) why.push('pas de gros favori avec un avantage');
   while (legs.length && added.length < ROBOT_MAX_PER_CYCLE && st.todayCount + added.length < ROBOT_MAX_PER_DAY) {
     // combiné de 2 si les deux sélections ont un avantage et que le combiné garde 60 %+ de chances, sinon simple
     const a = legs[0], b = legs.find(l => l !== a);
@@ -127,7 +172,7 @@ export function robotCycle(hist, cands, now = Date.now()) {
     if (ROBOT_MAX_LEGS >= 2 && b && a.p * b.p >= 0.6) pick = [a, b];
     const odds = r2(pick.reduce((x, l) => x * l.odds, 1)), p = pick.reduce((x, l) => x * l.p, 1);
     const stake = robotStake(p, odds, st);
-    if (!stake) { if (!added.length) note(`Aucun pari : avantage trop petit pour la bankroll (${Math.round((p * odds - 1) * 1000) / 10} %).`); break; }
+    if (!stake) { why.push(`avantage trop petit (${Math.round((p * odds - 1) * 1000) / 10} %)`); break; }
     const c = { id: `R${now.toString(36)}${added.length}`, t: now, legs: [...pick].sort((x, y) => x.date - y.date), odds, p: Math.round(p * 1000) / 1000,
       ev: Math.round((p * odds - 1) * 1000) / 1000, stake, status: 'pending' };
     hist.coupons.push(c); added.push(c);
@@ -135,7 +180,22 @@ export function robotCycle(hist, cands, now = Date.now()) {
     const keys = new Set(pick.map(l => l.key));
     legs = legs.filter(l => !keys.has(l.key));
   }
-  if (added.length) note(`${added.length} coupon${added.length > 1 ? 's' : ''} : ` + added.map(c => `${c.legs.length === 1 ? 'simple' : 'combiné de 2'} @${c.odds}, mise ${c.stake} F`).join(' ; '));
+  // 🦈 mode Requin : 1 coupon de petites cotes par passage
+  const today = dayOf(now), rqToday = hist.coupons.filter(c => c.mode === 'requin' && dayOf(c.t) === today).length;
+  const usedNow = new Set([...used, ...added.flatMap(c => c.legs.map(l => l.key))]);
+  const rq = requin.length && rqToday < REQUIN_PER_DAY && st.todayCount + added.length < ROBOT_MAX_PER_DAY ? requinCoupon(requin.filter(l => !usedNow.has(l.key))) : null;
+  if (rq) {
+    let stake = Math.floor(REQUIN_STAKE * st.balance / 50) * 50;
+    if (st.drawdown >= ROBOT_DD_HALF) stake = Math.floor(stake / 100) * 50;
+    stake = Math.min(stake, Math.floor((ROBOT_MAX_EXPOSURE * st.balance - st.inPlay) / 50) * 50);
+    if (stake >= ROBOT_MIN_STAKE) {
+      const c = { id: `Q${now.toString(36)}`, t: now, mode: 'requin', ...rq, ev: Math.round((rq.p * rq.odds - 1) * 1000) / 1000, stake, status: 'pending' };
+      hist.coupons.push(c); added.push(c); st.inPlay += stake;
+    } else why.push('trop d\'argent déjà en jeu pour le mode Requin');
+  } else if (requin.length && rqToday >= REQUIN_PER_DAY) why.push(`déjà ${REQUIN_PER_DAY} coupons Requin aujourd'hui`);
+  else if (requin.length || !legs.length) why.push('pas assez de petites cotes sûres pour un coupon Requin');
+  if (added.length) note(`${added.length} coupon${added.length > 1 ? 's' : ''} : ` + added.map(c => `${c.mode === 'requin' ? `🦈 Requin de ${c.legs.length}` : c.legs.length === 1 ? 'simple' : 'combiné de 2'} @${c.odds}, mise ${c.stake} F`).join(' ; '));
+  else note(`Aucun pari : ${why.join(', ') || 'rien de bon'} dans les 48 heures. Je garde l'argent.`);
   return added;
 }
 

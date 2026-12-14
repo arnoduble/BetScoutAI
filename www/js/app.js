@@ -24,7 +24,8 @@ import { setAntiDraw } from './strategy.js';
 import { specialKind, cornerProb, saferCornerLine, findScorer, verdict } from './special.js';
 import { matchLeg } from './recoupon.js';
 import { journalSnapshot } from './journal.js';
-import { robotLegs, robotState, robotProfit, ROBOT_RULES, ROBOT_START } from './robot.js';
+import { robotLegs, robotState, robotProfit, ROBOT_RULES, ROBOT_START, requinLegs, requinCoupon } from './robot.js';
+import { legMarket, oddsVerdict } from './cotes.js';
 import { buildGrille, buildWeekendGrille, buildFixedGrille, grilleStats, GR_DRAW_MIN } from './grille.js';
 import { bestEvents, EVENT_FAMS, shotModel, expectedShots, SHOT_LEAGUES } from './event.js';
 import * as PREM from './premium.js';
@@ -1982,7 +1983,7 @@ function selRow(c, showEv = false) {
 }
 
 // ---------- ASSISTANT IA (gratuit, sans Internet ni cle) ----------
-const CHAT_SUGGEST = ['Fais-moi un coupon', 'Les paris les plus sûrs aujourd\'hui', 'Crée-moi un coupon de 20 matchs en 1N2', 'Combiné de 10 en mixte', 'Coupon cote 3 demain', 'Matchs pièges', 'Comment utiliser l\'appli ?', 'Les nuls probables', 'La grille IA 12', 'Le tipster du jour', 'BTTS ce week-end'];
+const CHAT_SUGGEST = ['Fais-moi un coupon', 'Coupon Requin (petites cotes)', 'Les paris les plus sûrs aujourd\'hui', 'Crée-moi un coupon de 20 matchs en 1N2', 'Combiné de 10 en mixte', 'Coupon cote 3 demain', 'Matchs pièges', 'Comment utiliser l\'appli ?', 'Les nuls probables', 'La grille IA 12', 'Le tipster du jour', 'BTTS ce week-end'];
 const SPORT_NAME = { foot: 'football', hockey: 'hockey', basket: 'basket', tennis: 'tennis', mixte: 'tous les sports' };
 // ---- synthese vocale : module natif sur Android (la WebView ne parle pas), voix du navigateur sur iPhone / web
 const voiceOn = () => { try { return localStorage.getItem('bs_voice') !== '0'; } catch { return true; } };
@@ -2439,6 +2440,8 @@ function claudeContext(all) {
     const probs = p.d != null ? `1 ${pct(p.h)} / N ${pct(p.d)} / 2 ${pct(p.a)}` : e.pred.ml ? `${pct(e.pred.ml.h)} / ${pct(e.pred.ml.a)}` : '';
     return `- ${f.home} - ${f.away} (${lg(e.league)}, ${when(f.date)}) : ${probs}${o.h ? `, cotes ${fmtOdds(o.h)}${o.d ? ' / ' + fmtOdds(o.d) : ''} / ${fmtOdds(o.a)}` : ''}${p.d >= 0.28 ? ', nul probable' : ''}${e.trap ? ', MATCH PIÈGE : ' + e.trap.reasons[0] : ''}${abs}`;
   }).join('\n'));
+  try { const rq = requinLegs(candidates(soon), now, 3 * DAY).slice(0, 12);
+    if (rq.length) lines.push('Petites cotes calibrées (mode Requin, 48 482 matchs testés ; « joue à » = cote minimum à exiger chez le bookmaker, en dessous c\'est une cote piège) :\n' + rq.map(l => `- ${l.home} - ${l.away} (${lg(l.league)}, ${when(l.date)}) : ${l.label}, ${pct(l.p)}, cote juste ${fmtOdds(1 / l.p)}, joue à ${fmtOdds(1.03 / l.p)} ou plus`).join('\n')); } catch { /* */ }
   const sc = topScorers(soon, 12, 'd');
   if (sc.length) lines.push('Joueurs les plus probables (chances de marquer / de faire une passe décisive / d\'être décisif) :\n' + sc.map(x => `- ${x.name} (${x.team}, ${x.f.home} - ${x.f.away}) : but ${pct(x.p)}, passe ${pct(x.pa)}, décisif ${pct(x.pd)}`).join('\n'));
   lines.push("Rubriques de l'appli : Matchs (fiches détaillées), Top IA (Créer mon coupon avec sous-coupons, 1N2, Buteurs, Tipster, C10, BTTS, Pièges, Coupons IA, Synthèse, Montante, MyCombi, Plus sûrs, Value), Analyse, Coupon (copier pour Betclic), Suivi, Réglages. BetBot sait aussi faire : « fais-moi un coupon », « coupon cote 10 », « combiné de 20 en 1N2 », « qui va marquer ? », « matchs pièges ».");
@@ -2647,12 +2650,34 @@ async function chatRecoupon(legs) {
   if (rest.length) h += `<div style="margin-top:12px">` + await chatRecouponBase(rest) + `</div>`;
   return h;
 }
+// 🔎 Detecteur de cotes trompeuses : chaque cote du coupon comparee a la vraie chance calculee par BotBet
+const OV = { value: ['💰', 'Cote généreuse', 'le bookmaker paie plus que la vraie chance'], fair: ['✅', 'Cote juste', 'marge normale du bookmaker'], trap: ['⚠️', 'Cote piège', 'il paie trop peu pour le risque'] };
+function oddsReadingHtml(legs, all) {
+  const rows = [], read = [];
+  for (const l of legs) {
+    const e = matchLeg(l, all), lm = e && legMarket(l, e.pred, e.fixture.odds || {}, e.league);
+    const head = `<b>${esc(l.home)} - ${esc(l.away)}</b><br><span class="small">Ton pari : ${esc([l.market, l.pick].filter(Boolean).join(' : '))}${l.odds ? ' @ <b>' + fmtOdds(l.odds) + '</b>' : ''}</span>`;
+    if (!e) { rows.push(`${head}<div class="small muted">🔍 Match introuvable (déjà joué, championnat non suivi ou nom différent).</div>`); continue; }
+    if (!lm) { rows.push(`${head}<div class="small muted">Je ne sais pas encore lire ce type de pari.</div>`); continue; }
+    const v = oddsVerdict(lm.p, l.odds);
+    if (v.k) read.push({ p: lm.p, odds: l.odds, k: v.k });
+    rows.push(`${head}<div class="small">🤖 ${esc(lm.label)} : <b>${pct(lm.p)}</b>${lm.why ? ` <span style="color:var(--accent)">(${esc(lm.why)})</span>` : ''} · cote juste ${fmtOdds(v.fair)} · <b>joue à ${fmtOdds(v.min)} ou plus</b>${v.k ? `<br>${OV[v.k][0]} <b>${OV[v.k][1]}</b> : ${OV[v.k][2]}` : ''}</div>`);
+  }
+  if (!rows.length) return '';
+  let h = `🔎 <b>Lecture des cotes de ton coupon</b> : la cote du bookmaker comparée à la vraie chance calculée par BotBet.<div class="card chat-card">${rows.map(x => `<div style="margin:6px 0">${x}</div>`).join('')}</div>`;
+  if (read.length) {
+    const p = read.reduce((a, x) => a * x.p, 1), ret = read.reduce((a, x) => a * x.p * x.odds, 1), traps = read.filter(x => x.k === 'trap').length;
+    h += `<div class="small">📊 Sur les ${read.length} pari${read.length > 1 ? 's' : ''} lus : chance que tout passe <b>${p >= 0.001 ? pct(p, 1) : '1 sur ' + Math.round(1 / p).toLocaleString('fr-FR')}</b> · pour 1 000 F misés, tu récupères en moyenne <b>${money(Math.round(1000 * ret))}</b>${traps ? ` · <b>${traps} cote${traps > 1 ? 's' : ''} piège${traps > 1 ? 's' : ''}</b> à retirer` : ''}.</div>`;
+    if (read.length >= 8) h += `<div class="small muted">Plus le coupon est long, plus la marge du bookmaker s'additionne : garde 2 à 5 sélections.</div>`;
+  }
+  return h + '<div style="margin-top:12px"></div>';
+}
 async function chatRecouponBase(legs) {
   const top = await ensureTop(chatProgress, 'foot'), now = Date.now() + 5 * 60000;
   const all = top.entries.filter(e => e.fixture.date > now && !e.pred.sport);
   const r = rebuildCoupon(legs, all);
   const name = (l) => `${esc(l.home)} - ${esc(l.away)}`;
-  let h = `🔁 <b>J'ai analysé ton coupon de ${legs.length} match${legs.length > 1 ? 's' : ''}.</b> Pour chaque match, je garde le pari le plus probable entre double chance, les deux marquent et plus/moins de buts, avec une cote d'au moins ${fmtOdds(RECOUPON_MIN_ODDS)}.`;
+  let h = oddsReadingHtml(legs, all) + `🔁 <b>J'ai analysé ton coupon de ${legs.length} match${legs.length > 1 ? 's' : ''}.</b> Pour chaque match, je garde le pari le plus probable entre double chance, les deux marquent et plus/moins de buts, avec une cote d'au moins ${fmtOdds(RECOUPON_MIN_ODDS)}.`;
   if (r.kept.length) {
     h += `<div class="card chat-card">` + r.kept.map(k => `<div class="small" style="margin:4px 0"><b>${name(k.leg)}</b><br>${k.leg.pick ? `Ton choix : ${esc(k.leg.pick)}${k.origP != null ? ` (${pct(k.origP)})` : ''} → ` : ''}<b>${esc(k.cand.market.label)}</b> · ${pct(k.cand.market.p)} · cote ${k.cand.estimated ? '~' : ''}${fmtOdds(k.cand.odds)}</div>`).join('') + `</div>`;
     h += `🎫 <b>Nouveau combiné de ${r.kept.length} sélection${r.kept.length > 1 ? 's' : ''}</b> · cote ${r.kept.some(k => k.cand.estimated) ? '~' : ''}<b>${fmtOdds(r.odds)}</b> · chance de passer <b>${r.p >= 0.001 ? pct(r.p, 1) : '1 sur ' + Math.round(1 / r.p).toLocaleString('fr-FR')}</b>`
@@ -2670,6 +2695,7 @@ async function chatAnswer(text) {
   text = text.replace(/r[ée]publique(?=\s*(des\s+)?match)/gi, 'rubrique');
   if (/p[eè]re de famille|coupon du jour/i.test(text)) return chatPdf();
   if (/\brobot\b|bankroll (du |de l.)?(robot|assistant|ia)/i.test(text)) return chatRobot();
+  if (/requin|petites? cotes|cotes? basses?|type fifi/i.test(text) && !parseCouponText(text)) return chatRequin(text);
   if (/bilan de l.?ia|journal des pronos|fiabilit[ée] de l.?ia|taux de r[ée]ussite de l.?ia/i.test(text)) return '📊 Le bilan de mes pronostics, enregistrés avant chaque match et comparés aux vrais résultats : <a href="#/bilan">ouvrir le bilan</a>.';
   if (/d[eé]saccord|pas d.accord avec (le )?bookmaker|ia contre (le )?bookmaker/i.test(text)) return '⚖️ Les matchs où l\'IA et le bookmaker ne sont pas d\'accord, avec le bilan de qui a raison : <a href="#/desaccord">ouvrir la rubrique</a>.';
   if (/double chance ou (pas de )?nul|pas de nul ou double chance|r[eè]gle (dc|double chance|12)|1x ou 12|12 ou 1x/i.test(text)) return '🧭 Pour chaque match, je choisis entre la double chance du favori et « pas de nul » selon notre étude sur 24 373 matchs : <a href="#/regle">ouvrir la rubrique</a>.';
@@ -3495,6 +3521,7 @@ async function chatPdf() {
 // Appels de la tache automatique du site (scripts/pdf-coupon.mjs, navigateur sans ecran)
 // 🤖 Robot : selections acceptees (la tache du site decide et enregistre, www/js/robot.js)
 window.__robotLegs = async (now) => { await healthReady; const top = await ensureTop(null, 'foot'); return robotLegs(candidates(top.entries), now ?? Date.now()); };
+window.__robotRequin = async (now) => { await healthReady; const top = await ensureTop(null, 'foot'); return requinLegs(candidates(top.entries), now ?? Date.now()); };
 window.__pdfBuild = async (now) => { await healthReady; const top = await ensureTop(null, 'foot'); return buildPdfCoupon(top.entries, now ?? Date.now()); };
 window.__pdfSettle = async (sels, apiRes = []) => {
   // 1) resultats officiels fournis par la tache (API-Football) ; 2) le reste par ESPN / football-data
@@ -4180,9 +4207,10 @@ const robotKind = (c) => c.legs.length === 1 ? 'Simple' : `Combiné de ${c.legs.
 function robotCouponCard(c) {
   const st = c.status || 'pending', [ico, lab] = PDF_ST[st] || PDF_ST.pending, pr = robotProfit(c);
   const res = st === 'won' ? `<b style="color:var(--accent)">+${money(pr)}</b>` : st === 'lost' ? `<b style="color:var(--red)">${money(pr)}</b>` : st === 'void' ? 'remboursé' : `gain possible ${money(Math.round(c.stake * c.odds))}`;
-  return `<div class="card"><div class="row" style="justify-content:space-between"><b>${ROBOT} ${robotKind(c)} · cote ${fmtOdds(c.odds)}</b><span>${ico} ${lab}</span></div>
+  const rq = c.mode === 'requin';
+  return `<div class="card"><div class="row" style="justify-content:space-between"><b>${rq ? '🦈 Requin de ' + c.legs.length : ROBOT + ' ' + robotKind(c)} · cote ${c.estimated ? '~' : ''}${fmtOdds(c.odds)}</b><span>${ico} ${lab}</span></div>
     <div class="small muted">${esc(dayLabel(c.t))} ${tFmt.format(new Date(c.t))} · mise <b>${money(c.stake)}</b> · ${res}</div>
-    <div class="small muted">Chance BotBet ${pct(c.p)} · avantage ${c.ev >= 0 ? '+' : ''}${(c.ev * 100).toFixed(1)} %</div>
+    <div class="small muted">Chance BotBet ${pct(c.p)}${rq ? (c.estimated ? ' · ~ = cote estimée, vérifie-la chez ton bookmaker' : '') : ` · avantage ${c.ev >= 0 ? '+' : ''}${(c.ev * 100).toFixed(1)} %`}</div>
     ${c.legs.map(pdfLegRow).join('')}</div>`;
 }
 function robotSummaryHtml(h) {
@@ -4213,6 +4241,21 @@ async function viewRobotSuivi(box) {
     + (list.length ? list.map(robotCouponCard).join('') : `<div class="empty"><div class="big">${ROBOT}</div><p>${tab === 'pending' ? 'Aucun coupon du Robot en cours.' : 'Aucun coupon ici pour le moment.'}</p><p class="small">Le Robot passe toutes les 3 h. Il ne joue que s'il trouve un avantage.</p></div>`);
   box.querySelectorAll('[data-rst]').forEach(b => b.onclick = () => { state.robotTab = b.dataset.rst; viewRobotSuivi(box); });
   try { localStorage.setItem('bs_robot_seen', String(Math.max(0, ...cs.map(c => c.t)))); } catch { /* */ }
+}
+/** 🦈 Coupon Requin : 3 a 5 petites cotes calibrees, avec la cote minimum a exiger chez le bookmaker */
+async function chatRequin(text) {
+  const q = norm(text), per = periodRange(q), now = Date.now();
+  const top = await ensureTop(chatProgress, 'foot');
+  const ahead = per ? Math.max(3600000, per.to - now) : 48 * 3600000;
+  const legs = requinLegs(candidates(top.entries.filter(e => !per || e.fixture.date >= per.from)), now, ahead);
+  const c = requinCoupon(legs), when = per ? per.label : 'dans les 48 heures';
+  if (!c) return `🦈 Pas assez de petites cotes sûres ${esc(when)} pour un coupon Requin (il en faut 3, entre 78 et 93 % chacune, dans les championnats fiables). Essaie « coupon Requin cette semaine ».`;
+  const rows = c.legs.map(l => { const lg = leagueByCode(l.league) || { flag: '⚽' };
+    return `<div class="sel"><div class="grow" style="min-width:0"><div class="small muted ellipsis">${lg.flag} ${esc(short(l.home))} - ${esc(short(l.away))} · ${esc(dayLabel(l.date))} ${tFmt.format(new Date(l.date))}</div><div class="ellipsis"><b>${esc(l.label)}</b></div>${l.why ? `<div class="small" style="color:var(--accent)">🧠 ${esc(l.why)}</div>` : ''}<div class="small">🎯 joue à <b>${fmtOdds(1.03 / l.p)} ou plus</b> (cote juste ${fmtOdds(1 / l.p)})</div></div><div style="text-align:right;flex:none"><span class="odd">${l.estimated ? '~' : ''}${fmtOdds(l.odds)}</span><div class="small muted">${pct(l.p)}</div></div></div>`; }).join('');
+  return `🦈 <b>Coupon Requin ${esc(when)}</b> : ${c.legs.length} petites cotes calibrées sur 48 482 matchs, cote ${c.estimated ? '~' : ''}<b>${fmtOdds(c.odds)}</b>, chance que tout passe <b>${pct(c.p)}</b>.<div class="card chat-card">${rows}</div>`
+    + `<div class="small">👉 Règle d'or : pour chaque sélection, ne la joue que si la cote de ton bookmaker est <b>au moins égale à la cote indiquée</b>. En dessous, c'est une cote piège : retire-la.</div>`
+    + `<div class="small muted" style="margin-top:4px">~ = cote estimée par BotBet. Jamais plus de 5 sélections : au-delà, la marge du bookmaker mange le gain. Mise seulement ce que tu peux perdre.</div>`
+    + chatPicksHtml(c.legs.map(l => { const e = top.entries.find(x => x.key === l.key); return e && { key: e.key, league: e.league, fixture: e.fixture, pred: e.pred, market: { id: l.marketId, label: l.label, p: l.p }, odds: l.odds, estimated: !!l.estimated }; }).filter(Boolean), 'Mettre ce coupon dans mon coupon');
 }
 /** Reponse du chat sur le Robot */
 async function chatRobot() {
