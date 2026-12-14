@@ -1,0 +1,10 @@
+{
+ "coupons": [],
+ "log": [
+  {
+   "t": 1797231131913,
+   "msg": "Aucun pari : pas de gros favori avec un avantage dans les 48 heures. Je garde l'argent."
+  }
+ ],
+ "start": 100000
+}
