@@ -18,8 +18,9 @@ import { settleLeg } from '../www/js/mycombi.js';
 import { settleEvent } from '../www/js/event.js';
 import { sameClub } from '../www/js/euro.js';
 import { buildWeekendGrille, addGrilleIfDue, settleGrille } from '../www/js/grille.js';
+import { robotCycle, robotSettle, robotDue, robotState } from '../www/js/robot.js';
 
-const [siteDir = 'site', histFile = 'pdf-history.json', weFile = 'weekend-history.json', jFile = 'journal.json', grFile = ''] = process.argv.slice(2);
+const [siteDir = 'site', histFile = 'pdf-history.json', weFile = 'weekend-history.json', jFile = 'journal.json', grFile = '', robotFile = ''] = process.argv.slice(2);
 const CHROME = process.env.CHROME_PATH || '/usr/bin/google-chrome';
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.csv': 'text/csv', '.jpg': 'image/jpeg', '.png': 'image/png', '.webmanifest': 'application/manifest+json', '.svg': 'image/svg+xml' };
 
@@ -27,8 +28,10 @@ const history = fs.existsSync(histFile) ? JSON.parse(fs.readFileSync(histFile, '
 const weHistory = fs.existsSync(weFile) ? JSON.parse(fs.readFileSync(weFile, 'utf8')) : [];
 const grHistory = grFile && fs.existsSync(grFile) ? JSON.parse(fs.readFileSync(grFile, 'utf8')) : [];
 const journal = fs.existsSync(jFile) ? JSON.parse(fs.readFileSync(jFile, 'utf8')) : [];
+// 🤖 robot : bankroll virtuelle de 100 000 F, un passage toutes les 3 h (www/js/robot.js)
+const robot = robotFile && fs.existsSync(robotFile) ? JSON.parse(fs.readFileSync(robotFile, 'utf8')) : { coupons: [], log: [] };
 const now = Number(process.env.PDF_NOW) || Date.now(); // PDF_NOW : tests uniquement
-const allCoupons = () => [...history.filter(c => !c.none), ...weHistory.flatMap(h => h.coupons).filter(c => !c.none)];
+const allCoupons = () => [...history.filter(c => !c.none), ...weHistory.flatMap(h => h.coupons).filter(c => !c.none), ...(robotFile ? robot.coupons : [])];
 const due = (l) => !l.status && now - l.date > 110 * 60000;
 const grDue = grHistory.filter(g => !g.none).flatMap(g => g.legs).filter(l => !Array.isArray(l.s) && now - l.date > 110 * 60000 && now - l.date < 10 * 86400000);
 const needSettle = allCoupons().some(c => c.legs.some(due)) || grDue.length > 0;
@@ -124,6 +127,7 @@ try {
     console.log(`API-Football : ${apiRes.length} résultat(s) lus.`);
     const done = await page.evaluate(([s, res]) => window.__pdfSettle(s, res), [legs.map(l => ({ league: l.league, home: l.home, away: l.away, date: l.date, marketId: l.marketId })), apiRes]);
     done.forEach((d, i) => { if (d.status) { legs[i].status = d.status; legs[i].score = d.score; changed = true; } });
+    if (robotFile && robotSettle(robot, now)) changed = true; // avant le statut commun : date et gain du reglement
     for (const c of allCoupons()) { const st = couponStatus(c); if (st !== c.status) { c.status = st; changed = true; } }
     // Grille IA 12 : score final de chaque match, puis bilan de la grille
     if (grDue.length) {
@@ -174,10 +178,20 @@ try {
       console.log(`Grille IA 12 du ${g.weekend} : ` + (g.none ? 'aucune' : g.legs.map(l => `${l.home}-${l.away} ${l.pick}`).join(' | ') + ` (${g.draws} nuls, ${g.wins} victoires)`));
     }
   }
+  if (robotFile && robotDue(robot, now)) {
+    const legs = await page.evaluate((t) => window.__robotLegs?.(t), now);
+    if (Array.isArray(legs)) {
+      const added = robotCycle(robot, legs, now);
+      changed = true;
+      const st = robotState(robot, now);
+      console.log(`Robot : ${robot.log.at(-1).msg} | bankroll ${st.balance} F, en jeu ${st.inPlay} F, ${legs.length} sélection(s) possible(s).`);
+      added.forEach(c => console.log('  ' + c.legs.map(l => `${l.home}-${l.away} ${l.label} @${l.odds} (juste ${Math.round(l.fair * 100)} %, BotBet ${Math.round(l.p * 100)} %)`).join(' + ') + ` -> @${c.odds}, mise ${c.stake} F`));
+    }
+  }
 } finally {
   await browser.close();
   server.close();
 }
-if (changed) { fs.writeFileSync(histFile, JSON.stringify(history, null, 1)); fs.writeFileSync(weFile, JSON.stringify(weHistory, null, 1)); fs.writeFileSync(jFile, JSON.stringify(journal)); if (grFile) fs.writeFileSync(grFile, JSON.stringify(grHistory, null, 1)); }
+if (changed) { fs.writeFileSync(histFile, JSON.stringify(history, null, 1)); fs.writeFileSync(weFile, JSON.stringify(weHistory, null, 1)); fs.writeFileSync(jFile, JSON.stringify(journal)); if (grFile) fs.writeFileSync(grFile, JSON.stringify(grHistory, null, 1)); if (robotFile) fs.writeFileSync(robotFile, JSON.stringify(robot, null, 1)); }
 fs.writeFileSync(path.join(path.dirname(jFile), 'journal-stats.json'), JSON.stringify(journalStats(journal)));
 console.log(changed ? 'Historique mis à jour.' : 'Historique inchangé.');

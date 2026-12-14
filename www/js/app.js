@@ -24,6 +24,7 @@ import { setAntiDraw } from './strategy.js';
 import { specialKind, cornerProb, saferCornerLine, findScorer, verdict } from './special.js';
 import { matchLeg } from './recoupon.js';
 import { journalSnapshot } from './journal.js';
+import { robotLegs, robotState, robotProfit, ROBOT_RULES, ROBOT_START } from './robot.js';
 import { buildGrille, buildWeekendGrille, buildFixedGrille, grilleStats, GR_DRAW_MIN } from './grille.js';
 import { bestEvents, EVENT_FAMS, shotModel, expectedShots, SHOT_LEAGUES } from './event.js';
 import * as PREM from './premium.js';
@@ -2175,6 +2176,7 @@ function viewChat() {
     }
   }
   try { localStorage.setItem('bs_chat_seen', String(Date.now())); } catch { /* */ }
+  if (!state.robotAnnounced) { state.robotAnnounced = true; setTimeout(() => announceRobot().catch(() => {}), 1500); }
   $view.innerHTML = `<div class="chat-head row" style="gap:10px">${BOT_AVATAR}<div class="grow" style="min-width:0"><b>${ASSISTANT_NAME}</b><div class="small muted" id="bot-status">Ton assistant pronostics</div></div><button class="btn sm secondary" id="chat-voice" aria-label="Voix">${voiceOn() ? '🔊 Voix' : '🔇 Muet'}</button><button class="btn sm secondary" id="chat-clear">Effacer</button></div>
     <div id="chat-log" class="chat-log">${state.chat.map(chatBubble).join('')}</div>
     <div class="chat-bar"><div class="chips scroll" id="chat-sug">${CHAT_SUGGEST.map(t => `<button class="chip" data-sug="${esc(t)}">${esc(t)}</button>`).join('')}</div>
@@ -2421,11 +2423,16 @@ function claudeContext(all) {
   if (userName()) lines.push(`Prénom du parieur : ${userName()}.`);
   const pend = store.bets.filter(b => b.status === 'pending').length;
   lines.push(`Paris en cours dans son Suivi : ${pend}. Sélections dans son coupon : ${store.coupon.length}.`);
+  if (state.robot?.h) { const rs = robotState(state.robot.h), rl = (state.robot.h.log || []).at(-1);
+    lines.push(`Robot BotBet (bankroll virtuelle gérée seule toutes les 3 h, gros favoris 75 %+ avec avantage seulement) : ${Math.round(rs.balance)} F (départ ${rs.start} F), ${rs.pending} coupon(s) en cours, ${rs.won} gagné(s), ${rs.lost} perdu(s).${rl ? ' Dernière décision : ' + rl.msg : ''}`); }
   const cands = candidates(soon);
   const safe = safest(cands, 0.75).slice(0, 12);
   if (safe.length) lines.push('Paris les plus sûrs (3 prochains jours) :\n' + safe.map(c => `- ${c.fixture.home} - ${c.fixture.away} (${lg(c.league)}, ${when(c.fixture.date)}) : ${c.market.label}, ${pct(c.market.p)} de chances, cote ${c.estimated ? 'estimée ~' : ''}${fmtOdds(c.odds)}`).join('\n'));
-  const m = soon.filter(e => e.pred.final?.d != null || e.pred.final).slice().sort((a, b) => a.fixture.date - b.fixture.date).slice(0, 45);
-  if (m.length) lines.push('Matchs à venir (probabilités IA 1 / N / 2, cotes bookmaker) :\n' + m.map(e => {
+  // tous les matchs analyses : ceux de la periode demandee, sinon les 72 prochaines heures (format compact, 150 au plus)
+  const win = state.ctxRange || { from: now, to: now + 3 * DAY };
+  const m = (all || state.topBySport?.foot?.entries || state.top?.entries || []).filter(e => e.fixture.date > now && e.fixture.date >= win.from && e.fixture.date < win.to && (e.pred.final?.d != null || e.pred.final))
+    .slice().sort((a, b) => a.fixture.date - b.fixture.date).slice(0, 150);
+  if (m.length) lines.push(`Matchs analysés par l'appli (${m.length}${win.label ? ' ' + win.label : ' dans les 72 heures'}, probabilités IA 1 / N / 2, cotes bookmaker) :\n` + m.map(e => {
     const f = e.fixture, p = e.pred.final || {}, o = f.odds || {}, L = state.leagues[e.league];
     const inj = L ? injuriesFor(L, f) : null;
     const abs = inj ? ` ; absents ${f.home} : ${inj.home.filter(x => x.t === 'A').map(x => x.n).slice(0, 4).join(', ') || 'aucun'}, ${f.away} : ${inj.away.filter(x => x.t === 'A').map(x => x.n).slice(0, 4).join(', ') || 'aucun'}` : '';
@@ -2435,7 +2442,7 @@ function claudeContext(all) {
   const sc = topScorers(soon, 12, 'd');
   if (sc.length) lines.push('Joueurs les plus probables (chances de marquer / de faire une passe décisive / d\'être décisif) :\n' + sc.map(x => `- ${x.name} (${x.team}, ${x.f.home} - ${x.f.away}) : but ${pct(x.p)}, passe ${pct(x.pa)}, décisif ${pct(x.pd)}`).join('\n'));
   lines.push("Rubriques de l'appli : Matchs (fiches détaillées), Top IA (Créer mon coupon avec sous-coupons, 1N2, Buteurs, Tipster, C10, BTTS, Pièges, Coupons IA, Synthèse, Montante, MyCombi, Plus sûrs, Value), Analyse, Coupon (copier pour Betclic), Suivi, Réglages. BetBot sait aussi faire : « fais-moi un coupon », « coupon cote 10 », « combiné de 20 en 1N2 », « qui va marquer ? », « matchs pièges ».");
-  return lines.join('\n\n').slice(0, 13500);
+  return lines.join('\n\n').slice(0, 38000);
 }
 async function claudeAnswer(text, all, extra = '') {
   const hist = (state.chat || []).filter(m => !/typing/.test(m.html || '')).slice(-9, -1)
@@ -2662,6 +2669,7 @@ async function chatAnswer(text) {
   // dictee vocale : « République match » -> « rubrique matchs »
   text = text.replace(/r[ée]publique(?=\s*(des\s+)?match)/gi, 'rubrique');
   if (/p[eè]re de famille|coupon du jour/i.test(text)) return chatPdf();
+  if (/\brobot\b|bankroll (du |de l.)?(robot|assistant|ia)/i.test(text)) return chatRobot();
   if (/bilan de l.?ia|journal des pronos|fiabilit[ée] de l.?ia|taux de r[ée]ussite de l.?ia/i.test(text)) return '📊 Le bilan de mes pronostics, enregistrés avant chaque match et comparés aux vrais résultats : <a href="#/bilan">ouvrir le bilan</a>.';
   if (/d[eé]saccord|pas d.accord avec (le )?bookmaker|ia contre (le )?bookmaker/i.test(text)) return '⚖️ Les matchs où l\'IA et le bookmaker ne sont pas d\'accord, avec le bilan de qui a raison : <a href="#/desaccord">ouvrir la rubrique</a>.';
   if (/double chance ou (pas de )?nul|pas de nul ou double chance|r[eè]gle (dc|double chance|12)|1x ou 12|12 ou 1x/i.test(text)) return '🧭 Pour chaque match, je choisis entre la double chance du favori et « pas de nul » selon notre étude sur 24 373 matchs : <a href="#/regle">ouvrir la rubrique</a>.';
@@ -2712,7 +2720,7 @@ async function chatAnswer(text) {
     const nowF = Date.now() + 5 * 60000, fx = top.entries.filter(e => e.fixture.date > nowF);
     const f = findFixture(text, fx.map(e => e.fixture)) || findFixture(text, fx.map(e => e.fixture), { fuzzy: true });
     const extra = f ? 'Match dont parle le parieur (analyse de l\'appli) : ' + plain(chatMatch(fx.find(e => e.fixture === f))) : '';
-    return claudeAnswer(text, fx, extra);
+    state.ctxRange = per; try { return await claudeAnswer(text, fx, extra); } finally { state.ctxRange = null; }
   }
   const now = Date.now() + 5 * 60000;
   const all = top.entries.filter(e => e.fixture.date > now);
@@ -2720,6 +2728,9 @@ async function chatAnswer(text) {
   if (spk) return chatPlayerCoupon(spk, q, all, per, now, Q.n);
   // liste complete des matchs (calculee par l'appli, sans Claude), puis un coupon propose sur ces matchs
   if (/\b(tous|toutes) les (matchs?|affiches|rencontres)\b|\b(la )?liste des? (matchs?|affiches|rencontres)\b|\brubrique matchs?\b|\bquels? (sont les )?matchs? (il y a|ya|de|d|du|ce|cet|aujourd)/.test(q) && !Q.n && !Q.target) return chatList(q, all, per, sp, now);
+  // « les matchs d'aujourd'hui », « matchs de demain », « les matchs des 48 h » : la liste complete analysee par l'appli
+  if (/^(donne|montre|affiche|liste|dis|envoie|je veux|c est quoi)?\s*(moi )?(tous )?(les )?(matchs?|affiches|rencontres) (d aujourd ?hui|du jour|de demain|d apres[- ]demain|de ce soir|ce soir|du week ?end|de ce week ?end|des? (48|72) ?h(eures)?|des? (2|3|deux|trois) (prochains )?jours|de la semaine)\b/.test(q)
+    && !/coupon|combin|ticket|surs?\b|safe|btts|buts|nul|piege/.test(q) && !Q.n && !Q.target) return chatList(q, all, per, sp, now);
   // analyse d'un match cite
   if (Q.intent === 'score') {
     const fx = all.map(e => e.fixture), f = findFixture(text, fx) || findFixture(text, fx, { fuzzy: true });
@@ -3005,7 +3016,7 @@ function chatList(q, all, per, sp, now) {
   const ents = all.filter(e => e.fixture.date >= range.from && e.fixture.date < range.to && (!lgs.length || lgs.includes(e.league))).sort((a, b) => a.fixture.date - b.fixture.date);
   const where = (lgs.length ? lgs.map(c => leagueByCode(c).name).join(', ') + ' ' : '') + range.label;
   if (!ents.length) return `Aucun match ${esc(where)} dans mes données. Essaie « tous les matchs de la semaine » ou ouvre la <a href="#/matchs">rubrique Matchs</a>.`;
-  const MAX = 60, shown = ents.slice(0, MAX), by = {};
+  const MAX = 120, shown = ents.slice(0, MAX), by = {};
   shown.forEach(e => (by[e.league] ||= []).push(e));
   const blocks = Object.entries(by).map(([c, l]) => { const L = leagueByCode(c) || { flag: '⚽', name: c };
     return `<div class="small" style="margin:10px 0 4px"><b>${L.flag || ''} ${esc(L.name)}</b> · ${l.length} match${l.length > 1 ? 's' : ''}</div><div class="card chat-card">${l.map(e => { const fp = e.pred.final;
@@ -3482,6 +3493,8 @@ async function chatPdf() {
   } catch { return `Je n'arrive pas à charger le coupon du jour. Vérifie ta connexion. <a href="#/pdf">Réessayer</a>`; }
 }
 // Appels de la tache automatique du site (scripts/pdf-coupon.mjs, navigateur sans ecran)
+// 🤖 Robot : selections acceptees (la tache du site decide et enregistre, www/js/robot.js)
+window.__robotLegs = async (now) => { await healthReady; const top = await ensureTop(null, 'foot'); return robotLegs(candidates(top.entries), now ?? Date.now()); };
 window.__pdfBuild = async (now) => { await healthReady; const top = await ensureTop(null, 'foot'); return buildPdfCoupon(top.entries, now ?? Date.now()); };
 window.__pdfSettle = async (sels, apiRes = []) => {
   // 1) resultats officiels fournis par la tache (API-Football) ; 2) le reste par ESPN / football-data
@@ -4154,8 +4167,84 @@ function bankrollCard(s, settled) {
       <span class="muted">La gestion de bankroll ne fait pas gagner : elle évite de tout perdre. On ne gagne sur la durée qu'avec des paris dont la cote dépasse la vraie probabilité.</span></div>
     <div class="small" style="margin-top:6px">Capital de départ modifiable dans ⚙️ Réglages.</div></details>`;
 }
+
+// ---------- 🤖 ROBOT : bankroll virtuelle de 100 000 F geree seule par la tache du site (toutes les 3 h) ----------
+async function loadRobot(force = false) {
+  if (!force && state.robot && Date.now() - state.robot.t < 5 * 60000) return state.robot.h;
+  const h = await loadPdfHistory(HIST_PREFIX + 'robot.json');
+  await liveSettleHist(h.coupons || []);
+  state.robot = { t: Date.now(), h };
+  return h;
+}
+const robotKind = (c) => c.legs.length === 1 ? 'Simple' : `Combiné de ${c.legs.length}`;
+function robotCouponCard(c) {
+  const st = c.status || 'pending', [ico, lab] = PDF_ST[st] || PDF_ST.pending, pr = robotProfit(c);
+  const res = st === 'won' ? `<b style="color:var(--accent)">+${money(pr)}</b>` : st === 'lost' ? `<b style="color:var(--red)">${money(pr)}</b>` : st === 'void' ? 'remboursé' : `gain possible ${money(Math.round(c.stake * c.odds))}`;
+  return `<div class="card"><div class="row" style="justify-content:space-between"><b>${ROBOT} ${robotKind(c)} · cote ${fmtOdds(c.odds)}</b><span>${ico} ${lab}</span></div>
+    <div class="small muted">${esc(dayLabel(c.t))} ${tFmt.format(new Date(c.t))} · mise <b>${money(c.stake)}</b> · ${res}</div>
+    <div class="small muted">Chance BotBet ${pct(c.p)} · avantage ${c.ev >= 0 ? '+' : ''}${(c.ev * 100).toFixed(1)} %</div>
+    ${c.legs.map(pdfLegRow).join('')}</div>`;
+}
+function robotSummaryHtml(h) {
+  const st = robotState(h), W = 300, H = 60, pts = st.curve, mn = Math.min(...pts), mx = Math.max(...pts), rg = mx - mn || 1;
+  const path = pts.map((v, i) => `${i ? 'L' : 'M'}${(i / Math.max(1, pts.length - 1) * W).toFixed(1)},${(H - (v - mn) / rg * (H - 6) - 3).toFixed(1)}`).join(' ');
+  const last = (h.log || []).at(-1);
+  return `<div class="center"><span class="balance">${ROBOT} ${money(st.balance)}</span></div>
+    <div class="row suivi-stats"><span>Profit <b style="color:${st.profit >= 0 ? 'var(--accent)' : 'var(--red)'}">${st.profit >= 0 ? '+' : ''}${money(st.profit)}</b></span><span>ROI <b>${st.roi == null ? '-' : pct(st.roi, 1)}</b></span><span>En jeu <b>${money(st.inPlay)}</b></span></div>
+    <div class="card"><b>${ROBOT} Bankroll du Robot</b> <span class="small muted">· virtuelle, gérée seule toutes les 3 h</span>
+      ${pts.length > 2 ? `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:70px;margin-top:8px"><path d="${path}" fill="none" stroke="${st.balance >= st.start ? 'var(--accent)' : 'var(--red)'}" stroke-width="2.5"/></svg>` : ''}
+      <div class="small" style="margin-top:6px">Départ ${money(st.start)} · aujourd'hui <b>${money(st.balance)}</b> · sommet ${money(st.peak)}</div>
+      <div class="small">${st.played} coupon${st.played > 1 ? 's' : ''} terminé${st.played > 1 ? 's' : ''} · ${st.won} gagné${st.won > 1 ? 's' : ''}, ${st.lost} perdu${st.lost > 1 ? 's' : ''}${st.streak > 1 ? ` · série de ${st.streak} 🔥` : ''}</div>
+      ${st.paused ? `<div class="warn small" style="margin-top:6px">⏸️ Pause jusqu'à demain : ${money(st.dayProfit)} aujourd'hui (limite -10 %).</div>` : ''}
+      ${st.drawdown >= 0.25 ? `<div class="warn small" style="margin-top:6px">⚠️ -${Math.round(st.drawdown * 100)} % depuis le sommet : mises divisées par 2.</div>` : ''}
+      ${last ? `<div class="small" style="margin-top:8px">🕒 <b>Dernier passage</b> ${esc(dayLabel(last.t))} ${tFmt.format(new Date(last.t))} : ${esc(last.msg)}</div>` : '<div class="small" style="margin-top:8px">🕒 Premier passage au prochain passage du serveur (toutes les 3 h).</div>'}
+      <details style="margin-top:8px"><summary class="small"><b>Ses règles</b> (testées sur 48 495 matchs)</summary><div class="small">${ROBOT_RULES.map(r => '• ' + esc(r)).join('<br>')}<br><span class="muted">Test 2019-2026 : aux cotes moyennes, aucun pari n'a été rentable ; les gros favoris sont ceux qui perdent le moins. Prends toujours la meilleure cote entre bookmakers : c'est là que se fait la différence. Le Robot ne parie pas quand il n'y a rien de bon.</span></div></details></div>`;
+}
+async function viewRobotSuivi(box) {
+  box.innerHTML = loader('Chargement du Robot...');
+  let h;
+  try { h = await loadRobot(); } catch { h = { start: ROBOT_START, coupons: [], log: [] }; }
+  if (state.suiviMode !== 'robot' || !document.body.contains(box)) return;
+  const tab = state.robotTab || 'pending', cs = [...(h.coupons || [])].sort((a, b) => b.t - a.t);
+  const nP = cs.filter(c => c.status === 'pending').length;
+  const list = cs.filter(c => tab === 'pending' ? c.status === 'pending' : tab === 'won' ? c.status === 'won' : c.status !== 'pending');
+  box.innerHTML = robotSummaryHtml(h)
+    + `<div class="chips">${[['pending', `En cours${nP ? ` (${nP})` : ''}`], ['done', 'Terminés'], ['won', 'Gagnés']].map(([k, l]) => `<button class="chip ${tab === k ? 'on' : ''}" data-rst="${k}">${l}</button>`).join('')}</div>`
+    + (list.length ? list.map(robotCouponCard).join('') : `<div class="empty"><div class="big">${ROBOT}</div><p>${tab === 'pending' ? 'Aucun coupon du Robot en cours.' : 'Aucun coupon ici pour le moment.'}</p><p class="small">Le Robot passe toutes les 3 h. Il ne joue que s'il trouve un avantage.</p></div>`);
+  box.querySelectorAll('[data-rst]').forEach(b => b.onclick = () => { state.robotTab = b.dataset.rst; viewRobotSuivi(box); });
+  try { localStorage.setItem('bs_robot_seen', String(Math.max(0, ...cs.map(c => c.t)))); } catch { /* */ }
+}
+/** Reponse du chat sur le Robot */
+async function chatRobot() {
+  let h; try { h = await loadRobot(true); } catch { return `${ROBOT} Je n'arrive pas à charger la bankroll du Robot pour le moment. Réessaie dans un instant.`; }
+  const st = robotState(h), cur = (h.coupons || []).filter(c => c.status === 'pending'), last = (h.log || []).at(-1);
+  return `${ROBOT} <b>Bankroll du Robot : ${money(st.balance)}</b> (départ ${money(st.start)}, ${st.profit >= 0 ? '+' : ''}${money(st.profit)}${st.roi == null ? '' : `, ROI ${pct(st.roi, 1)}`}).<br>`
+    + (last ? `Dernier passage : ${esc(last.msg)}<br>` : '')
+    + (cur.length ? `<b>En cours :</b>${cur.map(robotCouponCard).join('')}` : 'Aucun coupon en cours.')
+    + `<div class="small muted" style="margin-top:6px">Il ne joue que les gros favoris avec un avantage, et ne parie pas quand il n'y a rien de bon.</div><div class="chips" style="margin-top:6px"><a class="chip on" href="#/suivi/robot">${ROBOT} Voir le Robot dans le Suivi</a></div>`;
+}
+/** A l'ouverture du chat : annonce les nouveaux coupons du Robot */
+async function announceRobot() {
+  let h; try { h = await loadRobot(); } catch { return; }
+  let seen = 0; try { seen = +localStorage.getItem('bs_robot_seen') || 0; } catch { /* */ }
+  const fresh = (h.coupons || []).filter(c => c.t > seen && c.status === 'pending');
+  try { localStorage.setItem('bs_robot_seen', String(Math.max(seen, ...(h.coupons || []).map(c => c.t)))); } catch { /* */ }
+  if (!fresh.length || !location.hash.startsWith('#/chat')) return;
+  state.chat.push({ who: 'bot', html: `${ROBOT} <b>Nouveau${fresh.length > 1 ? 'x' : ''} coupon${fresh.length > 1 ? 's' : ''} du Robot</b> (bankroll ${money(robotState(h).balance)}) :${fresh.map(robotCouponCard).join('')}<div class="chips" style="margin-top:6px"><a class="chip on" href="#/suivi/robot">Voir dans le Suivi</a></div>` });
+  chatSave(state.chat);
+  if (location.hash.startsWith('#/chat')) viewChat();
+}
+
 let lastAutoCheck = 0;
 function viewSuivi() {
+  if (/^#\/suivi\/robot/.test(location.hash)) state.suiviMode = 'robot';
+  const modeSeg = `<div class="seg" style="margin-bottom:8px">${[['moi', '👤 Mes paris'], ['robot', `${ROBOT} Robot`]].map(([k, l]) => `<button data-smode="${k}" class="${(state.suiviMode || 'moi') === k ? 'on' : ''}">${l}</button>`).join('')}</div>`;
+  const bindMode = () => $view.querySelectorAll('[data-smode]').forEach(b => b.onclick = () => { state.suiviMode = b.dataset.smode; if (/^#\/suivi\/robot/.test(location.hash)) location.hash = '#/suivi'; else viewSuivi(); });
+  if (state.suiviMode === 'robot') {
+    $view.innerHTML = modeSeg + '<div id="robot-box"></div>'; bindMode();
+    clearTimeout(viewSuivi.timer);
+    return viewRobotSuivi(document.getElementById('robot-box'));
+  }
   const bets = store.bets, s = store.settings;
   state.openBets ||= new Set();
   const settled = bets.filter(b => b.status !== 'pending');
@@ -4166,12 +4255,13 @@ function viewSuivi() {
   const tab = state.suiviTab || (nPending ? 'pending' : 'done');
   const list = bets.filter(b => tab === 'pending' ? b.status === 'pending' : tab === 'won' ? b.status === 'won' : b.status !== 'pending');
   const profit = ret - staked;
-  $view.innerHTML = `<div class="center"><span class="balance">⊕ ${money(s.bankroll + profit - pendingStake)}</span></div>
+  $view.innerHTML = modeSeg + `<div class="center"><span class="balance">⊕ ${money(s.bankroll + profit - pendingStake)}</span></div>
     <div class="row suivi-stats"><span>Profit <b style="color:${profit >= 0 ? 'var(--accent)' : 'var(--red)'}">${profit >= 0 ? '+' : ''}${money(profit)}</b></span><span>ROI <b>${staked ? pct(profit / staked, 1) : '-'}</b></span><span>En jeu <b>${money(pendingStake)}</b></span></div>
     ${bankrollCard(s, settled)}
     <div class="chips">${[['pending', `En cours${nPending ? ` (${nPending})` : ''}`], ['done', 'Terminés'], ['won', 'Gagnés']].map(([k, l]) => `<button class="chip ${tab === k ? 'on' : ''}" data-st="${k}">${l}</button>`).join('')}</div>
     ${list.length ? list.map(betCard).join('') : `<div class="empty"><div class="big">📒</div><p>${tab === 'pending' ? 'Aucun pari en cours.' : tab === 'won' ? 'Aucun pari gagné pour le moment.' : 'Aucun pari terminé.'}</p><p class="small">Les résultats sont vérifiés automatiquement à partir des scores officiels.</p></div>`}`;
   const rerender = () => viewSuivi();
+  bindMode();
   $view.querySelectorAll('[data-st]').forEach(b => b.onclick = () => { state.suiviTab = b.dataset.st; rerender(); });
   $view.querySelectorAll('[data-selan]').forEach(el => el.onclick = (e) => {
     if (e.target.closest('a,button,input')) return;

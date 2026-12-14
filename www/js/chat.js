@@ -60,6 +60,8 @@ export function periodRange(q, now = Date.now()) {
     const dow = d.getDay(); const sat = start + ((6 - dow + 7) % 7) * DAY;
     return { from: Math.max(now, dow === 0 ? start : sat), to: (dow === 0 ? start : sat) + (dow === 0 ? 1 : 2) * DAY, label: 'ce week-end' };
   }
+  if (has(q, /\b48 ?h|\b(2|deux) jours/)) return { from: now, to: now + 2 * DAY, label: 'dans les 48 heures' };
+  if (has(q, /\b72 ?h|\b(3|trois) jours/)) return { from: now, to: now + 3 * DAY, label: 'dans les 72 heures' };
   if (has(q, /semaine|7 jours/)) return { from: now, to: now + 7 * DAY, label: 'cette semaine' };
   return null;
 }

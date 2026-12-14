@@ -1,0 +1,154 @@
+// 🤖 Robot BotBet : bankroll virtuelle de 100 000 F gérée seule, toutes les 3 h, par la tâche du site.
+// Il choisit lui-même les paris, le nombre de sélections et la mise, avec des règles fixes et publiques.
+//
+// Règle de jeu, issue du test sur 48 495 matchs (2019-2026, vraies cotes, scripts/test-pro-robot.mjs) :
+//  - aux cotes moyennes, AUCUN pari simple n'a été rentable ; le moins mauvais : la victoire des gros favoris
+//    (chance juste 75 %+) dans les championnats fiables (-0,4 à -0,9 %, +1,7 à +1,9 % avec la meilleure cote) ;
+//  - outsiders (-13 %) et nuls (-3 %) perdent : jamais joués.
+//  => le robot ne joue que la victoire des gros favoris, et seulement si BotBet y voit un avantage (chance x cote >= 1,01).
+//     Il ne joue rien quand rien ne passe : ne pas parier fait partie de la stratégie.
+import { couponStatus, paidOdds } from './pdf.js';
+import { SAFE_LEAGUES } from './strategy.js';
+
+export const ROBOT_START = 100000;      // bankroll de départ (F CFA, virtuelle)
+export const ROBOT_MARKETS = ['1', '2']; // victoire du favori uniquement
+export const ROBOT_MIN_FAIR = 0.75;     // chance juste d'après les cotes du marché (sans la marge)
+export const ROBOT_MIN_EDGE = 0.01;     // chance BotBet x cote >= 1,01
+export const ROBOT_ODDS = [1.10, 1.45]; // cote d'une sélection
+export const ROBOT_MAX_LEGS = 2;        // simple ou combiné de 2
+export const ROBOT_MAX_PER_CYCLE = 2;   // coupons par passage (toutes les 3 h)
+export const ROBOT_MAX_PER_DAY = 6;
+export const ROBOT_KELLY = 0.25;        // quart de Kelly
+export const ROBOT_MAX_STAKE = 0.02;    // 2 % de la bankroll par coupon au plus
+export const ROBOT_MAX_EXPOSURE = 0.05; // 5 % de la bankroll en jeu en même temps au plus
+export const ROBOT_MIN_STAKE = 200;     // en dessous, pas de pari
+export const ROBOT_DAY_STOP = 0.10;     // -10 % dans la journée : pause jusqu'au lendemain
+export const ROBOT_DD_HALF = 0.25;      // -25 % depuis le sommet : mises divisées par 2
+export const ROBOT_LEAD = 45 * 60000;   // pas de match qui commence dans moins de 45 min
+export const ROBOT_AHEAD = 48 * 3600000; // matchs des 48 prochaines heures
+export const ROBOT_RULES = [
+  'Victoire des gros favoris seulement (75 % de chances ou plus d\'après le marché), championnats fiables',
+  'Pari seulement si BotBet voit un avantage : chance × cote ≥ 1,01',
+  'Simple ou combiné de 2, jamais de nul, d\'outsider ni de score exact',
+  'Mise : quart de Kelly, 2 % de la bankroll au plus, 5 % en jeu en même temps au plus',
+  '-10 % dans la journée : pause jusqu\'au lendemain · -25 % depuis le sommet : mises divisées par 2',
+];
+
+const dayOf = (t) => new Date(t).toISOString().slice(0, 10);
+const r2 = (x) => Math.round(x * 100) / 100;
+
+/** Chance juste (sans marge) de la victoire domicile / extérieur d'après les cotes 1N2. */
+export function fairWin(odds, side) {
+  if (!(odds?.h > 1 && odds?.d > 1 && odds?.a > 1)) return null;
+  const t = 1 / odds.h + 1 / odds.d + 1 / odds.a;
+  return (side === '1' ? 1 / odds.h : 1 / odds.a) / t;
+}
+
+/** Sélections que le robot accepte, de la plus avantageuse à la moins avantageuse. c = candidat de picks.candidates(). */
+export function robotLegs(cands, now = Date.now()) {
+  const best = new Map();
+  for (const c of cands) {
+    const f = c.fixture, id = c.market?.id;
+    if (!f || c.pred?.sport || !ROBOT_MARKETS.includes(id) || c.estimated || !SAFE_LEAGUES.has(c.league)) continue;
+    if (!(f.date > now + ROBOT_LEAD && f.date <= now + ROBOT_AHEAD)) continue;
+    const fair = fairWin(f.odds, id);
+    if (fair == null || fair < ROBOT_MIN_FAIR) continue;
+    if (!(c.odds >= ROBOT_ODDS[0] && c.odds <= ROBOT_ODDS[1])) continue;
+    const ev = c.market.p * c.odds - 1;
+    if (ev < ROBOT_MIN_EDGE) continue;
+    const leg = { key: c.key, league: c.league, home: f.home, away: f.away, date: f.date, marketId: id, label: c.market.label,
+      p: r2(c.market.p * 100) / 100, fair: Math.round(fair * 1000) / 1000, odds: r2(c.odds), ev: Math.round(ev * 1000) / 1000,
+      ...(c.strat?.length ? { why: c.strat.join(' · ') } : {}) };
+    const cur = best.get(c.key);
+    if (!cur || leg.ev > cur.ev) best.set(c.key, leg);
+  }
+  return [...best.values()].sort((a, b) => b.ev - a.ev);
+}
+
+/** Gain ou perte d'un coupon réglé. */
+export function robotProfit(c) {
+  if (c.status === 'won') return Math.round(c.stake * (paidOdds(c) - 1));
+  if (c.status === 'lost') return -c.stake;
+  return 0;
+}
+
+/** État de la bankroll : solde, sommet, baisse, argent en jeu, résultat du jour, pause. */
+export function robotState(hist, now = Date.now()) {
+  const start = hist.start || ROBOT_START, coupons = hist.coupons || [];
+  const done = coupons.filter(c => ['won', 'lost', 'void'].includes(c.status)).sort((a, b) => (a.settledAt || a.t) - (b.settledAt || b.t));
+  let bal = start, peak = start;
+  const curve = [start];
+  for (const c of done) { bal += robotProfit(c); peak = Math.max(peak, bal); curve.push(bal); }
+  const pending = coupons.filter(c => c.status === 'pending');
+  const inPlay = pending.reduce((s, c) => s + c.stake, 0);
+  const today = dayOf(now);
+  const dayDone = done.filter(c => dayOf(c.settledAt || c.t) === today);
+  const dayProfit = dayDone.reduce((s, c) => s + robotProfit(c), 0);
+  const dayStart = bal - dayProfit;
+  const paused = dayProfit <= -ROBOT_DAY_STOP * dayStart;
+  const dd = peak > 0 ? (peak - bal) / peak : 0;
+  const won = done.filter(c => c.status === 'won').length, lost = done.filter(c => c.status === 'lost').length;
+  const staked = done.filter(c => c.status !== 'void').reduce((s, c) => s + c.stake, 0);
+  let streak = 0;
+  for (const c of [...done].reverse()) { if (c.status === 'won') streak++; else if (c.status === 'lost') break; }
+  return { start, balance: Math.round(bal), peak: Math.round(peak), drawdown: dd, inPlay, available: Math.round(bal - inPlay), dayProfit, paused,
+    played: done.length, won, lost, staked, profit: Math.round(bal - start), roi: staked ? (bal - start) / staked : null, streak, curve, pending: pending.length,
+    todayCount: coupons.filter(c => dayOf(c.t) === today).length };
+}
+
+/** Mise conseillée : quart de Kelly sur la bankroll, plafonds, arrondi à 50 F. 0 = pas de pari. */
+export function robotStake(p, odds, st) {
+  if (!(odds > 1) || p * odds - 1 <= 0) return 0;
+  const f = ROBOT_KELLY * (p * odds - 1) / (odds - 1);
+  let amount = Math.min(f, ROBOT_MAX_STAKE) * st.balance;
+  if (st.drawdown >= ROBOT_DD_HALF) amount /= 2;
+  const stake = Math.floor(Math.min(amount, ROBOT_MAX_EXPOSURE * st.balance - st.inPlay) / 50) * 50;
+  return stake >= ROBOT_MIN_STAKE ? stake : 0;
+}
+
+export const ROBOT_EVERY = 150 * 60000; // un passage toutes les 2 h 30 au plus (la tâche tourne toutes les 3 h)
+
+/** Un passage du robot : ajoute 0, 1 ou 2 coupons à l'historique et note la décision. Renvoie les coupons ajoutés.
+ * cands : candidats de picks.candidates() ou sélections déjà filtrées par robotLegs(). */
+export function robotCycle(hist, cands, now = Date.now()) {
+  hist.start ||= ROBOT_START; hist.coupons ||= []; hist.log ||= [];
+  const note = (msg) => { hist.log.push({ t: now, msg }); if (hist.log.length > 60) hist.log.splice(0, hist.log.length - 60); };
+  const st = robotState(hist, now);
+  if (st.paused) { note(`Pause : ${st.dayProfit} F aujourd'hui (limite -10 %). Reprise demain.`); return []; }
+  if (st.todayCount >= ROBOT_MAX_PER_DAY) { note(`Déjà ${st.todayCount} coupons aujourd'hui : maximum atteint.`); return []; }
+  const used = new Set(hist.coupons.filter(c => c.status === 'pending').flatMap(c => c.legs.map(l => l.key)));
+  let legs = (cands.length && cands[0].fixture ? robotLegs(cands, now) : cands).filter(l => !used.has(l.key));
+  if (!legs.length) { note('Aucun pari : pas de gros favori avec un avantage dans les 48 heures. Je garde l\'argent.'); return []; }
+  const added = [];
+  while (legs.length && added.length < ROBOT_MAX_PER_CYCLE && st.todayCount + added.length < ROBOT_MAX_PER_DAY) {
+    // combiné de 2 si les deux sélections ont un avantage et que le combiné garde 60 %+ de chances, sinon simple
+    const a = legs[0], b = legs.find(l => l !== a);
+    let pick = [a];
+    if (ROBOT_MAX_LEGS >= 2 && b && a.p * b.p >= 0.6) pick = [a, b];
+    const odds = r2(pick.reduce((x, l) => x * l.odds, 1)), p = pick.reduce((x, l) => x * l.p, 1);
+    const stake = robotStake(p, odds, st);
+    if (!stake) { if (!added.length) note(`Aucun pari : avantage trop petit pour la bankroll (${Math.round((p * odds - 1) * 1000) / 10} %).`); break; }
+    const c = { id: `R${now.toString(36)}${added.length}`, t: now, legs: [...pick].sort((x, y) => x.date - y.date), odds, p: Math.round(p * 1000) / 1000,
+      ev: Math.round((p * odds - 1) * 1000) / 1000, stake, status: 'pending' };
+    hist.coupons.push(c); added.push(c);
+    st.inPlay += stake;
+    const keys = new Set(pick.map(l => l.key));
+    legs = legs.filter(l => !keys.has(l.key));
+  }
+  if (added.length) note(`${added.length} coupon${added.length > 1 ? 's' : ''} : ` + added.map(c => `${c.legs.length === 1 ? 'simple' : 'combiné de 2'} @${c.odds}, mise ${c.stake} F`).join(' ; '));
+  return added;
+}
+
+/** Met à jour le statut des coupons dont les lignes viennent d'être réglées. Renvoie true si quelque chose change. */
+export function robotSettle(hist, now = Date.now()) {
+  let changed = false;
+  for (const c of hist.coupons || []) {
+    if (c.status !== 'pending') continue;
+    const st = couponStatus(c);
+    if (st !== 'pending') { c.status = st; c.settledAt = now; c.profit = robotProfit(c); changed = true; }
+  }
+  return changed;
+}
+
+/** Le robot doit-il passer maintenant ? (dernier passage il y a plus de 2 h 30) */
+export const robotDue = (hist, now = Date.now()) => !(hist.log || []).length || now - hist.log.at(-1).t >= ROBOT_EVERY;

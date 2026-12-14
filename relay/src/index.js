@@ -6,7 +6,7 @@
 import Anthropic from '@anthropic-ai/sdk';
 
 const ALLOWED_ORIGINS = ['https://arnoduble.github.io', 'http://localhost', 'https://localhost', 'capacitor://localhost'];
-const MAX_MESSAGES = 12, MAX_MSG_CHARS = 1500, MAX_CONTEXT_CHARS = 14000, PER_HOUR = 30;
+const MAX_MESSAGES = 12, MAX_MSG_CHARS = 1500, MAX_CONTEXT_CHARS = 40000, PER_HOUR = 30;
 
 const SYSTEM = `Tu es BetBot, l'assistant IA de l'application de pronostics sportifs « BetBot » (tu portes le même nom que l'appli). Tu parles français, tu tutoies le parieur, tu es chaleureux, positif et tu le mets au centre : appelle-le par son prénom s'il est fourni.
 
