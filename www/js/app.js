@@ -26,6 +26,7 @@ import { matchLeg } from './recoupon.js';
 import { journalSnapshot } from './journal.js';
 import { robotLegs, robotState, robotProfit, ROBOT_RULES, ROBOT_START, requinLegs, requinCoupon } from './robot.js';
 import { legMarket, oddsVerdict } from './cotes.js';
+import { LONG_FAMILIES, LONG_STYLES, LONG_TARGETS, longLegs, longCoupons, chanceFor, legsFor } from './longcoupon.js';
 import { buildGrille, buildWeekendGrille, buildFixedGrille, grilleStats, GR_DRAW_MIN } from './grille.js';
 import { bestEvents, EVENT_FAMS, shotModel, expectedShots, SHOT_LEAGUES } from './event.js';
 import * as PREM from './premium.js';
@@ -199,7 +200,7 @@ async function domesticModels() {
 function predictFixture(L, f) {
   const s = store.settings;
   // 90 % de cotes teste pour le football seulement : les autres sports gardent 30 % tant qu'ils n'ont pas ete testes
-  const mwOther = s.marketWeight === 0.9 ? 0.3 : s.marketWeight;
+  const mwOther = s.marketWeight >= 0.9 ? 0.3 : s.marketWeight; // hockey, basket, tennis : reglage propre (non teste a 100 %)
   if (isHockey(L)) return predictHockey(L.model, f.home, f.away, { eloWeight: s.eloWeight, marketWeight: mwOther, odds: f.odds });
   if (sportOf(L) === 'basket') return predictBasket(L.model, f.home, f.away, { eloWeight: s.eloWeight, marketWeight: mwOther, odds: f.odds });
   if (sportOf(L) === 'tennis') return predictTennis(L.model, f.home, f.away, { marketWeight: mwOther, odds: f.odds, bestOf: f.bestOf });
@@ -225,11 +226,11 @@ function refitAll() {
 }
 
 // ---------- routeur ----------
-const routes = { premium: viewPremium, matchs: viewMatchs, match: viewMatch, top: viewTop, analyse: viewAnalyse, coupon: viewCoupon, suivi: viewSuivi, chat: viewChat, pdf: viewPdf, weekend: viewWeekend, regle: viewRegle, desaccord: viewDesaccord, grille: viewGrille, cartons: viewCartons, buts: viewButs, resultats: viewResults, bilan: viewBilan };
+const routes = { premium: viewPremium, matchs: viewMatchs, match: viewMatch, top: viewTop, analyse: viewAnalyse, coupon: viewCoupon, suivi: viewSuivi, chat: viewChat, pdf: viewPdf, weekend: viewWeekend, regle: viewRegle, desaccord: viewDesaccord, grille: viewGrille, cartons: viewCartons, buts: viewButs, long: viewLong, resultats: viewResults, bilan: viewBilan };
 async function route() {
   const parts = (location.hash.replace(/^#\/?/, '') || 'chat').split('/').map(decodeURIComponent);
   const name = routes[parts[0]] ? parts[0] : 'chat'; // BetBot est la page d'accueil
-  const tab = name === 'match' ? 'matchs' : (name === 'pdf' || name === 'weekend' || name === 'regle' || name === 'desaccord' || name === 'cartons' || name === 'buts' || name === 'bilan') ? 'top' : name;
+  const tab = name === 'match' ? 'matchs' : (name === 'pdf' || name === 'weekend' || name === 'regle' || name === 'desaccord' || name === 'cartons' || name === 'buts' || name === 'long' || name === 'bilan') ? 'top' : name;
   renderSportBar(['matchs', 'top', 'analyse'].includes(name), name === 'top');
   document.querySelectorAll('.tabbar a').forEach(a => a.classList.toggle('active', a.dataset.tab === tab));
   window.scrollTo(0, 0);
@@ -1075,6 +1076,7 @@ async function viewTop() {
   const ranges = [[1, "Aujourd'hui"], [2, '48 h'], [3, '3 jours'], [7, '7 jours']];
   $view.innerHTML = `<h2 class="row" style="gap:8px"><span class="robot-big">${ROBOT}</span> Sélections de l'IA</h2>
     <a href="#/bilan" class="card pdf-banner">📊 <b>Bilan de l'IA</b><span class="small muted"> · ses pronostics enregistrés avant match, comparés aux vrais résultats</span> ›</a>
+    <a href="#/long" class="card pdf-banner">🎰 <b>Coupons à grosse cote</b><span class="small muted"> · cote 10 à 5 000 en petites cotes, avec la vraie chance affichée</span> ›</a>
     <a href="#/buts" class="card pdf-banner">⚽ <b>Plus / moins de buts</b><span class="small muted"> · la ligne la plus probable de chaque match, 1 à 30 sélections</span> ›</a>
     <a href="#/cartons" class="card pdf-banner">🟨 <b>Coupons cartons</b><span class="small muted"> · de 1 à 30 sélections, cartons attendus, fautes, joueurs les plus avertis</span> ›</a>
     <a href="#/desaccord" class="card pdf-banner">⚖️ <b>IA contre bookmaker</b><span class="small muted"> · les matchs où ils ne sont pas d'accord, et qui a raison</span> ›</a>
@@ -1983,7 +1985,7 @@ function selRow(c, showEv = false) {
 }
 
 // ---------- ASSISTANT IA (gratuit, sans Internet ni cle) ----------
-const CHAT_SUGGEST = ['Fais-moi un coupon', 'Coupon Requin (petites cotes)', 'Les paris les plus sûrs aujourd\'hui', 'Crée-moi un coupon de 20 matchs en 1N2', 'Combiné de 10 en mixte', 'Coupon cote 3 demain', 'Matchs pièges', 'Comment utiliser l\'appli ?', 'Les nuls probables', 'La grille IA 12', 'Le tipster du jour', 'BTTS ce week-end'];
+const CHAT_SUGGEST = ['Fais-moi un coupon', 'Coupon Requin (petites cotes)', 'Coupon grosse cote 100', 'Les paris les plus sûrs aujourd\'hui', 'Crée-moi un coupon de 20 matchs en 1N2', 'Combiné de 10 en mixte', 'Coupon cote 3 demain', 'Matchs pièges', 'Comment utiliser l\'appli ?', 'Les nuls probables', 'La grille IA 12', 'Le tipster du jour', 'BTTS ce week-end'];
 const SPORT_NAME = { foot: 'football', hockey: 'hockey', basket: 'basket', tennis: 'tennis', mixte: 'tous les sports' };
 // ---- synthese vocale : module natif sur Android (la WebView ne parle pas), voix du navigateur sur iPhone / web
 const voiceOn = () => { try { return localStorage.getItem('bs_voice') !== '0'; } catch { return true; } };
@@ -2695,6 +2697,7 @@ async function chatAnswer(text) {
   text = text.replace(/r[ée]publique(?=\s*(des\s+)?match)/gi, 'rubrique');
   if (/p[eè]re de famille|coupon du jour/i.test(text)) return chatPdf();
   if (/\brobot\b|bankroll (du |de l.)?(robot|assistant|ia)/i.test(text)) return chatRobot();
+  if (/grosses? cotes?|coupons? longs?|style fifi/i.test(text) && !parseCouponText(text)) return chatLong(text);
   if (/requin|petites? cotes|cotes? basses?|type fifi/i.test(text) && !parseCouponText(text)) return chatRequin(text);
   if (/bilan de l.?ia|journal des pronos|fiabilit[ée] de l.?ia|taux de r[ée]ussite de l.?ia/i.test(text)) return '📊 Le bilan de mes pronostics, enregistrés avant chaque match et comparés aux vrais résultats : <a href="#/bilan">ouvrir le bilan</a>.';
   if (/d[eé]saccord|pas d.accord avec (le )?bookmaker|ia contre (le )?bookmaker/i.test(text)) return '⚖️ Les matchs où l\'IA et le bookmaker ne sont pas d\'accord, avec le bilan de qui a raison : <a href="#/desaccord">ouvrir la rubrique</a>.';
@@ -4193,6 +4196,68 @@ function bankrollCard(s, settled) {
       • Mise moins quand tu baisses, un peu plus quand tu montes : la mise suit la bankroll.<br>
       <span class="muted">La gestion de bankroll ne fait pas gagner : elle évite de tout perdre. On ne gagne sur la durée qu'avec des paris dont la cote dépasse la vraie probabilité.</span></div>
     <div class="small" style="margin-top:6px">Capital de départ modifiable dans ⚙️ Réglages.</div></details>`;
+}
+
+// ---------- 🎰 COUPONS A GROSSE COTE (style coupons longs a petites cotes, www/js/longcoupon.js) ----------
+const oneIn = (p) => p >= 0.01 ? pct(p, p < 0.1 ? 1 : 0) : `1 sur ${Math.round(1 / p).toLocaleString('fr-FR')}`;
+function longOpts() { return state.long ||= { target: 100, style: 'petites', fam: Object.keys(LONG_FAMILIES), days: 7, safe: true, stake: 1000 }; }
+function longLegRow(l) {
+  const lg = leagueByCode(l.league) || { flag: '⚽' };
+  return `<div class="sel" data-open="${esc(l.league + '§' + l.key)}"><div class="grow" style="min-width:0"><div class="small muted ellipsis">${lg.flag} ${esc(short(l.home))} - ${esc(short(l.away))} · ${esc(dayLabel(l.date))} ${tFmt.format(new Date(l.date))}</div>
+    <div class="ellipsis"><b>${esc(l.label)}</b></div><div class="small">🎯 joue à <b>${fmtOdds(1.03 / l.p)} ou plus</b>${l.why ? ` · <span style="color:var(--accent)">${esc(l.why)}</span>` : ''}</div></div>
+    <div style="text-align:right;flex:none"><span class="odd">${l.estimated ? '~' : ''}${fmtOdds(l.odds)}</span><div class="small muted">${pct(l.p)}</div></div></div>`;
+}
+function longCouponCard(c, i, stake) {
+  return `<div class="card"><div class="row" style="justify-content:space-between"><b>🎰 Coupon ${i + 1} · ${c.legs.length} sélections</b><span>cote ${c.estimated ? '~' : ''}<b>${fmtOdds(c.odds)}</b></span></div>
+    <div class="small">Chance que tout passe : <b>${oneIn(c.p)}</b> · mise ${money(stake)} → gain possible <b>${money(Math.round(stake * c.odds))}</b></div>
+    <div class="small muted">Pour ${money(stake)} misés sur ce genre de coupon, tu récupères en moyenne ${money(Math.round(stake * c.ret))}.</div>
+    ${c.legs.map(longLegRow).join('')}<button class="btn block mt" data-lgadd="${i}">＋ Mettre ce coupon dans mon coupon</button></div>`;
+}
+async function viewLong() {
+  const o = longOpts(), chip = (attr, val, on, label) => `<button class="chip ${on ? 'on' : ''}" data-${attr}="${val}">${label}</button>`;
+  $view.innerHTML = `<h2>🎰 Coupons à grosse cote</h2>
+    <div class="card small">⚠️ <b>Plus la cote est grosse, plus la chance est faible.</b> BotBet compose le coupon avec les petites cotes calibrées sur 48 482 matchs, puis affiche la <b>vraie chance</b> et ce que tu récupères en moyenne. Chaque sélection : joue-la seulement si ta cote est au moins égale à « joue à ».</div>
+    <div class="small muted">Cote visée</div><div class="chips">${LONG_TARGETS.map(t => chip('lgt', t, o.target === t, t.toLocaleString('fr-FR'))).join('')}</div>
+    <div class="small muted">Style</div><div class="chips">${Object.entries(LONG_STYLES).map(([k, v]) => chip('lgs', k, o.style === k, v.label)).join('')}</div>
+    <div class="small muted">Types de paris</div><div class="chips">${Object.entries(LONG_FAMILIES).map(([k, v]) => chip('lgf', k, o.fam.includes(k), v.label)).join('')}</div>
+    <div class="small muted">Période</div><div class="chips">${[[2, '48 h'], [3, '3 jours'], [7, '7 jours'], [14, '14 jours']].map(([d, l]) => chip('lgd', d, o.days === d, l)).join('')}</div>
+    <div class="small muted">Championnats</div><div class="chips">${chip('lgc', 1, o.safe, '✅ Fiables seulement')}${chip('lgc', 0, !o.safe, '🌍 Tous')}</div>
+    <div class="small muted">Mise</div><div class="chips">${[500, 1000, 2000, 5000].map(m => chip('lgm', m, o.stake === m, money(m))).join('')}</div>
+    <div id="lgres">${loader('Composition des coupons...')}</div>`;
+  const re = () => viewLong();
+  $view.querySelectorAll('[data-lgt]').forEach(b => b.onclick = () => { o.target = +b.dataset.lgt; re(); });
+  $view.querySelectorAll('[data-lgs]').forEach(b => b.onclick = () => { o.style = b.dataset.lgs; re(); });
+  $view.querySelectorAll('[data-lgf]').forEach(b => b.onclick = () => { const k = b.dataset.lgf; o.fam = o.fam.includes(k) ? (o.fam.length > 1 ? o.fam.filter(x => x !== k) : o.fam) : [...o.fam, k]; re(); });
+  $view.querySelectorAll('[data-lgd]').forEach(b => b.onclick = () => { o.days = +b.dataset.lgd; re(); });
+  $view.querySelectorAll('[data-lgc]').forEach(b => b.onclick = () => { o.safe = b.dataset.lgc === '1'; re(); });
+  $view.querySelectorAll('[data-lgm]').forEach(b => b.onclick = () => { o.stake = +b.dataset.lgm; re(); });
+  const top = await ensureTop(null, 'foot');
+  const el = document.getElementById('lgres'); if (!el || state.long !== o) return;
+  const legs = longLegs(candidates(top.entries), { now: Date.now(), ahead: o.days * DAY, style: o.style, families: o.fam, safeOnly: o.safe });
+  const cps = longCoupons(legs, o.target, 3);
+  const small = legsFor(o.target, 1.22), mid = legsFor(o.target, 1.6);
+  let h = `<div class="card small">📐 <b>Pour une cote de ${o.target.toLocaleString('fr-FR')}</b> : en petites cotes (1,22) il faut ~${small} sélections, chance ${oneIn(chanceFor(o.target, small))} ; en cotes moyennes (1,60) ~${mid} sélections, chance ${oneIn(chanceFor(o.target, mid))}. <b>Moins de sélections = plus de chances</b> pour la même cote, car la marge du bookmaker s'ajoute à chaque match.</div>`;
+  if (!cps.length) h += `<div class="card">Pas assez de sélections sur cette période avec ces options (${legs.length} trouvée${legs.length > 1 ? 's' : ''}). Allonge la période, ajoute des types de paris ou choisis « Tous » les championnats.</div>`;
+  else {
+    if (!cps[0].reached) h += `<div class="card small">Pas assez de matchs pour atteindre la cote ${o.target.toLocaleString('fr-FR')} : voici le plus gros coupon possible (cote ${fmtOdds(cps[0].odds)}).</div>`;
+    h += cps.map((c, i) => longCouponCard(c, i, o.stake)).join('');
+    if (cps.length > 1) h += `<div class="small muted">${cps.length} coupons sans match en commun : tu peux tenter la même cote plusieurs fois. Si un match tombe, les autres coupons restent en vie.</div>`;
+  }
+  h += `<div class="small muted" style="margin-top:6px">~ = cote estimée par BotBet (vérifie-la chez ton bookmaker). Mise seulement ce que tu peux perdre.</div>`;
+  el.innerHTML = h;
+  el.querySelectorAll('[data-lgadd]').forEach(b => b.onclick = () => { cps[+b.dataset.lgadd].legs.forEach(l => store.addToCoupon(toSelection(l._c))); updateBadge(); b.textContent = '✓ Dans ton coupon'; b.disabled = true; toast('Coupon ajouté ✓'); });
+  el.querySelectorAll('[data-open]').forEach(r => r.onclick = (ev) => { if (ev.target.closest('button')) return; const [lg, key] = r.dataset.open.split('§'); location.hash = `#/match/${encodeURIComponent(lg)}/${encodeURIComponent(key)}`; });
+}
+/** Chat : « coupon grosse cote 500 », « coupon long » */
+async function chatLong(text) {
+  const o = { ...longOpts() }, m = norm(text).match(/\b(\d{2,5})\b/);
+  if (m && +m[1] >= 5) o.target = +m[1];
+  const top = await ensureTop(chatProgress, 'foot');
+  const c = longCoupons(longLegs(candidates(top.entries), { now: Date.now(), ahead: o.days * DAY, style: o.style, families: o.fam, safeOnly: o.safe }), o.target, 1)[0];
+  if (!c) return `🎰 Pas assez de petites cotes sûres pour un coupon à grosse cote en ce moment. Ouvre la <a href="#/long">rubrique Coupons à grosse cote</a> pour changer la période ou les types de paris.`;
+  return `🎰 <b>Coupon à grosse cote ${o.target.toLocaleString('fr-FR')}</b> : ${c.legs.length} sélections, cote ${c.estimated ? '~' : ''}<b>${fmtOdds(c.odds)}</b>, chance que tout passe <b>${oneIn(c.p)}</b>. Pour 1 000 F misés, tu récupères en moyenne ${money(Math.round(1000 * c.ret))}.`
+    + `<div class="card chat-card">${c.legs.map(longLegRow).join('')}</div><div class="small">Pour chaque sélection, ne joue que si ta cote est au moins égale à « joue à ».</div>`
+    + `<div class="chips" style="margin-top:6px"><a class="chip on" href="#/long">🎰 Changer la cote, le style, les paris</a></div>`;
 }
 
 // ---------- 🤖 ROBOT : bankroll virtuelle de 100 000 F geree seule par la tache du site (toutes les 3 h) ----------
