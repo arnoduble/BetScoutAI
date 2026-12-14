@@ -4314,7 +4314,7 @@ async function chatRequin(text) {
   const ahead = per ? Math.max(3600000, per.to - now) : 48 * 3600000;
   const legs = requinLegs(candidates(top.entries.filter(e => !per || e.fixture.date >= per.from)), now, ahead);
   const c = requinCoupon(legs), when = per ? per.label : 'dans les 48 heures';
-  if (!c) return `🦈 Pas assez de petites cotes sûres ${esc(when)} pour un coupon Requin (il en faut 3, entre 78 et 93 % chacune, dans les championnats fiables). Essaie « coupon Requin cette semaine ».`;
+  if (!c) return `🦈 Pas assez de petites cotes sûres ${esc(when)} pour un coupon Requin (il en faut 3, à une cote de 1,15 ou plus chacune, dans les championnats fiables). Essaie « coupon Requin cette semaine ».`;
   const rows = c.legs.map(l => { const lg = leagueByCode(l.league) || { flag: '⚽' };
     return `<div class="sel"><div class="grow" style="min-width:0"><div class="small muted ellipsis">${lg.flag} ${esc(short(l.home))} - ${esc(short(l.away))} · ${esc(dayLabel(l.date))} ${tFmt.format(new Date(l.date))}</div><div class="ellipsis"><b>${esc(l.label)}</b></div>${l.why ? `<div class="small" style="color:var(--accent)">🧠 ${esc(l.why)}</div>` : ''}<div class="small">🎯 joue à <b>${fmtOdds(1.03 / l.p)} ou plus</b> (cote juste ${fmtOdds(1 / l.p)})</div></div><div style="text-align:right;flex:none"><span class="odd">${l.estimated ? '~' : ''}${fmtOdds(l.odds)}</span><div class="small muted">${pct(l.p)}</div></div></div>`; }).join('');
   return `🦈 <b>Coupon Requin ${esc(when)}</b> : ${c.legs.length} petites cotes calibrées sur 48 482 matchs, cote ${c.estimated ? '~' : ''}<b>${fmtOdds(c.odds)}</b>, chance que tout passe <b>${pct(c.p)}</b>.<div class="card chat-card">${rows}</div>`

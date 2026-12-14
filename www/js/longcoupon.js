@@ -1,7 +1,7 @@
 // 🎰 Coupons à grosse cote (style des longs coupons à petites cotes) : on vise une cote totale (50, 100, 1 000...)
 // en sachant que la chance est faible. BotBet affiche la VRAIE chance et ce qu'on récupère en moyenne.
 // Calcul honnête : avec une marge m par sélection, chance = m^n / cote visée -> pour une même cote, MOINS de
-// sélections = PLUS de chances. Le style « petites cotes » (1,10 - 1,35) demande beaucoup plus de matchs.
+// sélections = PLUS de chances. Le style « petites cotes » (1,15 - 1,35) demande beaucoup plus de matchs.
 import { SAFE_LEAGUES } from './strategy.js';
 
 export const LONG_FAMILIES = {
@@ -12,11 +12,12 @@ export const LONG_FAMILIES = {
   victoire: { label: '🏆 Victoire / remboursé si nul', ids: ['1', '2', 'DNB1', 'DNB2'] },
 };
 export const LONG_STYLES = {
-  petites: { label: 'Petites cotes (1,10 - 1,35)', p: [0.72, 0.92] },
+  petites: { label: 'Petites cotes (1,15 - 1,35)', p: [0.70, 0.92] },
   moyennes: { label: 'Cotes moyennes (1,35 - 2,00)', p: [0.48, 0.74] },
 };
 export const LONG_TARGETS = [10, 50, 100, 500, 1000, 5000];
 export const LONG_MAX_LEGS = 40;
+export const LONG_MIN_ODDS = 1.15; // cote minimum de chaque sélection (choix de Dublé, déc. 2026)
 export const MARGIN = 0.93; // marge moyenne par sélection (cotes estimées)
 // paris « du côté du favori » : jamais l'outsider sur ces marchés (comme les coupons type fifi007)
 const FAV_SIDE = { '1X': 'H', X2: 'A', 'H_O0.5': 'H', 'A_O0.5': 'A', 'H_O1.5': 'H', 'A_O1.5': 'A', WH_H: 'H', WH_A: 'A', DNB1: 'H', DNB2: 'A', '1': 'H', '2': 'A' };
@@ -29,7 +30,7 @@ export function longLegs(cands, { now = Date.now(), ahead = 7 * 864e5, style = '
   for (const c of cands) {
     const f = c.fixture, id = c.market?.id, p = c.market?.p;
     if (!f || c.pred?.sport || !ids.has(id) || (safeOnly && !SAFE_LEAGUES.has(c.league))) continue;
-    if (!(f.date > now + 5 * 60000 && f.date <= now + ahead) || !(p >= lo && p <= hi) || !(c.odds > 1.04)) continue;
+    if (!(f.date > now + 5 * 60000 && f.date <= now + ahead) || !(p >= lo && p <= hi) || !(c.odds >= LONG_MIN_ODDS)) continue;
     const fin = c.pred?.final || {}, favH = (fin.h ?? 0) >= (fin.a ?? 0);
     if (FAV_SIDE[id] && FAV_SIDE[id] !== (favH ? 'H' : 'A')) continue;
     const leg = { key: c.key, league: c.league, home: f.home, away: f.away, date: f.date, marketId: id, label: c.market.label,

@@ -14,7 +14,8 @@ export const ROBOT_START = 100000;      // bankroll de départ (F CFA, virtuelle
 export const ROBOT_MARKETS = ['1', '2']; // victoire du favori uniquement
 export const ROBOT_MIN_FAIR = 0.75;     // chance juste d'après les cotes du marché (sans la marge)
 export const ROBOT_MIN_EDGE = 0.01;     // chance BotBet x cote >= 1,01
-export const ROBOT_ODDS = [1.10, 1.45]; // cote d'une sélection
+export const ROBOT_MIN_ODDS = 1.15;    // cote minimum de chaque sélection (choix de Dublé, déc. 2026)
+export const ROBOT_ODDS = [ROBOT_MIN_ODDS, 1.45]; // cote d'une sélection
 export const ROBOT_MAX_LEGS = 2;        // simple ou combiné de 2
 export const ROBOT_MAX_PER_CYCLE = 2;   // coupons par passage (toutes les 3 h)
 export const ROBOT_MAX_PER_DAY = 6;
@@ -30,9 +31,9 @@ export const ROBOT_AHEAD = 48 * 3600000; // matchs des 48 prochaines heures
 // Marchés calibrés sur 48 482 matchs (scripts/test-pro-requin.mjs, corrections dans strategy.js). Cotes souvent estimées
 // (le bookmaker ne les publie pas dans nos données) : la mise est fixe, 1 % de la bankroll, sans critère de Kelly.
 export const REQUIN_MARKETS = ['1X', 'X2', 'H_O0.5', 'A_O0.5', 'H_O1.5', 'A_O1.5', 'O1.5', 'U3.5', 'U4.5', 'H_U2.5', 'A_U2.5', 'H_U3.5', 'A_U3.5', 'WH_H', 'WH_A', 'DNB1', 'DNB2', '1', '2'];
-export const REQUIN_P = [0.78, 0.93];   // chance de chaque sélection (cote ~1,10 à ~1,35)
+export const REQUIN_P = [0.72, 0.93];   // chance de chaque sélection ; la cote doit aussi valoir 1,15 ou plus
 export const REQUIN_LEGS = [3, 5];
-export const REQUIN_MIN_TOTAL = 0.40;   // chance que tout le coupon passe
+export const REQUIN_MIN_TOTAL = 0.30;   // chance que tout le coupon passe
 export const REQUIN_STAKE = 0.01;       // 1 % de la bankroll
 export const REQUIN_PER_DAY = 3;
 const FAV_SIDE = { '1X': 'H', X2: 'A', 'H_O0.5': 'H', 'A_O0.5': 'A', 'H_O1.5': 'H', 'A_O1.5': 'A', WH_H: 'H', WH_A: 'A', DNB1: 'H', DNB2: 'A', '1': 'H', '2': 'A' };
@@ -43,7 +44,7 @@ export function requinLegs(cands, now = Date.now(), ahead = ROBOT_AHEAD) {
   for (const c of cands) {
     const f = c.fixture, id = c.market?.id, p = c.market?.p;
     if (!f || c.pred?.sport || !REQUIN_MARKETS.includes(id) || !SAFE_LEAGUES.has(c.league)) continue;
-    if (!(f.date > now + ROBOT_LEAD && f.date <= now + ahead) || !(p >= REQUIN_P[0] && p <= REQUIN_P[1])) continue;
+    if (!(f.date > now + ROBOT_LEAD && f.date <= now + ahead) || !(p >= REQUIN_P[0] && p <= REQUIN_P[1]) || !(c.odds >= ROBOT_MIN_ODDS)) continue;
     // cote du cote du favori seulement (« le favori marque », « double chance du favori »...) : jamais l'outsider
     const fin = c.pred?.final || {}, favH = (fin.h ?? 0) >= (fin.a ?? 0);
     if (FAV_SIDE[id] && FAV_SIDE[id] !== (favH ? 'H' : 'A')) continue;
@@ -55,7 +56,7 @@ export function requinLegs(cands, now = Date.now(), ahead = ROBOT_AHEAD) {
   return [...best.values()].sort((a, b) => b.p - a.p);
 }
 
-/** Coupon Requin : 3 à 5 sélections de matchs et championnats variés, tant que la chance totale reste >= 40 %. null sinon. */
+/** Coupon Requin : 3 à 5 sélections de matchs et championnats variés, tant que la chance totale reste >= 30 %. null sinon. */
 export function requinCoupon(legs) {
   const pick = [], lgs = new Map();
   let p = 1;
@@ -72,10 +73,10 @@ export function requinCoupon(legs) {
 
 export const ROBOT_RULES = [
   'Victoire des gros favoris seulement (75 % de chances ou plus d\'après le marché), championnats fiables',
-  'Pari seulement si BotBet voit un avantage : chance × cote ≥ 1,01',
+  'Cote de 1,15 minimum par sélection ; pari seulement si BotBet voit un avantage d\'au moins 1 %',
   'Simple ou combiné de 2, jamais de nul, d\'outsider ni de score exact',
   'Mise : quart de Kelly, 2 % de la bankroll au plus, 5 % en jeu en même temps au plus',
-  '🦈 Mode Requin : 1 coupon de 3 à 5 petites cotes (favori marque, double chance, moins de buts, gagne une mi-temps…), 78 à 93 % chacune, 40 %+ en tout, mise 1 %, 3 par jour au plus',
+  '🦈 Mode Requin : 1 coupon de 3 à 5 petites cotes (favori marque, double chance, moins de buts, gagne une mi-temps…), cote 1,15 minimum chacune, 30 %+ en tout, mise 1 %, 3 par jour au plus',
   '-10 % dans la journée : pause jusqu\'au lendemain · -25 % depuis le sommet : mises divisées par 2',
 ];
 

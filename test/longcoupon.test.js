@@ -5,8 +5,8 @@ import { longLegs, longCoupon, longCoupons, chanceFor, legsFor } from '../www/js
 const NOW = Date.parse('2026-12-14T10:00:00Z'), H = 3600000;
 const c = (key, id, p, odds, { league = 'E0', favH = true, estimated = true, date = NOW + 5 * H } = {}) => ({ key, league, fixture: { home: key + 'H', away: key + 'A', date }, pred: { final: favH ? { h: 0.6, a: 0.15 } : { h: 0.15, a: 0.6 } }, market: { id, label: id, p }, odds, estimated, strat: [] });
 
-test('coupon long : une sélection par match, côté du favori, fourchette du style, types choisis', () => {
-  const legs = longLegs([c('a', 'H_U2.5', 0.85, 1.10), c('a', 'U4.5', 0.88, 1.06), c('b', 'A_O0.5', 0.8, 1.16), c('c', 'O1.5', 0.97, 1.02), c('d', '1X', 0.8, 1.2, { league: 'ROU' }), c('e', 'WH_H', 0.75, 1.24)], { now: NOW });
+test('coupon long : une sélection par match, côté du favori, cote 1,15 minimum, fourchette du style, types choisis', () => {
+  const legs = longLegs([c('a', 'H_U2.5', 0.8, 1.2), c('a', 'U4.5', 0.88, 1.1), c('b', 'A_O0.5', 0.8, 1.16), c('c', 'O1.5', 0.97, 1.02), c('d', '1X', 0.8, 1.2, { league: 'ROU' }), c('e', 'WH_H', 0.75, 1.24)], { now: NOW });
   assert.deepEqual(legs.map(l => l.key + ':' + l.marketId).sort(), ['a:H_U2.5', 'e:WH_H']);
   assert.equal(longLegs([c('a', 'WH_H', 0.75, 1.24)], { now: NOW, families: ['match'] }).length, 0);
   assert.equal(longLegs([c('a', '1X', 0.6, 1.55)], { now: NOW, style: 'moyennes' }).length, 1);
