@@ -439,5 +439,12 @@
   "p": 0.6450373960644383,
   "status": "lost",
   "formula": "cote ~1,40, matchs sans surprise"
+ },
+ {
+  "day": "2026-12-15",
+  "createdAt": "2026-12-15T15:14:14.176Z",
+  "none": true,
+  "candidates": 0,
+  "formula": "cote ~1,40, matchs sans surprise"
  }
 ]

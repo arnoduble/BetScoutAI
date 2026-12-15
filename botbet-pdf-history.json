@@ -462,5 +462,12 @@
   "p": 0.7499286215885126,
   "status": "won",
   "formula": "cote ~1,35, matchs sans surprise, championnats fiables"
+ },
+ {
+  "day": "2026-12-15",
+  "createdAt": "2026-12-15T15:13:47.473Z",
+  "none": true,
+  "candidates": 2,
+  "formula": "cote ~1,35, matchs sans surprise, championnats fiables"
  }
 ]
