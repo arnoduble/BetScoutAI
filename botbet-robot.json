@@ -32,7 +32,12 @@
      "label": "Hull moins de 2.5 buts",
      "p": 0.925,
      "odds": 1.01,
-     "estimated": true
+     "estimated": true,
+     "status": "won",
+     "score": [
+      2,
+      0
+     ]
     },
     {
      "key": "P1|Benfica|Sp Braga|2026-12-14",
@@ -44,7 +49,12 @@
      "label": "Sp Braga moins de 2.5 buts",
      "p": 0.928,
      "odds": 1.01,
-     "estimated": true
+     "estimated": true,
+     "status": "won",
+     "score": [
+      3,
+      2
+     ]
     },
     {
      "key": "E2|Barnsley|Milton Keynes Dons|2026-12-15",
@@ -92,7 +102,12 @@
      "marketId": "U4.5",
      "label": "Moins de 4.5 buts",
      "p": 0.83,
-     "odds": 1.2
+     "odds": 1.2,
+     "status": "won",
+     "score": [
+      1,
+      2
+     ]
     },
     {
      "key": "SP1|Espanol|Celta|2026-12-14",
@@ -103,7 +118,12 @@
      "marketId": "U3.5",
      "label": "Moins de 3.5 buts",
      "p": 0.762,
-     "odds": 1.29
+     "odds": 1.29,
+     "status": "won",
+     "score": [
+      1,
+      1
+     ]
     },
     {
      "key": "E2|Peterboro|Notts County|2026-12-15",
@@ -163,6 +183,10 @@
   {
    "t": 1797273127996,
    "msg": "1 coupon : 🦈 Requin de 5 @2.56, mise 1000 F"
+  },
+  {
+   "t": 1797299745163,
+   "msg": "Aucun pari : pas de gros favori avec un avantage, pas assez de petites cotes sûres pour un coupon Requin dans les 48 heures. Je garde l'argent."
   }
  ],
  "start": 100000

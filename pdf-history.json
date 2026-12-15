@@ -410,7 +410,12 @@
     "label": "Juventus ou Monza (pas de nul)",
     "p": 0.8085285907762759,
     "odds": 1.18,
-    "estimated": false
+    "estimated": false,
+    "status": "won",
+    "score": [
+     1,
+     2
+    ]
    },
    {
     "key": "E0|Hull|Tottenham|2026-12-14",
@@ -422,12 +427,17 @@
     "label": "Tottenham ou nul",
     "p": 0.7977916964508723,
     "odds": 1.18,
-    "estimated": false
+    "estimated": false,
+    "status": "lost",
+    "score": [
+     2,
+     0
+    ]
    }
   ],
   "odds": 1.39,
   "p": 0.6450373960644383,
-  "status": "pending",
+  "status": "lost",
   "formula": "cote ~1,40, matchs sans surprise"
  }
 ]
