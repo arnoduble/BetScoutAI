@@ -26,6 +26,7 @@ import { matchLeg } from './recoupon.js';
 import { journalSnapshot } from './journal.js';
 import { robotLegs, robotState, robotProfit, ROBOT_RULES, ROBOT_START, requinLegs, requinCoupon } from './robot.js';
 import { legMarket, oddsVerdict } from './cotes.js';
+import { MONTANTE_BASE, MONTANTE_GOALS, MONTANTE_SIM, montanteRuns } from './montante.js';
 import { LONG_FAMILIES, LONG_STYLES, LONG_TARGETS, longLegs, longCoupons, chanceFor, legsFor } from './longcoupon.js';
 import { buildGrille, buildWeekendGrille, buildFixedGrille, grilleStats, GR_DRAW_MIN } from './grille.js';
 import { bestEvents, EVENT_FAMS, shotModel, expectedShots, SHOT_LEAGUES } from './event.js';
@@ -226,11 +227,11 @@ function refitAll() {
 }
 
 // ---------- routeur ----------
-const routes = { premium: viewPremium, matchs: viewMatchs, match: viewMatch, top: viewTop, analyse: viewAnalyse, coupon: viewCoupon, suivi: viewSuivi, chat: viewChat, pdf: viewPdf, weekend: viewWeekend, regle: viewRegle, desaccord: viewDesaccord, grille: viewGrille, cartons: viewCartons, buts: viewButs, long: viewLong, resultats: viewResults, bilan: viewBilan };
+const routes = { premium: viewPremium, matchs: viewMatchs, match: viewMatch, top: viewTop, analyse: viewAnalyse, coupon: viewCoupon, suivi: viewSuivi, chat: viewChat, pdf: viewPdf, weekend: viewWeekend, regle: viewRegle, desaccord: viewDesaccord, grille: viewGrille, cartons: viewCartons, buts: viewButs, long: viewLong, montante: viewMontante, resultats: viewResults, bilan: viewBilan };
 async function route() {
   const parts = (location.hash.replace(/^#\/?/, '') || 'chat').split('/').map(decodeURIComponent);
   const name = routes[parts[0]] ? parts[0] : 'chat'; // BetBot est la page d'accueil
-  const tab = name === 'match' ? 'matchs' : (name === 'pdf' || name === 'weekend' || name === 'regle' || name === 'desaccord' || name === 'cartons' || name === 'buts' || name === 'long' || name === 'bilan') ? 'top' : name;
+  const tab = name === 'match' ? 'matchs' : (name === 'pdf' || name === 'weekend' || name === 'regle' || name === 'desaccord' || name === 'cartons' || name === 'buts' || name === 'long' || name === 'montante' || name === 'bilan') ? 'top' : name;
   renderSportBar(['matchs', 'top', 'analyse'].includes(name), name === 'top');
   document.querySelectorAll('.tabbar a').forEach(a => a.classList.toggle('active', a.dataset.tab === tab));
   window.scrollTo(0, 0);
@@ -1084,6 +1085,7 @@ async function viewTop() {
     <a href="#/grille" class="card pdf-banner">🔢 <b>Grille IA 12</b><span class="small muted"> · 12 matchs, 4 à 5 nuls ciblés, 7 à 8 victoires, avec le suivi</span> ›</a>
     <a href="#/weekend" class="card pdf-banner">🗓️ <b>Coupons du week-end</b><span class="small muted"> · Safe, Standard, Ambitieux, Millionnaire, avec l'historique</span> ›</a>
     <a href="#/pdf" class="card pdf-banner">👨‍👧 <b>Coupon du père de famille</b><span class="small muted"> · le coupon du jour pour tous, avec l'historique des résultats</span> ›</a>
+    <a href="#/montante" class="card pdf-banner">📈 <b>Montante du père de famille</b><span class="small muted"> · 10 000 F remis jour après jour, durée et réussite des montantes</span> ›</a>
     <div class="chips">${ranges.map(([d, l]) => `<button class="chip ${state.topRange === d ? 'on' : ''}" data-range="${d}">${l}</button>`).join('')}</div>
     <div class="seg scroll">${[['createur', '🛠️ Créer mon coupon'], ['1n2', '1N2'], ['buteurs', '⚽ Buteurs & passeurs'], ['tipster', `${ROBOT} Tipster IA`], ['c10', 'C10'], ['btts', 'BTTS'], ['pieges', '⚠️ Pièges'], ['coupons', 'Coupons IA'], ['synthese', 'Synthèse'], ['montante', 'Montante'], ['mycombi', 'MyCombi'], ['safe', 'Plus sûrs'], ['value', 'Value']].map(([k, l]) => `<button data-tt="${k}" class="${state.topTab === k ? 'on' : ''}">${l}${PREMIUM_TABS.has(k) && !PREM.isPremium() ? ' 🔒' : ''}</button>`).join('')}</div>
     <div id="topc">${loader('Analyse de tous les championnats...')}</div>`;
@@ -2695,6 +2697,7 @@ async function chatRecouponBase(legs) {
 async function chatAnswer(text) {
   // dictee vocale : « République match » -> « rubrique matchs »
   text = text.replace(/r[ée]publique(?=\s*(des\s+)?match)/gi, 'rubrique');
+  if ((/\bmontante\b.*(p[eè]re|famille)/i.test(text) || /^\s*(la )?montante\s*\??\s*$/i.test(text)) && !parseCouponText(text)) return chatMontante();
   if (/p[eè]re de famille|coupon du jour/i.test(text)) return chatPdf();
   if (/\brobot\b|bankroll (du |de l.)?(robot|assistant|ia)/i.test(text)) return chatRobot();
   if (/grosses? cotes?|coupons? longs?|style fifi/i.test(text) && !parseCouponText(text)) return chatLong(text);
@@ -3488,6 +3491,7 @@ async function viewPdf() {
   const cur = list.find(c => c.day === today);
   const s = pdfStats(hist);
   let h = `<div class="small muted" style="margin-bottom:8px">Chaque matin vers 9 h, l'IA choisit ${PDF_LEGS} paris (${PDF_MAX_LEGS} au plus) pour une cote totale d'environ 1,40 : chaque pari a au moins ${pct(PDF_MIN_P)} de chances, une vraie cote du bookmaker d'au moins ${fmtOdds(PDF_MIN_ODDS)}, et l'IA doit être d'accord avec le bookmaker. Pas de match à surprise : s'il n'y en a pas assez, pas de coupon. Le même coupon pour tout le monde.</div>`;
+  h += `<a href="#/montante" class="card pdf-banner">📈 <b>Montante du père de famille</b><span class="small muted"> · 10 000 F remis jour après jour</span> ›</a>`;
   if (!cur) h += `<div class="card">⏳ Le coupon d'aujourd'hui sera publié vers 9 h.</div>`;
   else if (cur.none) h += `<div class="card">🚫 <b>Pas de coupon aujourd'hui.</b> Aucun match du jour n'était assez sûr. Mieux vaut ne pas jouer que jouer un mauvais coupon.</div>`;
   else {
@@ -4196,6 +4200,55 @@ function bankrollCard(s, settled) {
       • Mise moins quand tu baisses, un peu plus quand tu montes : la mise suit la bankroll.<br>
       <span class="muted">La gestion de bankroll ne fait pas gagner : elle évite de tout perdre. On ne gagne sur la durée qu'avec des paris dont la cote dépasse la vraie probabilité.</span></div>
     <div class="small" style="margin-top:6px">Capital de départ modifiable dans ⚙️ Réglages.</div></details>`;
+}
+
+// ---------- 📈 MONTANTE DU PERE DE FAMILLE (www/js/montante.js) ----------
+const goalName = (g) => g ? `Encaisser après ${g} paliers` : 'Sans objectif';
+async function viewMontante() {
+  const goal = state.montGoal ?? 3;
+  $view.innerHTML = `<h2>📈 Montante du père de famille</h2><div id="mtc">${loader('Calcul de la montante...')}</div>`;
+  let hist;
+  try { hist = await loadPdfHistory(); } catch { const el = document.getElementById('mtc'); if (el) el.innerHTML = `<div class="card">Impossible de charger l'historique. Vérifie ta connexion et réessaie.</div>`; return; }
+  const el = document.getElementById('mtc'); if (!el) return;
+  const m = montanteRuns(hist, { goal }), st = m.stats, cur = m.current, S = MONTANTE_SIM, sg = S.goals[goal] || S.goals[0];
+  const today = new Date().toISOString().slice(0, 10), todayC = hist.find(c => c.day === today);
+  let h = `<div class="card small">⚠️ <b>Une montante remet tout le gain sur le coupon suivant : un seul échec et tout est perdu.</b> Sans objectif, chaque montante finit forcément à -${money(MONTANTE_BASE)}. Fixe-toi un objectif et encaisse.</div>
+    <div class="small muted">Objectif</div><div class="chips">${MONTANTE_GOALS.map(g => `<button class="chip ${g === goal ? 'on' : ''}" data-mg="${g}">${g ? g + ' paliers' : 'Sans objectif'}</button>`).join('')}</div>`;
+  // montante en cours
+  if (cur) {
+    const last = cur.steps.at(-1), pend = last?.status === 'pending';
+    h += `<div class="card"><b>🔥 Montante en cours</b> <span class="small muted">· depuis le ${esc(dayLabel(Date.parse(cur.start)))}</span>
+      <div class="center" style="margin:8px 0"><span class="balance">${money(pend ? last.stake : cur.amount)}</span></div>
+      <div class="small">Palier <b>${cur.paliers}</b>${goal ? ` sur ${goal}` : ''} · ${pend ? `en jeu aujourd'hui sur le coupon à ${fmtOdds(last.odds)} → <b>${money(Math.round(last.stake * last.odds))}</b> si gagné` : todayC?.none ? 'pas de coupon aujourd\'hui : la montante attend demain' : `prochaine mise : <b>${money(cur.amount)}</b> sur le prochain coupon`}</div>
+      ${cur.steps.map(s2 => `<div class="small">${s2.status === 'won' ? '✅' : s2.status === 'lost' ? '❌' : s2.status === 'void' ? '↩️' : '⏳'} ${esc(dayLabel(Date.parse(s2.day)))} · cote ${fmtOdds(s2.odds)} · ${money(s2.stake)} → ${s2.status === 'pending' ? '…' : money(s2.after)}</div>`).join('')}</div>`;
+  } else h += `<div class="card">⏳ Pas de montante en cours : la prochaine démarre avec ${money(MONTANTE_BASE)} sur le prochain coupon du père de famille.</div>`;
+  // statistiques reelles
+  h += `<div class="card"><b>📊 Montantes réelles</b> <span class="small muted">· ${goalName(goal)}</span>
+    <div class="small">Coupons joués : <b>${st.coupons}</b> · gagnés ${st.won}, perdus ${st.lost} · réussite par jour <b>${st.rate == null ? '-' : pct(st.rate)}</b></div>
+    <div class="small">Montantes terminées : <b>${st.finished}</b>${goal ? ` · encaissées ${st.cashed}` : ''} · durée moyenne <b>${st.avgDays == null ? '-' : st.avgDays.toFixed(1).replace('.', ',') + ' jours'}</b> · paliers moyens ${st.avgPaliers == null ? '-' : st.avgPaliers.toFixed(1).replace('.', ',')}</div>
+    <div class="small">Record : <b>${st.maxPaliers} paliers</b> · montant le plus haut atteint ${money(st.best)}</div>
+    <div class="small">Bilan : <b style="color:${st.bank >= 0 ? 'var(--accent)' : 'var(--red)'}">${st.bank >= 0 ? '+' : ''}${money(st.bank)}</b> <span class="muted">(${MONTANTE_BASE.toLocaleString('fr-FR')} F de départ par montante)</span></div>
+    ${st.coupons < 60 ? `<div class="small muted" style="margin-top:4px">Encore peu de coupons : ces chiffres bougeront beaucoup. Regarde aussi la simulation ci-dessous.</div>` : ''}</div>`;
+  // simulation
+  h += `<div class="card"><b>📚 Simulation 2019-2026</b> <span class="small muted">· ${S.coupons} coupons avec la même règle, vraies cotes</span>
+    <div class="small">Réussite par jour ${pct(S.rate)} · cote moyenne ${fmtOdds(S.odds)} · une montante dure en moyenne <b>${String(S.avgRun).replace('.', ',')} paliers</b> (moitié des montantes : 2 ou moins, record ${S.record})</div>
+    <div class="small">Atteindre : ${[2, 3, 5, 7, 10].map(k => `${k} paliers <b>${pct(S.reach[k])}</b>`).join(' · ')}</div>
+    <div class="small">${goalName(goal)} : ${goal ? `${pct(sg.cashed)} des montantes encaissées, ` : ''}durée moyenne ${String(sg.days).replace('.', ',')} jours, <b>${money(sg.perRun)} par montante en moyenne</b></div>
+    <div class="small muted" style="margin-top:4px">Aucun objectif n'a été gagnant sur l'ensemble des 7 saisons : le moins coûteux est d'encaisser après 2 paliers.</div></div>`;
+  // historique des montantes
+  const past = m.runs.filter(r => r.end !== 'running').reverse();
+  if (past.length) h += `<div class="small muted">Montantes terminées</div>` + past.slice(0, 30).map(r => `<div class="card small">${r.end === 'cashed' ? '💰' : '❌'} ${esc(dayLabel(Date.parse(r.start)))} → ${esc(dayLabel(Date.parse(r.last)))} · ${r.steps.length} jour${r.steps.length > 1 ? 's' : ''} · ${r.paliers} palier${r.paliers > 1 ? 's' : ''} · ${r.end === 'cashed' ? `encaissé <b>${money(r.amount)}</b>` : `perdu après ${money(Math.max(...r.steps.map(x => x.stake)))} en jeu`}</div>`).join('');
+  el.innerHTML = h;
+  el.querySelectorAll('[data-mg]').forEach(b => b.onclick = () => { state.montGoal = +b.dataset.mg; viewMontante(); });
+}
+/** Chat : « montante » */
+async function chatMontante() {
+  let hist; try { hist = await loadPdfHistory(); } catch { return '📈 Je n\'arrive pas à charger l\'historique du père de famille pour le moment.'; }
+  const goal = state.montGoal ?? 3, m = montanteRuns(hist, { goal }), cur = m.current, st = m.stats, last = cur?.steps.at(-1);
+  return `📈 <b>Montante du père de famille</b> (${MONTANTE_BASE.toLocaleString('fr-FR')} F, ${goalName(goal).toLowerCase()}) : `
+    + (cur ? `palier <b>${cur.paliers}</b>, ${last?.status === 'pending' ? `${money(last.stake)} en jeu aujourd'hui` : `prochaine mise ${money(cur.amount)}`}.` : 'pas de montante en cours.')
+    + `<br>Réussite par jour ${st.rate == null ? '-' : pct(st.rate)}, durée moyenne ${st.avgDays == null ? '-' : st.avgDays.toFixed(1).replace('.', ',') + ' jours'}, bilan ${st.bank >= 0 ? '+' : ''}${money(st.bank)}.`
+    + `<div class="small muted" style="margin-top:4px">Sur 2019-2026, une montante dure en moyenne ${String(MONTANTE_SIM.avgRun).replace('.', ',')} paliers : encaisse tôt.</div><div class="chips" style="margin-top:6px"><a class="chip on" href="#/montante">📈 Voir la montante</a></div>`;
 }
 
 // ---------- 🎰 COUPONS A GROSSE COTE (style coupons longs a petites cotes, www/js/longcoupon.js) ----------
