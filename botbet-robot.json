@@ -182,13 +182,93 @@
      "label": "AEK ou nul",
      "p": 0.878,
      "odds": 1.15,
-     "why": "🦈 double chance du favori sous-estimée"
+     "why": "🦈 double chance du favori sous-estimée",
+     "status": "won",
+     "score": [
+      0,
+      3
+     ]
     }
    ],
    "odds": 2.56,
    "p": 0.341,
    "estimated": true,
    "ev": -0.127,
+   "stake": 1000,
+   "status": "won",
+   "settledAt": 1797448093961,
+   "profit": 1559
+  },
+  {
+   "id": "Qmxqi6pl5",
+   "t": 1797448093961,
+   "mode": "requin",
+   "legs": [
+    {
+     "key": "T1|Kasimpasa|Fenerbahce|2026-12-18",
+     "league": "T1",
+     "home": "Kasimpasa",
+     "away": "Fenerbahce",
+     "date": 1797613200000,
+     "marketId": "X2",
+     "label": "Fenerbahce ou nul",
+     "p": 0.871,
+     "odds": 1.14,
+     "why": "🦈 double chance du favori sous-estimée"
+    },
+    {
+     "key": "T1|Amedspor|Goztep|2026-12-18",
+     "league": "T1",
+     "home": "Amedspor",
+     "away": "Goztep",
+     "date": 1797613200000,
+     "marketId": "U4.5",
+     "label": "Moins de 4.5 buts",
+     "p": 0.85,
+     "odds": 1.14
+    },
+    {
+     "key": "I1|Frosinone|Lazio|2026-12-18",
+     "league": "I1",
+     "home": "Frosinone",
+     "away": "Lazio",
+     "date": 1797615000000,
+     "marketId": "O1.5",
+     "label": "Plus de 1.5 buts",
+     "p": 0.892,
+     "odds": 1.1,
+     "why": "🔓 match ouvert : buts attendus · 🦈 plus de 1,5 but sous-estimé"
+    },
+    {
+     "key": "D2|Nurnberg|Osnabruck|2026-12-18",
+     "league": "D2",
+     "home": "Nurnberg",
+     "away": "Osnabruck",
+     "date": 1797615000000,
+     "marketId": "H_O0.5",
+     "label": "Nurnberg plus de 0.5 buts",
+     "p": 0.857,
+     "odds": 1.1,
+     "estimated": true,
+     "why": "🦈 le favori marque plus souvent que prévu"
+    },
+    {
+     "key": "D2|Cottbus|Holstein Kiel|2026-12-18",
+     "league": "D2",
+     "home": "Cottbus",
+     "away": "Holstein Kiel",
+     "date": 1797615000000,
+     "marketId": "O1.5",
+     "label": "Plus de 1.5 buts",
+     "p": 0.854,
+     "odds": 1.16,
+     "why": "🔓 match ouvert : buts attendus · 🦈 plus de 1,5 but sous-estimé"
+    }
+   ],
+   "odds": 1.82,
+   "p": 0.483,
+   "estimated": true,
+   "ev": -0.121,
    "stake": 1000,
    "status": "pending"
   }
@@ -229,6 +309,10 @@
   {
    "t": 1797421609297,
    "msg": "Aucun pari : pas de gros favori avec un avantage, pas assez de petites cotes sûres pour un coupon Requin dans les 48 heures. Je garde l'argent."
+  },
+  {
+   "t": 1797448093961,
+   "msg": "1 coupon : 🦈 Requin de 5 @1.82, mise 1000 F"
   }
  ],
  "start": 100000
