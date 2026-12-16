@@ -225,6 +225,10 @@
   {
    "t": 1797393421558,
    "msg": "Aucun pari : pas de gros favori avec un avantage, pas assez de petites cotes sûres pour un coupon Requin dans les 48 heures. Je garde l'argent."
+  },
+  {
+   "t": 1797421609297,
+   "msg": "Aucun pari : pas de gros favori avec un avantage, pas assez de petites cotes sûres pour un coupon Requin dans les 48 heures. Je garde l'argent."
   }
  ],
  "start": 100000

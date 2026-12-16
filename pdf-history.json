@@ -446,5 +446,12 @@
   "none": true,
   "candidates": 0,
   "formula": "cote ~1,40, matchs sans surprise"
+ },
+ {
+  "day": "2026-12-16",
+  "createdAt": "2026-12-16T11:46:56.840Z",
+  "none": true,
+  "candidates": 0,
+  "formula": "cote ~1,40, matchs sans surprise"
  }
 ]
