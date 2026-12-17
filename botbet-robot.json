@@ -344,6 +344,78 @@
    "ev": -0.175,
    "stake": 1000,
    "status": "pending"
+  },
+  {
+   "id": "Qmxrpk3l8",
+   "t": 1797520942124,
+   "mode": "requin",
+   "legs": [
+    {
+     "key": "E3|Northampton|Exeter|2026-12-19",
+     "league": "E3",
+     "home": "Northampton",
+     "away": "Exeter",
+     "date": 1797683400000,
+     "marketId": "U4.5",
+     "label": "Moins de 4.5 buts",
+     "p": 0.913,
+     "odds": 1.1
+    },
+    {
+     "key": "D1|Augsburg|Paderborn|2026-12-19",
+     "league": "D1",
+     "home": "Augsburg",
+     "away": "Paderborn",
+     "date": 1797690600000,
+     "marketId": "O1.5",
+     "label": "Plus de 1.5 buts",
+     "p": 0.918,
+     "odds": 1.1,
+     "why": "🔓 match ouvert : buts attendus · 🦈 plus de 1,5 but sous-estimé · ⚽ Bundesliga : plus de buts que prévu"
+    },
+    {
+     "key": "E0|Bournemouth|Coventry|2026-12-19",
+     "league": "E0",
+     "home": "Bournemouth",
+     "away": "Coventry",
+     "date": 1797692400000,
+     "marketId": "1X",
+     "label": "Bournemouth ou nul",
+     "p": 0.899,
+     "odds": 1.1,
+     "why": "🦈 double chance du favori sous-estimée"
+    },
+    {
+     "key": "E0|Man City|Hull|2026-12-19",
+     "league": "E0",
+     "home": "Man City",
+     "away": "Hull",
+     "date": 1797692400000,
+     "marketId": "O1.5",
+     "label": "Plus de 1.5 buts",
+     "p": 0.889,
+     "odds": 1.12,
+     "why": "🔓 match ouvert : buts attendus · 🦈 plus de 1,5 but sous-estimé"
+    },
+    {
+     "key": "E3|York|Crawley Town|2026-12-19",
+     "league": "E3",
+     "home": "York",
+     "away": "Crawley Town",
+     "date": 1797692400000,
+     "marketId": "1X",
+     "label": "York ou nul",
+     "p": 0.877,
+     "odds": 1.11,
+     "why": "🦈 double chance du favori sous-estimée"
+    }
+   ],
+   "odds": 1.65,
+   "p": 0.587,
+   "estimated": false,
+   "ev": -0.031,
+   "stake": 1000,
+   "status": "pending"
   }
  ],
  "log": [
@@ -394,6 +466,10 @@
   {
    "t": 1797501336816,
    "msg": "Aucun pari : pas de gros favori avec un avantage, pas assez de petites cotes sûres pour un coupon Requin dans les 48 heures. Je garde l'argent."
+  },
+  {
+   "t": 1797520942124,
+   "msg": "1 coupon : 🦈 Requin de 5 @1.65, mise 1000 F"
   }
  ],
  "start": 100000
