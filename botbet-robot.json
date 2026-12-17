@@ -271,6 +271,79 @@
    "ev": -0.121,
    "stake": 1000,
    "status": "pending"
+  },
+  {
+   "id": "Qmxqwhi5o",
+   "t": 1797472112172,
+   "mode": "requin",
+   "legs": [
+    {
+     "key": "E3|Crewe|Salford|2026-12-17",
+     "league": "E3",
+     "home": "Crewe",
+     "away": "Salford",
+     "date": 1797537600000,
+     "marketId": "U4.5",
+     "label": "Moins de 4.5 buts",
+     "p": 0.829,
+     "odds": 1.17
+    },
+    {
+     "key": "N1|Telstar|Willem II|2026-12-18",
+     "league": "N1",
+     "home": "Telstar",
+     "away": "Willem II",
+     "date": 1797620400000,
+     "marketId": "H_O0.5",
+     "label": "Telstar plus de 0.5 buts",
+     "p": 0.859,
+     "odds": 1.1,
+     "estimated": true,
+     "why": "🦈 le favori marque plus souvent que prévu"
+    },
+    {
+     "key": "D1|Bayern Munich|Werder Bremen|2026-12-18",
+     "league": "D1",
+     "home": "Bayern Munich",
+     "away": "Werder Bremen",
+     "date": 1797622200000,
+     "marketId": "1X",
+     "label": "Bayern Munich ou nul",
+     "p": 0.896,
+     "odds": 1.11,
+     "why": "🦈 double chance du favori sous-estimée"
+    },
+    {
+     "key": "I1|Lecce|Inter|2026-12-18",
+     "league": "I1",
+     "home": "Lecce",
+     "away": "Inter",
+     "date": 1797623100000,
+     "marketId": "O1.5",
+     "label": "Plus de 1.5 buts",
+     "p": 0.881,
+     "odds": 1.11,
+     "why": "🔓 match ouvert : buts attendus · 🦈 plus de 1,5 but sous-estimé"
+    },
+    {
+     "key": "E2|Cambridge|Stevenage|2026-12-18",
+     "league": "E2",
+     "home": "Cambridge",
+     "away": "Stevenage",
+     "date": 1797623100000,
+     "marketId": "H_U2.5",
+     "label": "Cambridge moins de 2.5 buts",
+     "p": 0.843,
+     "odds": 1.1,
+     "estimated": true
+    }
+   ],
+   "odds": 1.74,
+   "p": 0.474,
+   "estimated": true,
+   "ev": -0.175,
+   "stake": 1000,
+   "status": "pending"
   }
  ],
  "log": [
@@ -313,6 +386,10 @@
   {
    "t": 1797448093961,
    "msg": "1 coupon : 🦈 Requin de 5 @1.82, mise 1000 F"
+  },
+  {
+   "t": 1797472112172,
+   "msg": "1 coupon : 🦈 Requin de 5 @1.74, mise 1000 F"
   }
  ],
  "start": 100000
