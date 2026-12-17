@@ -286,7 +286,12 @@
      "marketId": "U4.5",
      "label": "Moins de 4.5 buts",
      "p": 0.829,
-     "odds": 1.17
+     "odds": 1.17,
+     "status": "won",
+     "score": [
+      1,
+      1
+     ]
     },
     {
      "key": "N1|Telstar|Willem II|2026-12-18",
@@ -545,6 +550,10 @@
   {
    "t": 1797530233024,
    "msg": "1 coupon : 🦈 Requin de 5 @1.71, mise 1000 F"
+  },
+  {
+   "t": 1797545315967,
+   "msg": "Aucun pari : pas de gros favori avec un avantage, déjà 3 coupons Requin aujourd'hui dans les 48 heures. Je garde l'argent."
   }
  ],
  "start": 100000
