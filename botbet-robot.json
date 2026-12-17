@@ -416,6 +416,77 @@
    "ev": -0.031,
    "stake": 1000,
    "status": "pending"
+  },
+  {
+   "id": "Qmxrv38hs",
+   "t": 1797530233024,
+   "mode": "requin",
+   "legs": [
+    {
+     "key": "SP1|Sevilla|Santander|2026-12-19",
+     "league": "SP1",
+     "home": "Sevilla",
+     "away": "Santander",
+     "date": 1797685200000,
+     "marketId": "O1.5",
+     "label": "Plus de 1.5 buts",
+     "p": 0.874,
+     "odds": 1.15,
+     "why": "🔓 match ouvert : buts attendus · 🦈 plus de 1,5 but sous-estimé"
+    },
+    {
+     "key": "E0|Leeds|Fulham|2026-12-19",
+     "league": "E0",
+     "home": "Leeds",
+     "away": "Fulham",
+     "date": 1797692400000,
+     "marketId": "U4.5",
+     "label": "Moins de 4.5 buts",
+     "p": 0.882,
+     "odds": 1.11
+    },
+    {
+     "key": "E3|Newport County|Oldham|2026-12-19",
+     "league": "E3",
+     "home": "Newport County",
+     "away": "Oldham",
+     "date": 1797692400000,
+     "marketId": "U4.5",
+     "label": "Moins de 4.5 buts",
+     "p": 0.874,
+     "odds": 1.11
+    },
+    {
+     "key": "T1|Galatasaray|Alanyaspor|2026-12-19",
+     "league": "T1",
+     "home": "Galatasaray",
+     "away": "Alanyaspor",
+     "date": 1797696000000,
+     "marketId": "O1.5",
+     "label": "Plus de 1.5 buts",
+     "p": 0.891,
+     "odds": 1.1,
+     "why": "🔓 match ouvert : buts attendus · 🦈 plus de 1,5 but sous-estimé"
+    },
+    {
+     "key": "D1|RB Leipzig|Dortmund|2026-12-19",
+     "league": "D1",
+     "home": "RB Leipzig",
+     "away": "Dortmund",
+     "date": 1797701400000,
+     "marketId": "O1.5",
+     "label": "Plus de 1.5 buts",
+     "p": 0.919,
+     "odds": 1.1,
+     "why": "🔓 match ouvert : buts attendus · 🦈 plus de 1,5 but sous-estimé · ⚽ Bundesliga : plus de buts que prévu"
+    }
+   ],
+   "odds": 1.71,
+   "p": 0.552,
+   "estimated": false,
+   "ev": -0.056,
+   "stake": 1000,
+   "status": "pending"
   }
  ],
  "log": [
@@ -470,6 +541,10 @@
   {
    "t": 1797520942124,
    "msg": "1 coupon : 🦈 Requin de 5 @1.65, mise 1000 F"
+  },
+  {
+   "t": 1797530233024,
+   "msg": "1 coupon : 🦈 Requin de 5 @1.71, mise 1000 F"
   }
  ],
  "start": 100000
