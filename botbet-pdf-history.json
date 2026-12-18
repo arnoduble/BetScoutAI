@@ -483,5 +483,41 @@
   "none": true,
   "candidates": 1,
   "formula": "cote ~1,35, matchs sans surprise, championnats fiables"
+ },
+ {
+  "day": "2026-12-18",
+  "createdAt": "2026-12-18T12:51:47.731Z",
+  "legs": [
+   {
+    "key": "T1|Kasimpasa|Fenerbahce|2026-12-18",
+    "league": "T1",
+    "home": "Kasimpasa",
+    "away": "Fenerbahce",
+    "date": 1797613200000,
+    "marketId": "X2",
+    "label": "Fenerbahce ou nul",
+    "p": 0.8766106051864987,
+    "odds": 1.12,
+    "estimated": false,
+    "why": "🦈 double chance du favori sous-estimée"
+   },
+   {
+    "key": "I1|Lecce|Inter|2026-12-18",
+    "league": "I1",
+    "home": "Lecce",
+    "away": "Inter",
+    "date": 1797623100000,
+    "marketId": "O1.5",
+    "label": "Plus de 1.5 buts",
+    "p": 0.8658254954419007,
+    "odds": 1.14,
+    "estimated": false,
+    "why": "🔓 match ouvert : buts attendus · 🦈 plus de 1,5 but sous-estimé"
+   }
+  ],
+  "odds": 1.28,
+  "p": 0.7589918115452247,
+  "status": "pending",
+  "formula": "cote ~1,35, matchs sans surprise, championnats fiables"
  }
 ]

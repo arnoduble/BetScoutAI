@@ -460,5 +460,39 @@
   "none": true,
   "candidates": 0,
   "formula": "cote ~1,40, matchs sans surprise"
+ },
+ {
+  "day": "2026-12-18",
+  "createdAt": "2026-12-18T12:51:55.139Z",
+  "legs": [
+   {
+    "key": "N1|Telstar|Willem II|2026-12-18",
+    "league": "N1",
+    "home": "Telstar",
+    "away": "Willem II",
+    "date": 1797620400000,
+    "marketId": "1X",
+    "label": "Telstar ou nul",
+    "p": 0.7851293503863978,
+    "odds": 1.21,
+    "estimated": false
+   },
+   {
+    "key": "I1|Lecce|Inter|2026-12-18",
+    "league": "I1",
+    "home": "Lecce",
+    "away": "Inter",
+    "date": 1797623100000,
+    "marketId": "12",
+    "label": "Lecce ou Inter (pas de nul)",
+    "p": 0.8445085684126328,
+    "odds": 1.12,
+    "estimated": false
+   }
+  ],
+  "odds": 1.36,
+  "p": 0.6630484637135571,
+  "status": "pending",
+  "formula": "cote ~1,40, matchs sans surprise"
  }
 ]
