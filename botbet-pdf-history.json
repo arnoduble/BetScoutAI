@@ -517,12 +517,17 @@
     "p": 0.8658254954419007,
     "odds": 1.14,
     "estimated": false,
-    "why": "🔓 match ouvert : buts attendus · 🦈 plus de 1,5 but sous-estimé"
+    "why": "🔓 match ouvert : buts attendus · 🦈 plus de 1,5 but sous-estimé",
+    "status": "won",
+    "score": [
+     1,
+     5
+    ]
    }
   ],
   "odds": 1.28,
   "p": 0.7589918115452247,
-  "status": "pending",
+  "status": "won",
   "formula": "cote ~1,35, matchs sans surprise, championnats fiables"
  }
 ]

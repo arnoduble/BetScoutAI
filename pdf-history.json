@@ -475,7 +475,12 @@
     "label": "Telstar ou nul",
     "p": 0.7851293503863978,
     "odds": 1.21,
-    "estimated": false
+    "estimated": false,
+    "status": "won",
+    "score": [
+     2,
+     0
+    ]
    },
    {
     "key": "I1|Lecce|Inter|2026-12-18",
@@ -487,12 +492,17 @@
     "label": "Lecce ou Inter (pas de nul)",
     "p": 0.8445085684126328,
     "odds": 1.12,
-    "estimated": false
+    "estimated": false,
+    "status": "won",
+    "score": [
+     1,
+     5
+    ]
    }
   ],
   "odds": 1.36,
   "p": 0.6630484637135571,
-  "status": "pending",
+  "status": "won",
   "formula": "cote ~1,40, matchs sans surprise"
  }
 ]
