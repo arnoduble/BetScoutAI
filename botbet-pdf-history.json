@@ -499,7 +499,12 @@
     "p": 0.8766106051864987,
     "odds": 1.12,
     "estimated": false,
-    "why": "🦈 double chance du favori sous-estimée"
+    "why": "🦈 double chance du favori sous-estimée",
+    "status": "won",
+    "score": [
+     0,
+     0
+    ]
    },
    {
     "key": "I1|Lecce|Inter|2026-12-18",

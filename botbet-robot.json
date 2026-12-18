@@ -214,7 +214,12 @@
      "label": "Fenerbahce ou nul",
      "p": 0.871,
      "odds": 1.14,
-     "why": "🦈 double chance du favori sous-estimée"
+     "why": "🦈 double chance du favori sous-estimée",
+     "status": "won",
+     "score": [
+      0,
+      0
+     ]
     },
     {
      "key": "T1|Amedspor|Goztep|2026-12-18",
@@ -225,7 +230,12 @@
      "marketId": "U4.5",
      "label": "Moins de 4.5 buts",
      "p": 0.85,
-     "odds": 1.14
+     "odds": 1.14,
+     "status": "won",
+     "score": [
+      3,
+      0
+     ]
     },
     {
      "key": "I1|Frosinone|Lazio|2026-12-18",
@@ -237,7 +247,12 @@
      "label": "Plus de 1.5 buts",
      "p": 0.892,
      "odds": 1.1,
-     "why": "🔓 match ouvert : buts attendus · 🦈 plus de 1,5 but sous-estimé"
+     "why": "🔓 match ouvert : buts attendus · 🦈 plus de 1,5 but sous-estimé",
+     "status": "won",
+     "score": [
+      2,
+      6
+     ]
     },
     {
      "key": "D2|Nurnberg|Osnabruck|2026-12-18",
@@ -250,7 +265,12 @@
      "p": 0.857,
      "odds": 1.1,
      "estimated": true,
-     "why": "🦈 le favori marque plus souvent que prévu"
+     "why": "🦈 le favori marque plus souvent que prévu",
+     "status": "won",
+     "score": [
+      2,
+      2
+     ]
     },
     {
      "key": "D2|Cottbus|Holstein Kiel|2026-12-18",
@@ -262,7 +282,12 @@
      "label": "Plus de 1.5 buts",
      "p": 0.854,
      "odds": 1.16,
-     "why": "🔓 match ouvert : buts attendus · 🦈 plus de 1,5 but sous-estimé"
+     "why": "🔓 match ouvert : buts attendus · 🦈 plus de 1,5 but sous-estimé",
+     "status": "lost",
+     "score": [
+      1,
+      0
+     ]
     }
    ],
    "odds": 1.82,
@@ -270,7 +295,9 @@
    "estimated": true,
    "ev": -0.121,
    "stake": 1000,
-   "status": "pending"
+   "status": "lost",
+   "settledAt": 1797623253897,
+   "profit": -1000
   },
   {
    "id": "Qmxqwhi5o",
@@ -562,6 +589,78 @@
    "ev": -0.061,
    "stake": 1000,
    "status": "pending"
+  },
+  {
+   "id": "Qmxtegzux",
+   "t": 1797623253897,
+   "mode": "requin",
+   "legs": [
+    {
+     "key": "I1|Torino|Cagliari|2026-12-20",
+     "league": "I1",
+     "home": "Torino",
+     "away": "Cagliari",
+     "date": 1797775200000,
+     "marketId": "U4.5",
+     "label": "Moins de 4.5 buts",
+     "p": 0.893,
+     "odds": 1.1
+    },
+    {
+     "key": "N1|Go Ahead Eagles|Ajax|2026-12-20",
+     "league": "N1",
+     "home": "Go Ahead Eagles",
+     "away": "Ajax",
+     "date": 1797781500000,
+     "marketId": "O1.5",
+     "label": "Plus de 1.5 buts",
+     "p": 0.891,
+     "odds": 1.11,
+     "why": "🔓 match ouvert : buts attendus · 🦈 plus de 1,5 but sous-estimé"
+    },
+    {
+     "key": "T1|Besiktas|Rizespor|2026-12-20",
+     "league": "T1",
+     "home": "Besiktas",
+     "away": "Rizespor",
+     "date": 1797782400000,
+     "marketId": "O1.5",
+     "label": "Plus de 1.5 buts",
+     "p": 0.892,
+     "odds": 1.11,
+     "why": "🔓 match ouvert : buts attendus · 🦈 plus de 1,5 but sous-estimé"
+    },
+    {
+     "key": "E0|Arsenal|Man United|2026-12-20",
+     "league": "E0",
+     "home": "Arsenal",
+     "away": "Man United",
+     "date": 1797784200000,
+     "marketId": "1X",
+     "label": "Arsenal ou nul",
+     "p": 0.895,
+     "odds": 1.11,
+     "why": "🦈 double chance du favori sous-estimée"
+    },
+    {
+     "key": "D1|Union Berlin|Hoffenheim|2026-12-20",
+     "league": "D1",
+     "home": "Union Berlin",
+     "away": "Hoffenheim",
+     "date": 1797784200000,
+     "marketId": "O1.5",
+     "label": "Plus de 1.5 buts",
+     "p": 0.891,
+     "odds": 1.15,
+     "why": "🔓 match ouvert : buts attendus · 🦈 plus de 1,5 but sous-estimé · ⚽ Bundesliga : plus de buts que prévu"
+    }
+   ],
+   "odds": 1.73,
+   "p": 0.566,
+   "estimated": false,
+   "ev": -0.021,
+   "stake": 1000,
+   "status": "pending"
   }
  ],
  "log": [
@@ -636,6 +735,10 @@
   {
    "t": 1797607324960,
    "msg": "Aucun pari : pas de gros favori avec un avantage, trop d'argent déjà en jeu pour le mode Requin dans les 48 heures. Je garde l'argent."
+  },
+  {
+   "t": 1797623253897,
+   "msg": "1 coupon : 🦈 Requin de 5 @1.73, mise 1000 F"
   }
  ],
  "start": 100000

@@ -796,5 +796,315 @@
     "status": "lost"
    }
   ]
+ },
+ {
+  "weekend": "2026-12-19",
+  "createdAt": "2026-12-18T19:47:46.200Z",
+  "coupons": [
+   {
+    "profile": "sur70",
+    "legs": [
+     {
+      "key": "E2|Bromley|Bradford|2026-12-19",
+      "league": "E2",
+      "home": "Bromley",
+      "away": "Bradford",
+      "date": 1797692400000,
+      "marketId": "X2",
+      "label": "Bradford ou nul",
+      "p": 0.8114861758569621,
+      "odds": 1.16,
+      "estimated": false
+     },
+     {
+      "key": "E2|Stockport|Milton Keynes Dons|2026-12-19",
+      "league": "E2",
+      "home": "Stockport",
+      "away": "Milton Keynes Dons",
+      "date": 1797692400000,
+      "marketId": "1X",
+      "label": "Stockport ou nul",
+      "p": 0.8018245967559179,
+      "odds": 1.16,
+      "estimated": false
+     }
+    ],
+    "odds": 1.35,
+    "p": 0.6506695757295106,
+    "status": "pending"
+   },
+   {
+    "profile": "safe",
+    "legs": [
+     {
+      "key": "E2|Sheffield Weds|Luton|2026-12-19",
+      "league": "E2",
+      "home": "Sheffield Weds",
+      "away": "Luton",
+      "date": 1797683400000,
+      "marketId": "A_O0.5",
+      "label": "Luton plus de 0.5 buts",
+      "p": 0.8086054049913662,
+      "odds": 1.15,
+      "estimated": true
+     },
+     {
+      "key": "E2|Bromley|Bradford|2026-12-19",
+      "league": "E2",
+      "home": "Bromley",
+      "away": "Bradford",
+      "date": 1797692400000,
+      "marketId": "X2",
+      "label": "Bradford ou nul",
+      "p": 0.8114861758569621,
+      "odds": 1.16,
+      "estimated": false
+     },
+     {
+      "key": "N1|Nijmegen|Den Haag|2026-12-20",
+      "league": "N1",
+      "home": "Nijmegen",
+      "away": "Den Haag",
+      "date": 1797765300000,
+      "marketId": "12",
+      "label": "Nijmegen ou Den Haag (pas de nul)",
+      "p": 0.8135808396042071,
+      "odds": 1.15,
+      "estimated": false
+     },
+     {
+      "key": "SC0|Aberdeen|Celtic|2026-12-20",
+      "league": "SC0",
+      "home": "Aberdeen",
+      "away": "Celtic",
+      "date": 1797768000000,
+      "marketId": "12",
+      "label": "Aberdeen ou Celtic (pas de nul)",
+      "p": 0.8151284081177549,
+      "odds": 1.16,
+      "estimated": false
+     }
+    ],
+    "odds": 1.78,
+    "p": 0.4351555299279852,
+    "status": "pending"
+   },
+   {
+    "profile": "standard",
+    "legs": [
+     {
+      "key": "E0|Man City|Hull|2026-12-19",
+      "league": "E0",
+      "home": "Man City",
+      "away": "Hull",
+      "date": 1797692400000,
+      "marketId": "O2.5",
+      "label": "Plus de 2.5 buts",
+      "p": 0.6839751588965801,
+      "odds": 1.39,
+      "estimated": false
+     },
+     {
+      "key": "E1|Derby|Lincoln|2026-12-19",
+      "league": "E1",
+      "home": "Derby",
+      "away": "Lincoln",
+      "date": 1797692400000,
+      "marketId": "1X",
+      "label": "Derby ou nul",
+      "p": 0.6970297065048567,
+      "odds": 1.35,
+      "estimated": false
+     },
+     {
+      "key": "SP1|Osasuna|Villarreal|2026-12-19",
+      "league": "SP1",
+      "home": "Osasuna",
+      "away": "Villarreal",
+      "date": 1797701400000,
+      "marketId": "X2",
+      "label": "Villarreal ou nul",
+      "p": 0.7065280012768953,
+      "odds": 1.35,
+      "estimated": false
+     },
+     {
+      "key": "E0|Sunderland|Crystal Palace|2026-12-20",
+      "league": "E0",
+      "home": "Sunderland",
+      "away": "Crystal Palace",
+      "date": 1797775200000,
+      "marketId": "1X",
+      "label": "Sunderland ou nul",
+      "p": 0.6995795708074373,
+      "odds": 1.35,
+      "estimated": false
+     },
+     {
+      "key": "I1|Genoa|Udinese|2026-12-20",
+      "league": "I1",
+      "home": "Genoa",
+      "away": "Udinese",
+      "date": 1797786000000,
+      "marketId": "12",
+      "label": "Genoa ou Udinese (pas de nul)",
+      "p": 0.72172541833655,
+      "odds": 1.35,
+      "estimated": false
+     }
+    ],
+    "odds": 4.62,
+    "p": 0.170070941026111,
+    "status": "pending"
+   },
+   {
+    "profile": "ambitieux",
+    "legs": [
+     {
+      "key": "D2|Wolfsburg|Bielefeld|2026-12-19",
+      "league": "D2",
+      "home": "Wolfsburg",
+      "away": "Bielefeld",
+      "date": 1797681600000,
+      "marketId": "O2.5",
+      "label": "Plus de 2.5 buts",
+      "p": 0.562297656470102,
+      "odds": 1.67,
+      "estimated": false
+     },
+     {
+      "key": "E1|Swansea|Preston|2026-12-19",
+      "league": "E1",
+      "home": "Swansea",
+      "away": "Preston",
+      "date": 1797683400000,
+      "marketId": "O2.5",
+      "label": "Plus de 2.5 buts",
+      "p": 0.5674442805993241,
+      "odds": 1.67,
+      "estimated": false
+     },
+     {
+      "key": "SP1|Valencia|Espanol|2026-12-19",
+      "league": "SP1",
+      "home": "Valencia",
+      "away": "Espanol",
+      "date": 1797693300000,
+      "marketId": "X2",
+      "label": "Espanol ou nul",
+      "p": 0.5701191925535858,
+      "odds": 1.66,
+      "estimated": false
+     },
+     {
+      "key": "E0|Nott'm Forest|Everton|2026-12-20",
+      "league": "E0",
+      "home": "Nott'm Forest",
+      "away": "Everton",
+      "date": 1797775200000,
+      "marketId": "X2",
+      "label": "Everton ou nul",
+      "p": 0.5625801972063805,
+      "odds": 1.68,
+      "estimated": false
+     },
+     {
+      "key": "P1|Santa Clara|Guimaraes|2026-12-20",
+      "league": "P1",
+      "home": "Santa Clara",
+      "away": "Guimaraes",
+      "date": 1797798600000,
+      "marketId": "U2.5",
+      "label": "Moins de 2.5 buts",
+      "p": 0.5615074717458141,
+      "odds": 1.67,
+      "estimated": false
+     }
+    ],
+    "odds": 12.99,
+    "p": 0.0574639053964762,
+    "status": "pending"
+   },
+   {
+    "profile": "millionnaire",
+    "legs": [
+     {
+      "key": "E2|Barnsley|Huddersfield|2026-12-19",
+      "league": "E2",
+      "home": "Barnsley",
+      "away": "Huddersfield",
+      "date": 1797683400000,
+      "marketId": "1X",
+      "label": "Barnsley ou nul",
+      "p": 0.45488881491563415,
+      "odds": 2.09,
+      "estimated": false
+     },
+     {
+      "key": "E0|Leeds|Fulham|2026-12-19",
+      "league": "E0",
+      "home": "Leeds",
+      "away": "Fulham",
+      "date": 1797692400000,
+      "marketId": "X2",
+      "label": "Fulham ou nul",
+      "p": 0.4954678757412383,
+      "odds": 1.97,
+      "estimated": false
+     },
+     {
+      "key": "SC0|St Mirren|Falkirk|2026-12-19",
+      "league": "SC0",
+      "home": "St Mirren",
+      "away": "Falkirk",
+      "date": 1797692400000,
+      "marketId": "U2.5",
+      "label": "Moins de 2.5 buts",
+      "p": 0.455926752556491,
+      "odds": 2.08,
+      "estimated": false
+     },
+     {
+      "key": "B1|Standard|Anderlecht|2026-12-20",
+      "league": "B1",
+      "home": "Standard",
+      "away": "Anderlecht",
+      "date": 1797769800000,
+      "marketId": "2",
+      "label": "Victoire Anderlecht",
+      "p": 0.45836716458151505,
+      "odds": 2.07,
+      "estimated": false
+     },
+     {
+      "key": "I1|Torino|Cagliari|2026-12-20",
+      "league": "I1",
+      "home": "Torino",
+      "away": "Cagliari",
+      "date": 1797775200000,
+      "marketId": "1",
+      "label": "Victoire Torino",
+      "p": 0.4882449080023161,
+      "odds": 1.98,
+      "estimated": false
+     },
+     {
+      "key": "SP1|Alaves|Elche|2026-12-20",
+      "league": "SP1",
+      "home": "Alaves",
+      "away": "Elche",
+      "date": 1797787800000,
+      "marketId": "X2",
+      "label": "Elche ou nul",
+      "p": 0.48838608165806596,
+      "odds": 1.99,
+      "estimated": false
+     }
+    ],
+    "odds": 69.85,
+    "p": 0.011231307983542957,
+    "status": "pending"
+   }
+  ]
  }
 ]

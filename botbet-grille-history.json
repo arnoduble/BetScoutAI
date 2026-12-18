@@ -296,5 +296,250 @@
   "exp": 7.404,
   "draws": 5,
   "wins": 7
+ },
+ {
+  "weekend": "2026-12-19",
+  "createdAt": "2026-12-18T19:47:33.897Z",
+  "legs": [
+   {
+    "key": "I2|Vicenza|Sudtirol|2026-12-19",
+    "league": "I2",
+    "home": "Vicenza",
+    "away": "Sudtirol",
+    "date": 1797688800000,
+    "pick": "X",
+    "p": 0.3,
+    "q": [
+     0.366,
+     0.3,
+     0.334
+    ],
+    "o": [
+     2.48,
+     3.13,
+     2.72
+    ],
+    "dbl": "1X",
+    "pd": 0.666
+   },
+   {
+    "key": "G1|Volos NFC|Levadeiakos|2026-12-19",
+    "league": "G1",
+    "home": "Volos NFC",
+    "away": "Levadeiakos",
+    "date": 1797692400000,
+    "pick": "X",
+    "p": 0.329,
+    "q": [
+     0.301,
+     0.329,
+     0.37
+    ],
+    "o": [
+     2.86,
+     3.1,
+     2.35
+    ]
+   },
+   {
+    "key": "SC1|Livingston|Dunfermline|2026-12-19",
+    "league": "SC1",
+    "home": "Livingston",
+    "away": "Dunfermline",
+    "date": 1797692400000,
+    "pick": "X",
+    "p": 0.303,
+    "q": [
+     0.375,
+     0.303,
+     0.322
+    ],
+    "o": [
+     2.35,
+     3.2,
+     2.73
+    ],
+    "dbl": "1X",
+    "pd": 0.678
+   },
+   {
+    "key": "E0|Man City|Hull|2026-12-19",
+    "league": "E0",
+    "home": "Man City",
+    "away": "Hull",
+    "date": 1797692400000,
+    "pick": "1",
+    "p": 0.747,
+    "q": [
+     0.747,
+     0.165,
+     0.088
+    ],
+    "o": [
+     1.24,
+     6.47,
+     9.55
+    ]
+   },
+   {
+    "key": "T1|Galatasaray|Alanyaspor|2026-12-19",
+    "league": "T1",
+    "home": "Galatasaray",
+    "away": "Alanyaspor",
+    "date": 1797696000000,
+    "pick": "1",
+    "p": 0.779,
+    "q": [
+     0.779,
+     0.14,
+     0.081
+    ],
+    "o": [
+     1.18,
+     6.83,
+     11.09
+    ]
+   },
+   {
+    "key": "G1|Kifisia|Atromitos|2026-12-19",
+    "league": "G1",
+    "home": "Kifisia",
+    "away": "Atromitos",
+    "date": 1797703200000,
+    "pick": "X",
+    "p": 0.313,
+    "q": [
+     0.414,
+     0.313,
+     0.273
+    ],
+    "o": [
+     2.12,
+     3.25,
+     3.15
+    ]
+   },
+   {
+    "key": "SP1|Barcelona|Sociedad|2026-12-19",
+    "league": "SP1",
+    "home": "Barcelona",
+    "away": "Sociedad",
+    "date": 1797710400000,
+    "pick": "1",
+    "p": 0.835,
+    "q": [
+     0.835,
+     0.105,
+     0.06
+    ],
+    "o": [
+     1.12,
+     9.94,
+     14.41
+    ]
+   },
+   {
+    "key": "G1|Olympiakos|Panetolikos|2026-12-20",
+    "league": "G1",
+    "home": "Olympiakos",
+    "away": "Panetolikos",
+    "date": 1797778800000,
+    "pick": "1",
+    "p": 0.838,
+    "q": [
+     0.838,
+     0.128,
+     0.035
+    ],
+    "o": [
+     1.08,
+     8.81,
+     19.66
+    ]
+   },
+   {
+    "key": "G1|Panathinaikos|Iraklis|2026-12-20",
+    "league": "G1",
+    "home": "Panathinaikos",
+    "away": "Iraklis",
+    "date": 1797780600000,
+    "pick": "1",
+    "p": 0.787,
+    "q": [
+     0.787,
+     0.157,
+     0.056
+    ],
+    "o": [
+     1.14,
+     7.05,
+     13.13
+    ]
+   },
+   {
+    "key": "SP1|Getafe|Levante|2026-12-20",
+    "league": "SP1",
+    "home": "Getafe",
+    "away": "Levante",
+    "date": 1797787800000,
+    "pick": "X",
+    "p": 0.301,
+    "q": [
+     0.393,
+     0.301,
+     0.306
+    ],
+    "o": [
+     2.38,
+     3.13,
+     3.05
+    ],
+    "dbl": "1X",
+    "pd": 0.694
+   },
+   {
+    "key": "N1|PSV Eindhoven|Zwolle|2026-12-20",
+    "league": "N1",
+    "home": "PSV Eindhoven",
+    "away": "Zwolle",
+    "date": 1797793200000,
+    "pick": "1",
+    "p": 0.83,
+    "q": [
+     0.83,
+     0.107,
+     0.063
+    ],
+    "o": [
+     1.12,
+     9.09,
+     14.22
+    ]
+   },
+   {
+    "key": "SP1|La Coruna|Real Madrid|2026-12-20",
+    "league": "SP1",
+    "home": "La Coruna",
+    "away": "Real Madrid",
+    "date": 1797796800000,
+    "pick": "2",
+    "p": 0.762,
+    "q": [
+     0.086,
+     0.152,
+     0.762
+    ],
+    "o": [
+     10.27,
+     6.57,
+     1.22
+    ]
+   }
+  ],
+  "pAll": 0.0005710405698342179,
+  "pSec": 0.0065403347731940835,
+  "exp": 7.124,
+  "draws": 5,
+  "wins": 7
  }
 ]
