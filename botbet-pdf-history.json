@@ -529,5 +529,41 @@
   "p": 0.7589918115452247,
   "status": "won",
   "formula": "cote ~1,35, matchs sans surprise, championnats fiables"
+ },
+ {
+  "day": "2026-12-19",
+  "createdAt": "2026-12-19T09:19:54.595Z",
+  "legs": [
+   {
+    "key": "D1|Elversberg|Hamburg|2026-12-19",
+    "league": "D1",
+    "home": "Elversberg",
+    "away": "Hamburg",
+    "date": 1797690600000,
+    "marketId": "O1.5",
+    "label": "Plus de 1.5 buts",
+    "p": 0.8726486045422608,
+    "odds": 1.17,
+    "estimated": false,
+    "why": "🔓 match ouvert : buts attendus · 🦈 plus de 1,5 but sous-estimé · ⚽ Bundesliga : plus de buts que prévu"
+   },
+   {
+    "key": "SC0|Dundee United|Kilmarnock|2026-12-19",
+    "league": "SC0",
+    "home": "Dundee United",
+    "away": "Kilmarnock",
+    "date": 1797692400000,
+    "marketId": "O1.5",
+    "label": "Plus de 1.5 buts",
+    "p": 0.8732911076696123,
+    "odds": 1.15,
+    "estimated": false,
+    "why": "🔓 match ouvert : buts attendus · 🦈 plus de 1,5 but sous-estimé"
+   }
+  ],
+  "odds": 1.35,
+  "p": 0.7620762664670524,
+  "status": "pending",
+  "formula": "cote ~1,35, matchs sans surprise, championnats fiables"
  }
 ]

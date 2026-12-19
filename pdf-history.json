@@ -504,5 +504,39 @@
   "p": 0.6630484637135571,
   "status": "won",
   "formula": "cote ~1,40, matchs sans surprise"
+ },
+ {
+  "day": "2026-12-19",
+  "createdAt": "2026-12-19T09:20:15.698Z",
+  "legs": [
+   {
+    "key": "D1|Augsburg|Paderborn|2026-12-19",
+    "league": "D1",
+    "home": "Augsburg",
+    "away": "Paderborn",
+    "date": 1797690600000,
+    "marketId": "12",
+    "label": "Augsburg ou Paderborn (pas de nul)",
+    "p": 0.7979291516401122,
+    "odds": 1.19,
+    "estimated": false
+   },
+   {
+    "key": "SP1|Barcelona|Sociedad|2026-12-19",
+    "league": "SP1",
+    "home": "Barcelona",
+    "away": "Sociedad",
+    "date": 1797710400000,
+    "marketId": "1",
+    "label": "Victoire Barcelona",
+    "p": 0.8409872202566447,
+    "odds": 1.12,
+    "estimated": false
+   }
+  ],
+  "odds": 1.33,
+  "p": 0.6710482191995607,
+  "status": "pending",
+  "formula": "cote ~1,40, matchs sans surprise"
  }
 ]
