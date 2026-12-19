@@ -956,7 +956,12 @@
       "label": "Villarreal ou nul",
       "p": 0.7065280012768953,
       "odds": 1.35,
-      "estimated": false
+      "estimated": false,
+      "status": "won",
+      "score": [
+       1,
+       3
+      ]
      },
      {
       "key": "E0|Sunderland|Crystal Palace|2026-12-20",

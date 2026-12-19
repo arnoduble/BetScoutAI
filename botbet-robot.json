@@ -579,7 +579,12 @@
      "label": "Plus de 1.5 buts",
      "p": 0.919,
      "odds": 1.1,
-     "why": "🔓 match ouvert : buts attendus · 🦈 plus de 1,5 but sous-estimé · ⚽ Bundesliga : plus de buts que prévu"
+     "why": "🔓 match ouvert : buts attendus · 🦈 plus de 1,5 but sous-estimé · ⚽ Bundesliga : plus de buts que prévu",
+     "status": "won",
+     "score": [
+      2,
+      0
+     ]
     }
    ],
    "odds": 1.71,
@@ -587,7 +592,9 @@
    "estimated": false,
    "ev": -0.056,
    "stake": 1000,
-   "status": "pending"
+   "status": "won",
+   "settledAt": 1797724469015,
+   "profit": 714
   },
   {
    "id": "Qmxsjr722",
@@ -637,7 +644,12 @@
      "label": "PAOK ou nul",
      "p": 0.872,
      "odds": 1.14,
-     "why": "🦈 double chance du favori sous-estimée"
+     "why": "🦈 double chance du favori sous-estimée",
+     "status": "won",
+     "score": [
+      1,
+      2
+     ]
     },
     {
      "key": "G1|Kifisia|Atromitos|2026-12-19",
@@ -648,7 +660,12 @@
      "marketId": "U4.5",
      "label": "Moins de 4.5 buts",
      "p": 0.882,
-     "odds": 1.1
+     "odds": 1.1,
+     "status": "won",
+     "score": [
+      2,
+      1
+     ]
     },
     {
      "key": "P1|Arouca|Casa Pia|2026-12-19",
@@ -659,7 +676,12 @@
      "marketId": "U4.5",
      "label": "Moins de 4.5 buts",
      "p": 0.889,
-     "odds": 1.11
+     "odds": 1.11,
+     "status": "won",
+     "score": [
+      1,
+      1
+     ]
     }
    ],
    "odds": 1.82,
@@ -831,13 +853,91 @@
      "fair": 0.84,
      "odds": 1.19,
      "ev": 0.035,
-     "why": "📈 gros favori sous-coté par les bookmakers"
+     "why": "📈 gros favori sous-coté par les bookmakers",
+     "status": "won",
+     "score": [
+      3,
+      0
+     ]
     }
    ],
    "odds": 1.19,
    "p": 0.87,
    "ev": 0.035,
    "stake": 2000,
+   "status": "won",
+   "settledAt": 1797724469015,
+   "profit": 380
+  },
+  {
+   "id": "Qmxv2qdxz",
+   "t": 1797724469015,
+   "mode": "requin",
+   "legs": [
+    {
+     "key": "N1|Cambuur|Groningen|2026-12-20",
+     "league": "N1",
+     "home": "Cambuur",
+     "away": "Groningen",
+     "date": 1797773400000,
+     "marketId": "O1.5",
+     "label": "Plus de 1.5 buts",
+     "p": 0.877,
+     "odds": 1.13,
+     "why": "🔓 match ouvert : buts attendus · 🦈 plus de 1,5 but sous-estimé"
+    },
+    {
+     "key": "E0|Sunderland|Crystal Palace|2026-12-20",
+     "league": "E0",
+     "home": "Sunderland",
+     "away": "Crystal Palace",
+     "date": 1797775200000,
+     "marketId": "U4.5",
+     "label": "Moins de 4.5 buts",
+     "p": 0.876,
+     "odds": 1.11
+    },
+    {
+     "key": "G1|Panathinaikos|Iraklis|2026-12-20",
+     "league": "G1",
+     "home": "Panathinaikos",
+     "away": "Iraklis",
+     "date": 1797780600000,
+     "marketId": "O1.5",
+     "label": "Plus de 1.5 buts",
+     "p": 0.875,
+     "odds": 1.13,
+     "why": "🔓 match ouvert : buts attendus · 🦈 plus de 1,5 but sous-estimé"
+    },
+    {
+     "key": "P1|Estrela|Maritimo|2026-12-20",
+     "league": "P1",
+     "home": "Estrela",
+     "away": "Maritimo",
+     "date": 1797789600000,
+     "marketId": "U4.5",
+     "label": "Moins de 4.5 buts",
+     "p": 0.874,
+     "odds": 1.12
+    },
+    {
+     "key": "P1|Famalicao|Porto|2026-12-21",
+     "league": "P1",
+     "home": "Famalicao",
+     "away": "Porto",
+     "date": 1797885900000,
+     "marketId": "X2",
+     "label": "Porto ou nul",
+     "p": 0.877,
+     "odds": 1.12,
+     "why": "🦈 double chance du favori sous-estimée"
+    }
+   ],
+   "odds": 1.78,
+   "p": 0.515,
+   "estimated": false,
+   "ev": -0.083,
+   "stake": 1000,
    "status": "pending"
   }
  ],
@@ -933,6 +1033,10 @@
   {
    "t": 1797707329582,
    "msg": "1 coupon : simple @1.19, mise 2000 F"
+  },
+  {
+   "t": 1797724469015,
+   "msg": "1 coupon : 🦈 Requin de 5 @1.78, mise 1000 F"
   }
  ],
  "start": 100000

@@ -750,7 +750,12 @@
       "p": 0.869633687604562,
       "odds": 1.15,
       "estimated": false,
-      "why": "📈 gros favori sous-coté par les bookmakers"
+      "why": "📈 gros favori sous-coté par les bookmakers",
+      "status": "won",
+      "score": [
+       3,
+       0
+      ]
      },
      {
       "key": "D1|Union Berlin|Hoffenheim|2026-12-20",
@@ -1026,7 +1031,12 @@
       "label": "Les deux équipes marquent : Non",
       "p": 0.5186611268656085,
       "odds": 2,
-      "estimated": false
+      "estimated": false,
+      "status": "lost",
+      "score": [
+       1,
+       1
+      ]
      },
      {
       "key": "SWZ|Vaduz|Lugano|2026-12-20",
