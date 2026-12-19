@@ -545,7 +545,12 @@
     "p": 0.8726486045422608,
     "odds": 1.17,
     "estimated": false,
-    "why": "🔓 match ouvert : buts attendus · 🦈 plus de 1,5 but sous-estimé · ⚽ Bundesliga : plus de buts que prévu"
+    "why": "🔓 match ouvert : buts attendus · 🦈 plus de 1,5 but sous-estimé · ⚽ Bundesliga : plus de buts que prévu",
+    "status": "won",
+    "score": [
+     1,
+     1
+    ]
    },
    {
     "key": "SC0|Dundee United|Kilmarnock|2026-12-19",

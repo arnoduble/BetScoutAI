@@ -519,7 +519,12 @@
     "label": "Augsburg ou Paderborn (pas de nul)",
     "p": 0.7979291516401122,
     "odds": 1.19,
-    "estimated": false
+    "estimated": false,
+    "status": "won",
+    "score": [
+     3,
+     2
+    ]
    },
    {
     "key": "SP1|Barcelona|Sociedad|2026-12-19",

@@ -814,7 +814,12 @@
       "label": "Bradford ou nul",
       "p": 0.8114861758569621,
       "odds": 1.16,
-      "estimated": false
+      "estimated": false,
+      "status": "won",
+      "score": [
+       0,
+       1
+      ]
      },
      {
       "key": "E2|Stockport|Milton Keynes Dons|2026-12-19",
@@ -826,12 +831,17 @@
       "label": "Stockport ou nul",
       "p": 0.8018245967559179,
       "odds": 1.16,
-      "estimated": false
+      "estimated": false,
+      "status": "won",
+      "score": [
+       2,
+       0
+      ]
      }
     ],
     "odds": 1.35,
     "p": 0.6506695757295106,
-    "status": "pending"
+    "status": "won"
    },
    {
     "profile": "safe",
@@ -863,7 +873,12 @@
       "label": "Bradford ou nul",
       "p": 0.8114861758569621,
       "odds": 1.16,
-      "estimated": false
+      "estimated": false,
+      "status": "won",
+      "score": [
+       0,
+       1
+      ]
      },
      {
       "key": "N1|Nijmegen|Den Haag|2026-12-20",
@@ -907,7 +922,12 @@
       "label": "Plus de 2.5 buts",
       "p": 0.6839751588965801,
       "odds": 1.39,
-      "estimated": false
+      "estimated": false,
+      "status": "won",
+      "score": [
+       2,
+       1
+      ]
      },
      {
       "key": "E1|Derby|Lincoln|2026-12-19",
@@ -919,7 +939,12 @@
       "label": "Derby ou nul",
       "p": 0.6970297065048567,
       "odds": 1.35,
-      "estimated": false
+      "estimated": false,
+      "status": "won",
+      "score": [
+       1,
+       1
+      ]
      },
      {
       "key": "SP1|Osasuna|Villarreal|2026-12-19",
@@ -1009,7 +1034,12 @@
       "label": "Espanol ou nul",
       "p": 0.5701191925535858,
       "odds": 1.66,
-      "estimated": false
+      "estimated": false,
+      "status": "won",
+      "score": [
+       0,
+       2
+      ]
      },
      {
       "key": "E0|Nott'm Forest|Everton|2026-12-20",
@@ -1070,7 +1100,12 @@
       "label": "Fulham ou nul",
       "p": 0.4954678757412383,
       "odds": 1.97,
-      "estimated": false
+      "estimated": false,
+      "status": "lost",
+      "score": [
+       3,
+       0
+      ]
      },
      {
       "key": "SC0|St Mirren|Falkirk|2026-12-19",
@@ -1082,7 +1117,12 @@
       "label": "Moins de 2.5 buts",
       "p": 0.455926752556491,
       "odds": 2.08,
-      "estimated": false
+      "estimated": false,
+      "status": "lost",
+      "score": [
+       2,
+       2
+      ]
      },
      {
       "key": "B1|Standard|Anderlecht|2026-12-20",

@@ -430,7 +430,12 @@
      "label": "Plus de 1.5 buts",
      "p": 0.918,
      "odds": 1.1,
-     "why": "🔓 match ouvert : buts attendus · 🦈 plus de 1,5 but sous-estimé · ⚽ Bundesliga : plus de buts que prévu"
+     "why": "🔓 match ouvert : buts attendus · 🦈 plus de 1,5 but sous-estimé · ⚽ Bundesliga : plus de buts que prévu",
+     "status": "won",
+     "score": [
+      3,
+      2
+     ]
     },
     {
      "key": "E0|Bournemouth|Coventry|2026-12-19",
@@ -442,7 +447,12 @@
      "label": "Bournemouth ou nul",
      "p": 0.899,
      "odds": 1.1,
-     "why": "🦈 double chance du favori sous-estimée"
+     "why": "🦈 double chance du favori sous-estimée",
+     "status": "won",
+     "score": [
+      1,
+      1
+     ]
     },
     {
      "key": "E0|Man City|Hull|2026-12-19",
@@ -454,7 +464,12 @@
      "label": "Plus de 1.5 buts",
      "p": 0.889,
      "odds": 1.12,
-     "why": "🔓 match ouvert : buts attendus · 🦈 plus de 1,5 but sous-estimé"
+     "why": "🔓 match ouvert : buts attendus · 🦈 plus de 1,5 but sous-estimé",
+     "status": "won",
+     "score": [
+      2,
+      1
+     ]
     },
     {
      "key": "E3|York|Crawley Town|2026-12-19",
@@ -466,7 +481,12 @@
      "label": "York ou nul",
      "p": 0.877,
      "odds": 1.11,
-     "why": "🦈 double chance du favori sous-estimée"
+     "why": "🦈 double chance du favori sous-estimée",
+     "status": "won",
+     "score": [
+      4,
+      1
+     ]
     }
    ],
    "odds": 1.65,
@@ -474,7 +494,9 @@
    "estimated": false,
    "ev": -0.031,
    "stake": 1000,
-   "status": "pending"
+   "status": "won",
+   "settledAt": 1797707329582,
+   "profit": 655
   },
   {
    "id": "Qmxrv38hs",
@@ -507,7 +529,12 @@
      "marketId": "U4.5",
      "label": "Moins de 4.5 buts",
      "p": 0.882,
-     "odds": 1.11
+     "odds": 1.11,
+     "status": "won",
+     "score": [
+      3,
+      0
+     ]
     },
     {
      "key": "E3|Newport County|Oldham|2026-12-19",
@@ -518,7 +545,12 @@
      "marketId": "U4.5",
      "label": "Moins de 4.5 buts",
      "p": 0.874,
-     "odds": 1.11
+     "odds": 1.11,
+     "status": "won",
+     "score": [
+      0,
+      0
+     ]
     },
     {
      "key": "T1|Galatasaray|Alanyaspor|2026-12-19",
@@ -530,7 +562,12 @@
      "label": "Plus de 1.5 buts",
      "p": 0.891,
      "odds": 1.1,
-     "why": "🔓 match ouvert : buts attendus · 🦈 plus de 1,5 but sous-estimé"
+     "why": "🔓 match ouvert : buts attendus · 🦈 plus de 1,5 but sous-estimé",
+     "status": "won",
+     "score": [
+      2,
+      0
+     ]
     },
     {
      "key": "D1|RB Leipzig|Dortmund|2026-12-19",
@@ -566,7 +603,12 @@
      "marketId": "U4.5",
      "label": "Moins de 4.5 buts",
      "p": 0.867,
-     "odds": 1.12
+     "odds": 1.12,
+     "status": "lost",
+     "score": [
+      4,
+      1
+     ]
     },
     {
      "key": "D1|Elversberg|Hamburg|2026-12-19",
@@ -578,7 +620,12 @@
      "label": "Plus de 1.5 buts",
      "p": 0.871,
      "odds": 1.17,
-     "why": "🔓 match ouvert : buts attendus · 🦈 plus de 1,5 but sous-estimé · ⚽ Bundesliga : plus de buts que prévu"
+     "why": "🔓 match ouvert : buts attendus · 🦈 plus de 1,5 but sous-estimé · ⚽ Bundesliga : plus de buts que prévu",
+     "status": "won",
+     "score": [
+      1,
+      1
+     ]
     },
     {
      "key": "G1|Asteras Tripolis|PAOK|2026-12-19",
@@ -620,7 +667,9 @@
    "estimated": false,
    "ev": -0.061,
    "stake": 1000,
-   "status": "pending"
+   "status": "lost",
+   "settledAt": 1797707329582,
+   "profit": -1000
   },
   {
    "id": "Qmxtegzux",
@@ -765,6 +814,31 @@
    "ev": -0.093,
    "stake": 1000,
    "status": "pending"
+  },
+  {
+   "id": "Rmxusj12m0",
+   "t": 1797707329582,
+   "legs": [
+    {
+     "key": "SP1|Barcelona|Sociedad|2026-12-19",
+     "league": "SP1",
+     "home": "Barcelona",
+     "away": "Sociedad",
+     "date": 1797710400000,
+     "marketId": "1",
+     "label": "Victoire Barcelona",
+     "p": 0.8695999999999999,
+     "fair": 0.84,
+     "odds": 1.19,
+     "ev": 0.035,
+     "why": "📈 gros favori sous-coté par les bookmakers"
+    }
+   ],
+   "odds": 1.19,
+   "p": 0.87,
+   "ev": 0.035,
+   "stake": 2000,
+   "status": "pending"
   }
  ],
  "log": [
@@ -855,6 +929,10 @@
   {
    "t": 1797691165669,
    "msg": "Aucun pari : avantage trop petit (3.5 %), trop d'argent déjà en jeu pour le mode Requin dans les 48 heures. Je garde l'argent."
+  },
+  {
+   "t": 1797707329582,
+   "msg": "1 coupon : simple @1.19, mise 2000 F"
   }
  ],
  "start": 100000
