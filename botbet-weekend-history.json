@@ -784,7 +784,12 @@
       "p": 0.8725886206224109,
       "odds": 1.15,
       "estimated": false,
-      "why": "🔓 match ouvert : buts attendus · 🦈 plus de 1,5 but sous-estimé"
+      "why": "🔓 match ouvert : buts attendus · 🦈 plus de 1,5 but sous-estimé",
+      "status": "won",
+      "score": [
+       4,
+       0
+      ]
      },
      {
       "key": "N1|Nijmegen|Den Haag|2026-12-20",

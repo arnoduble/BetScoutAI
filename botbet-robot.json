@@ -491,7 +491,12 @@
      "label": "Plus de 1.5 buts",
      "p": 0.874,
      "odds": 1.15,
-     "why": "🔓 match ouvert : buts attendus · 🦈 plus de 1,5 but sous-estimé"
+     "why": "🔓 match ouvert : buts attendus · 🦈 plus de 1,5 but sous-estimé",
+     "status": "won",
+     "score": [
+      4,
+      0
+     ]
     },
     {
      "key": "E0|Leeds|Fulham|2026-12-19",
