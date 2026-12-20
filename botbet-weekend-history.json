@@ -970,7 +970,12 @@
       "label": "Moins de 3.5 buts",
       "p": 0.5639937703096541,
       "odds": 1.94,
-      "estimated": false
+      "estimated": false,
+      "status": "lost",
+      "score": [
+       2,
+       2
+      ]
      },
      {
       "key": "E0|Nott'm Forest|Everton|2026-12-20",
@@ -1053,7 +1058,12 @@
       "label": "Moins de 3.5 buts",
       "p": 0.5639937703096541,
       "odds": 1.94,
-      "estimated": false
+      "estimated": false,
+      "status": "lost",
+      "score": [
+       2,
+       2
+      ]
      },
      {
       "key": "D1|Freiburg|Stuttgart|2026-12-20",
