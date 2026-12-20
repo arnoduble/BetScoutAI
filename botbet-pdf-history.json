@@ -570,5 +570,41 @@
   "p": 0.7620762664670524,
   "status": "pending",
   "formula": "cote ~1,35, matchs sans surprise, championnats fiables"
+ },
+ {
+  "day": "2026-12-20",
+  "createdAt": "2026-12-20T12:26:02.715Z",
+  "legs": [
+   {
+    "key": "T1|Besiktas|Rizespor|2026-12-20",
+    "league": "T1",
+    "home": "Besiktas",
+    "away": "Rizespor",
+    "date": 1797782400000,
+    "marketId": "O1.5",
+    "label": "Plus de 1.5 buts",
+    "p": 0.8920656858470691,
+    "odds": 1.13,
+    "estimated": false,
+    "why": "🔓 match ouvert : buts attendus · 🦈 plus de 1,5 but sous-estimé"
+   },
+   {
+    "key": "D1|Union Berlin|Hoffenheim|2026-12-20",
+    "league": "D1",
+    "home": "Union Berlin",
+    "away": "Hoffenheim",
+    "date": 1797784200000,
+    "marketId": "O1.5",
+    "label": "Plus de 1.5 buts",
+    "p": 0.8906870358623505,
+    "odds": 1.13,
+    "estimated": false,
+    "why": "🔓 match ouvert : buts attendus · 🦈 plus de 1,5 but sous-estimé · ⚽ Bundesliga : plus de buts que prévu"
+   }
+  ],
+  "odds": 1.28,
+  "p": 0.7945513415216408,
+  "status": "pending",
+  "formula": "cote ~1,35, matchs sans surprise, championnats fiables"
  }
 ]

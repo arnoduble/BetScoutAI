@@ -548,5 +548,39 @@
   "p": 0.6710482191995607,
   "status": "won",
   "formula": "cote ~1,40, matchs sans surprise"
+ },
+ {
+  "day": "2026-12-20",
+  "createdAt": "2026-12-20T12:26:12.577Z",
+  "legs": [
+   {
+    "key": "D1|Union Berlin|Hoffenheim|2026-12-20",
+    "league": "D1",
+    "home": "Union Berlin",
+    "away": "Hoffenheim",
+    "date": 1797784200000,
+    "marketId": "12",
+    "label": "Union Berlin ou Hoffenheim (pas de nul)",
+    "p": 0.7816431064654493,
+    "odds": 1.21,
+    "estimated": false
+   },
+   {
+    "key": "N1|PSV Eindhoven|Zwolle|2026-12-20",
+    "league": "N1",
+    "home": "PSV Eindhoven",
+    "away": "Zwolle",
+    "date": 1797793200000,
+    "marketId": "1",
+    "label": "Victoire PSV Eindhoven",
+    "p": 0.8369664238290628,
+    "odds": 1.12,
+    "estimated": false
+   }
+  ],
+  "odds": 1.36,
+  "p": 0.6542090355290265,
+  "status": "pending",
+  "formula": "cote ~1,40, matchs sans surprise"
  }
 ]
