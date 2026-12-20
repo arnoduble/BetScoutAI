@@ -890,7 +890,12 @@
       "label": "Nijmegen ou Den Haag (pas de nul)",
       "p": 0.8135808396042071,
       "odds": 1.15,
-      "estimated": false
+      "estimated": false,
+      "status": "won",
+      "score": [
+       3,
+       0
+      ]
      },
      {
       "key": "SC0|Aberdeen|Celtic|2026-12-20",
@@ -902,12 +907,17 @@
       "label": "Aberdeen ou Celtic (pas de nul)",
       "p": 0.8151284081177549,
       "odds": 1.16,
-      "estimated": false
+      "estimated": false,
+      "status": "won",
+      "score": [
+       0,
+       3
+      ]
      }
     ],
     "odds": 1.78,
     "p": 0.4351555299279852,
-    "status": "pending"
+    "status": "won"
    },
    {
     "profile": "standard",
@@ -1139,7 +1149,12 @@
       "label": "Victoire Anderlecht",
       "p": 0.45836716458151505,
       "odds": 2.07,
-      "estimated": false
+      "estimated": false,
+      "status": "won",
+      "score": [
+       0,
+       2
+      ]
      },
      {
       "key": "I1|Torino|Cagliari|2026-12-20",

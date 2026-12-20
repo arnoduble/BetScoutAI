@@ -807,7 +807,12 @@
       "p": 0.8522847658946834,
       "odds": 1.15,
       "estimated": false,
-      "why": "🦈 double chance du favori sous-estimée"
+      "why": "🦈 double chance du favori sous-estimée",
+      "status": "won",
+      "score": [
+       3,
+       0
+      ]
      },
      {
       "key": "D1|Union Berlin|Hoffenheim|2026-12-20",

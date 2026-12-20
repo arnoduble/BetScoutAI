@@ -780,7 +780,12 @@
      "label": "Plus de 1.5 buts",
      "p": 0.887,
      "odds": 1.11,
-     "why": "🔓 match ouvert : buts attendus · 🦈 plus de 1,5 but sous-estimé"
+     "why": "🔓 match ouvert : buts attendus · 🦈 plus de 1,5 but sous-estimé",
+     "status": "won",
+     "score": [
+      3,
+      0
+     ]
     },
     {
      "key": "N1|Feyenoord|Twente|2026-12-20",
