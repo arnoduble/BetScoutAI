@@ -797,7 +797,12 @@
      "label": "Plus de 1.5 buts",
      "p": 0.88,
      "odds": 1.11,
-     "why": "🔓 match ouvert : buts attendus · 🦈 plus de 1,5 but sous-estimé"
+     "why": "🔓 match ouvert : buts attendus · 🦈 plus de 1,5 but sous-estimé",
+     "status": "won",
+     "score": [
+      1,
+      4
+     ]
     },
     {
      "key": "E0|Nott'm Forest|Everton|2026-12-20",
@@ -889,7 +894,12 @@
      "label": "Plus de 1.5 buts",
      "p": 0.877,
      "odds": 1.13,
-     "why": "🔓 match ouvert : buts attendus · 🦈 plus de 1,5 but sous-estimé"
+     "why": "🔓 match ouvert : buts attendus · 🦈 plus de 1,5 but sous-estimé",
+     "status": "won",
+     "score": [
+      1,
+      2
+     ]
     },
     {
      "key": "E0|Sunderland|Crystal Palace|2026-12-20",
