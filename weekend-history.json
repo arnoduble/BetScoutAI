@@ -983,7 +983,12 @@
       "label": "Sunderland ou nul",
       "p": 0.6995795708074373,
       "odds": 1.35,
-      "estimated": false
+      "estimated": false,
+      "status": "won",
+      "score": [
+       2,
+       2
+      ]
      },
      {
       "key": "I1|Genoa|Udinese|2026-12-20",
@@ -995,12 +1000,17 @@
       "label": "Genoa ou Udinese (pas de nul)",
       "p": 0.72172541833655,
       "odds": 1.35,
-      "estimated": false
+      "estimated": false,
+      "status": "won",
+      "score": [
+       0,
+       2
+      ]
      }
     ],
     "odds": 4.62,
     "p": 0.170070941026111,
-    "status": "pending"
+    "status": "won"
    },
    {
     "profile": "ambitieux",
@@ -1066,7 +1076,12 @@
       "label": "Everton ou nul",
       "p": 0.5625801972063805,
       "odds": 1.68,
-      "estimated": false
+      "estimated": false,
+      "status": "lost",
+      "score": [
+       2,
+       1
+      ]
      },
      {
       "key": "P1|Santa Clara|Guimaraes|2026-12-20",
@@ -1166,7 +1181,12 @@
       "label": "Victoire Torino",
       "p": 0.4882449080023161,
       "odds": 1.98,
-      "estimated": false
+      "estimated": false,
+      "status": "won",
+      "score": [
+       1,
+       0
+      ]
      },
      {
       "key": "SP1|Alaves|Elche|2026-12-20",

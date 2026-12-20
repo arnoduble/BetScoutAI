@@ -586,7 +586,12 @@
     "p": 0.8920656858470691,
     "odds": 1.13,
     "estimated": false,
-    "why": "🔓 match ouvert : buts attendus · 🦈 plus de 1,5 but sous-estimé"
+    "why": "🔓 match ouvert : buts attendus · 🦈 plus de 1,5 but sous-estimé",
+    "status": "won",
+    "score": [
+     2,
+     0
+    ]
    },
    {
     "key": "D1|Union Berlin|Hoffenheim|2026-12-20",
@@ -599,12 +604,17 @@
     "p": 0.8906870358623505,
     "odds": 1.13,
     "estimated": false,
-    "why": "🔓 match ouvert : buts attendus · 🦈 plus de 1,5 but sous-estimé · ⚽ Bundesliga : plus de buts que prévu"
+    "why": "🔓 match ouvert : buts attendus · 🦈 plus de 1,5 but sous-estimé · ⚽ Bundesliga : plus de buts que prévu",
+    "status": "won",
+    "score": [
+     1,
+     5
+    ]
    }
   ],
   "odds": 1.28,
   "p": 0.7945513415216408,
-  "status": "pending",
+  "status": "won",
   "formula": "cote ~1,35, matchs sans surprise, championnats fiables"
  }
 ]

@@ -707,7 +707,12 @@
      "marketId": "U4.5",
      "label": "Moins de 4.5 buts",
      "p": 0.893,
-     "odds": 1.1
+     "odds": 1.1,
+     "status": "won",
+     "score": [
+      1,
+      0
+     ]
     },
     {
      "key": "N1|Go Ahead Eagles|Ajax|2026-12-20",
@@ -719,7 +724,12 @@
      "label": "Plus de 1.5 buts",
      "p": 0.891,
      "odds": 1.11,
-     "why": "🔓 match ouvert : buts attendus · 🦈 plus de 1,5 but sous-estimé"
+     "why": "🔓 match ouvert : buts attendus · 🦈 plus de 1,5 but sous-estimé",
+     "status": "lost",
+     "score": [
+      0,
+      0
+     ]
     },
     {
      "key": "T1|Besiktas|Rizespor|2026-12-20",
@@ -731,7 +741,12 @@
      "label": "Plus de 1.5 buts",
      "p": 0.892,
      "odds": 1.11,
-     "why": "🔓 match ouvert : buts attendus · 🦈 plus de 1,5 but sous-estimé"
+     "why": "🔓 match ouvert : buts attendus · 🦈 plus de 1,5 but sous-estimé",
+     "status": "won",
+     "score": [
+      2,
+      0
+     ]
     },
     {
      "key": "E0|Arsenal|Man United|2026-12-20",
@@ -743,7 +758,12 @@
      "label": "Arsenal ou nul",
      "p": 0.895,
      "odds": 1.11,
-     "why": "🦈 double chance du favori sous-estimée"
+     "why": "🦈 double chance du favori sous-estimée",
+     "status": "won",
+     "score": [
+      3,
+      2
+     ]
     },
     {
      "key": "D1|Union Berlin|Hoffenheim|2026-12-20",
@@ -755,7 +775,12 @@
      "label": "Plus de 1.5 buts",
      "p": 0.891,
      "odds": 1.15,
-     "why": "🔓 match ouvert : buts attendus · 🦈 plus de 1,5 but sous-estimé · ⚽ Bundesliga : plus de buts que prévu"
+     "why": "🔓 match ouvert : buts attendus · 🦈 plus de 1,5 but sous-estimé · ⚽ Bundesliga : plus de buts que prévu",
+     "status": "won",
+     "score": [
+      1,
+      5
+     ]
     }
    ],
    "odds": 1.73,
@@ -763,7 +788,9 @@
    "estimated": false,
    "ev": -0.021,
    "stake": 1000,
-   "status": "pending"
+   "status": "lost",
+   "settledAt": 1797794517613,
+   "profit": -1000
   },
   {
    "id": "Qmxtjvmqx",
@@ -813,7 +840,12 @@
      "marketId": "U4.5",
      "label": "Moins de 4.5 buts",
      "p": 0.885,
-     "odds": 1.1
+     "odds": 1.1,
+     "status": "won",
+     "score": [
+      2,
+      1
+     ]
     },
     {
      "key": "G1|Olympiakos|Panetolikos|2026-12-20",
@@ -825,7 +857,12 @@
      "label": "Plus de 1.5 buts",
      "p": 0.882,
      "odds": 1.11,
-     "why": "🔓 match ouvert : buts attendus · 🦈 plus de 1,5 but sous-estimé"
+     "why": "🔓 match ouvert : buts attendus · 🦈 plus de 1,5 but sous-estimé",
+     "status": "won",
+     "score": [
+      4,
+      0
+     ]
     },
     {
      "key": "SP1|La Coruna|Real Madrid|2026-12-20",
@@ -910,7 +947,12 @@
      "marketId": "U4.5",
      "label": "Moins de 4.5 buts",
      "p": 0.876,
-     "odds": 1.11
+     "odds": 1.11,
+     "status": "won",
+     "score": [
+      2,
+      2
+     ]
     },
     {
      "key": "G1|Panathinaikos|Iraklis|2026-12-20",
@@ -922,7 +964,12 @@
      "label": "Plus de 1.5 buts",
      "p": 0.875,
      "odds": 1.13,
-     "why": "🔓 match ouvert : buts attendus · 🦈 plus de 1,5 but sous-estimé"
+     "why": "🔓 match ouvert : buts attendus · 🦈 plus de 1,5 but sous-estimé",
+     "status": "won",
+     "score": [
+      3,
+      1
+     ]
     },
     {
      "key": "P1|Estrela|Maritimo|2026-12-20",
@@ -971,7 +1018,12 @@
      "p": 0.871,
      "odds": 1.12,
      "estimated": true,
-     "why": "🔓 match ouvert : buts attendus · 🦈 plus de 1,5 but sous-estimé · ⚽ Bundesliga : plus de buts que prévu"
+     "why": "🔓 match ouvert : buts attendus · 🦈 plus de 1,5 but sous-estimé · ⚽ Bundesliga : plus de buts que prévu",
+     "status": "won",
+     "score": [
+      2,
+      1
+     ]
     },
     {
      "key": "B1|St Truiden|Kortrijk|2026-12-20",
@@ -983,7 +1035,12 @@
      "label": "St Truiden ou nul",
      "p": 0.87,
      "odds": 1.11,
-     "why": "🦈 double chance du favori sous-estimée"
+     "why": "🦈 double chance du favori sous-estimée",
+     "status": "won",
+     "score": [
+      5,
+      1
+     ]
     },
     {
      "key": "SP1|Celta|Ath Madrid|2026-12-20",
@@ -994,7 +1051,12 @@
      "marketId": "U4.5",
      "label": "Moins de 4.5 buts",
      "p": 0.872,
-     "odds": 1.11
+     "odds": 1.11,
+     "status": "won",
+     "score": [
+      0,
+      2
+     ]
     },
     {
      "key": "N1|PSV Eindhoven|Zwolle|2026-12-20",
@@ -1097,6 +1159,57 @@
    "p": 0.491,
    "estimated": false,
    "ev": -0.072,
+   "stake": 1000,
+   "status": "pending"
+  },
+  {
+   "id": "Qmxw8frsd",
+   "t": 1797794517613,
+   "mode": "requin",
+   "legs": [
+    {
+     "key": "E0|Chelsea|Aston Villa|2026-12-21",
+     "league": "E0",
+     "home": "Chelsea",
+     "away": "Aston Villa",
+     "date": 1797883200000,
+     "marketId": "H_O0.5",
+     "label": "Chelsea plus de 0.5 buts",
+     "p": 0.851,
+     "odds": 1.11,
+     "estimated": true,
+     "why": "🦈 le favori marque plus souvent que prévu"
+    },
+    {
+     "key": "SP1|Ath Bilbao|Betis|2026-12-21",
+     "league": "SP1",
+     "home": "Ath Bilbao",
+     "away": "Betis",
+     "date": 1797883200000,
+     "marketId": "H_O0.5",
+     "label": "Ath Bilbao plus de 0.5 buts",
+     "p": 0.837,
+     "odds": 1.13,
+     "estimated": true,
+     "why": "🦈 le favori marque plus souvent que prévu"
+    },
+    {
+     "key": "P1|Sp Braga|Academico Viseu|2026-12-22",
+     "league": "P1",
+     "home": "Sp Braga",
+     "away": "Academico Viseu",
+     "date": 1797965100000,
+     "marketId": "1X",
+     "label": "Sp Braga ou nul",
+     "p": 0.887,
+     "odds": 1.1,
+     "why": "🦈 double chance du favori sous-estimée"
+    }
+   ],
+   "odds": 1.38,
+   "p": 0.632,
+   "estimated": true,
+   "ev": -0.128,
    "stake": 1000,
    "status": "pending"
   }
@@ -1209,6 +1322,10 @@
   {
    "t": 1797779593328,
    "msg": "Aucun pari : pas de gros favori avec un avantage, trop d'argent déjà en jeu pour le mode Requin dans les 48 heures. Je garde l'argent."
+  },
+  {
+   "t": 1797794517613,
+   "msg": "1 coupon : 🦈 Requin de 3 @1.38, mise 1000 F"
   }
  ],
  "start": 100000

@@ -563,7 +563,12 @@
     "label": "Union Berlin ou Hoffenheim (pas de nul)",
     "p": 0.7816431064654493,
     "odds": 1.21,
-    "estimated": false
+    "estimated": false,
+    "status": "won",
+    "score": [
+     1,
+     5
+    ]
    },
    {
     "key": "N1|PSV Eindhoven|Zwolle|2026-12-20",
