@@ -580,12 +580,17 @@
     "label": "Victoire PSV Eindhoven",
     "p": 0.8369664238290628,
     "odds": 1.12,
-    "estimated": false
+    "estimated": false,
+    "status": "won",
+    "score": [
+     1,
+     0
+    ]
    }
   ],
   "odds": 1.36,
   "p": 0.6542090355290265,
-  "status": "pending",
+  "status": "won",
   "formula": "cote ~1,40, matchs sans surprise"
  }
 ]

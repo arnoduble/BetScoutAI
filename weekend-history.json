@@ -1093,7 +1093,12 @@
       "label": "Moins de 2.5 buts",
       "p": 0.5615074717458141,
       "odds": 1.67,
-      "estimated": false
+      "estimated": false,
+      "status": "won",
+      "score": [
+       1,
+       1
+      ]
      }
     ],
     "odds": 12.99,
@@ -1198,7 +1203,12 @@
       "label": "Elche ou nul",
       "p": 0.48838608165806596,
       "odds": 1.99,
-      "estimated": false
+      "estimated": false,
+      "status": "lost",
+      "score": [
+       2,
+       0
+      ]
      }
     ],
     "odds": 69.85,

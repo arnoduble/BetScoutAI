@@ -874,7 +874,12 @@
      "label": "Plus de 1.5 buts",
      "p": 0.903,
      "odds": 1.1,
-     "why": "🔓 match ouvert : buts attendus · 🦈 plus de 1,5 but sous-estimé"
+     "why": "🔓 match ouvert : buts attendus · 🦈 plus de 1,5 but sous-estimé",
+     "status": "won",
+     "score": [
+      0,
+      3
+     ]
     }
    ],
    "odds": 1.65,
@@ -882,7 +887,9 @@
    "estimated": false,
    "ev": -0.093,
    "stake": 1000,
-   "status": "pending"
+   "status": "won",
+   "settledAt": 1797812717851,
+   "profit": 655
   },
   {
    "id": "Rmxusj12m0",
@@ -980,7 +987,12 @@
      "marketId": "U4.5",
      "label": "Moins de 4.5 buts",
      "p": 0.874,
-     "odds": 1.12
+     "odds": 1.12,
+     "status": "won",
+     "score": [
+      1,
+      1
+     ]
     },
     {
      "key": "P1|Famalicao|Porto|2026-12-21",
@@ -1069,7 +1081,12 @@
      "p": 0.87,
      "odds": 1.1,
      "estimated": true,
-     "why": "🦈 le favori marque 2 buts plus souvent que prévu"
+     "why": "🦈 le favori marque 2 buts plus souvent que prévu",
+     "status": "lost",
+     "score": [
+      1,
+      0
+     ]
     },
     {
      "key": "P1|Rio Ave|Benfica|2026-12-21",
@@ -1089,7 +1106,9 @@
    "estimated": true,
    "ev": -0.15,
    "stake": 1000,
-   "status": "pending"
+   "status": "lost",
+   "settledAt": 1797812717851,
+   "profit": -1000
   },
   {
    "id": "Qmxvtkwgr",
@@ -1105,7 +1124,12 @@
      "marketId": "U4.5",
      "label": "Moins de 4.5 buts",
      "p": 0.861,
-     "odds": 1.13
+     "odds": 1.13,
+     "status": "won",
+     "score": [
+      2,
+      0
+     ]
     },
     {
      "key": "D1|Schalke 04|M'gladbach|2026-12-20",
@@ -1117,7 +1141,12 @@
      "label": "Plus de 1.5 buts",
      "p": 0.855,
      "odds": 1.19,
-     "why": "🦈 plus de 1,5 but sous-estimé · ⚽ Bundesliga : plus de buts que prévu"
+     "why": "🦈 plus de 1,5 but sous-estimé · ⚽ Bundesliga : plus de buts que prévu",
+     "status": "won",
+     "score": [
+      2,
+      1
+     ]
     },
     {
      "key": "I1|Atalanta|Napoli|2026-12-20",
@@ -1129,7 +1158,12 @@
      "label": "Plus de 1.5 buts",
      "p": 0.86,
      "odds": 1.13,
-     "why": "🔓 match ouvert : buts attendus · 🦈 plus de 1,5 but sous-estimé"
+     "why": "🔓 match ouvert : buts attendus · 🦈 plus de 1,5 but sous-estimé",
+     "status": "won",
+     "score": [
+      2,
+      2
+     ]
     },
     {
      "key": "P1|Santa Clara|Guimaraes|2026-12-20",
@@ -1140,7 +1174,12 @@
      "marketId": "U4.5",
      "label": "Moins de 4.5 buts",
      "p": 0.898,
-     "odds": 1.1
+     "odds": 1.1,
+     "status": "won",
+     "score": [
+      1,
+      1
+     ]
     },
     {
      "key": "T1|Trabzonspor|Kocaelispor|2026-12-21",
@@ -1210,6 +1249,56 @@
    "p": 0.632,
    "estimated": true,
    "ev": -0.128,
+   "stake": 1000,
+   "status": "pending"
+  },
+  {
+   "id": "Qmxwj9v6j",
+   "t": 1797812717851,
+   "mode": "requin",
+   "legs": [
+    {
+     "key": "P1|Rio Ave|Benfica|2026-12-21",
+     "league": "P1",
+     "home": "Rio Ave",
+     "away": "Benfica",
+     "date": 1797878700000,
+     "marketId": "2",
+     "label": "Victoire Benfica",
+     "p": 0.87,
+     "odds": 1.12,
+     "why": "📈 gros favori sous-coté par les bookmakers"
+    },
+    {
+     "key": "E2|Mansfield|Leyton Orient|2026-12-22",
+     "league": "E2",
+     "home": "Mansfield",
+     "away": "Leyton Orient",
+     "date": 1797968700000,
+     "marketId": "H_O0.5",
+     "label": "Mansfield plus de 0.5 buts",
+     "p": 0.829,
+     "odds": 1.14,
+     "estimated": true,
+     "why": "🦈 le favori marque plus souvent que prévu"
+    },
+    {
+     "key": "P1|Sp Lisbon|Estoril|2026-12-22",
+     "league": "P1",
+     "home": "Sp Lisbon",
+     "away": "Estoril",
+     "date": 1797972300000,
+     "marketId": "O1.5",
+     "label": "Plus de 1.5 buts",
+     "p": 0.888,
+     "odds": 1.11,
+     "why": "🔓 match ouvert : buts attendus · 🦈 plus de 1,5 but sous-estimé"
+    }
+   ],
+   "odds": 1.42,
+   "p": 0.64,
+   "estimated": true,
+   "ev": -0.091,
    "stake": 1000,
    "status": "pending"
   }
@@ -1326,6 +1415,10 @@
   {
    "t": 1797794517613,
    "msg": "1 coupon : 🦈 Requin de 3 @1.38, mise 1000 F"
+  },
+  {
+   "t": 1797812717851,
+   "msg": "1 coupon : 🦈 Requin de 3 @1.42, mise 1000 F"
   }
  ],
  "start": 100000
