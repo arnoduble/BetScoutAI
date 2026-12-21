@@ -1191,7 +1191,12 @@
      "label": "Trabzonspor ou nul",
      "p": 0.864,
      "odds": 1.13,
-     "why": "🦈 double chance du favori sous-estimée"
+     "why": "🦈 double chance du favori sous-estimée",
+     "status": "lost",
+     "score": [
+      0,
+      2
+     ]
     }
    ],
    "odds": 1.89,
@@ -1199,7 +1204,9 @@
    "estimated": false,
    "ev": -0.072,
    "stake": 1000,
-   "status": "pending"
+   "status": "lost",
+   "settledAt": 1797879149078,
+   "profit": -1000
   },
   {
    "id": "Qmxw8frsd",
