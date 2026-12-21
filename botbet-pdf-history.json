@@ -616,5 +616,41 @@
   "p": 0.7945513415216408,
   "status": "won",
   "formula": "cote ~1,35, matchs sans surprise, championnats fiables"
+ },
+ {
+  "day": "2026-12-21",
+  "createdAt": "2026-12-21T10:44:07.621Z",
+  "legs": [
+   {
+    "key": "T1|Trabzonspor|Kocaelispor|2026-12-21",
+    "league": "T1",
+    "home": "Trabzonspor",
+    "away": "Kocaelispor",
+    "date": 1797872400000,
+    "marketId": "1X",
+    "label": "Trabzonspor ou nul",
+    "p": 0.8644034869440065,
+    "odds": 1.14,
+    "estimated": false,
+    "why": "🦈 double chance du favori sous-estimée"
+   },
+   {
+    "key": "P1|Rio Ave|Benfica|2026-12-21",
+    "league": "P1",
+    "home": "Rio Ave",
+    "away": "Benfica",
+    "date": 1797878700000,
+    "marketId": "2",
+    "label": "Victoire Benfica",
+    "p": 0.870082720981958,
+    "odds": 1.12,
+    "estimated": false,
+    "why": "📈 gros favori sous-coté par les bookmakers"
+   }
+  ],
+  "odds": 1.28,
+  "p": 0.7521025379465336,
+  "status": "pending",
+  "formula": "cote ~1,35, matchs sans surprise, championnats fiables"
  }
 ]

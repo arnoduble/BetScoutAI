@@ -592,5 +592,12 @@
   "p": 0.6542090355290265,
   "status": "won",
   "formula": "cote ~1,40, matchs sans surprise"
+ },
+ {
+  "day": "2026-12-21",
+  "createdAt": "2026-12-21T10:44:29.436Z",
+  "none": true,
+  "candidates": 1,
+  "formula": "cote ~1,40, matchs sans surprise"
  }
 ]
