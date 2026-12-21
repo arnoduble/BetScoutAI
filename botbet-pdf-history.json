@@ -650,7 +650,12 @@
     "p": 0.870082720981958,
     "odds": 1.12,
     "estimated": false,
-    "why": "📈 gros favori sous-coté par les bookmakers"
+    "why": "📈 gros favori sous-coté par les bookmakers",
+    "status": "won",
+    "score": [
+     2,
+     5
+    ]
    }
   ],
   "odds": 1.28,

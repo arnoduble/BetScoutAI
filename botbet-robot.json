@@ -1098,7 +1098,12 @@
      "label": "Victoire Benfica",
      "p": 0.87,
      "odds": 1.12,
-     "why": "📈 gros favori sous-coté par les bookmakers"
+     "why": "📈 gros favori sous-coté par les bookmakers",
+     "status": "won",
+     "score": [
+      2,
+      5
+     ]
     }
    ],
    "odds": 1.7,
@@ -1274,7 +1279,12 @@
      "label": "Victoire Benfica",
      "p": 0.87,
      "odds": 1.12,
-     "why": "📈 gros favori sous-coté par les bookmakers"
+     "why": "📈 gros favori sous-coté par les bookmakers",
+     "status": "won",
+     "score": [
+      2,
+      5
+     ]
     },
     {
      "key": "E2|Mansfield|Leyton Orient|2026-12-22",
@@ -1433,6 +1443,10 @@
   },
   {
    "t": 1797876743076,
+   "msg": "Aucun pari : pas de gros favori avec un avantage, pas assez de petites cotes sûres pour un coupon Requin dans les 48 heures. Je garde l'argent."
+  },
+  {
+   "t": 1797887149219,
    "msg": "Aucun pari : pas de gros favori avec un avantage, pas assez de petites cotes sûres pour un coupon Requin dans les 48 heures. Je garde l'argent."
   }
  ],
