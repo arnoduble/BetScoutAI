@@ -1004,7 +1004,12 @@
      "label": "Porto ou nul",
      "p": 0.877,
      "odds": 1.12,
-     "why": "🦈 double chance du favori sous-estimée"
+     "why": "🦈 double chance du favori sous-estimée",
+     "status": "won",
+     "score": [
+      3,
+      4
+     ]
     }
    ],
    "odds": 1.78,
@@ -1012,7 +1017,9 @@
    "estimated": false,
    "ev": -0.083,
    "stake": 1000,
-   "status": "pending"
+   "status": "won",
+   "settledAt": 1797907327297,
+   "profit": 778
   },
   {
    "id": "Qmxvdufbd",
@@ -1229,7 +1236,12 @@
      "p": 0.851,
      "odds": 1.11,
      "estimated": true,
-     "why": "🦈 le favori marque plus souvent que prévu"
+     "why": "🦈 le favori marque plus souvent que prévu",
+     "status": "lost",
+     "score": [
+      0,
+      2
+     ]
     },
     {
      "key": "SP1|Ath Bilbao|Betis|2026-12-21",
@@ -1242,7 +1254,12 @@
      "p": 0.837,
      "odds": 1.13,
      "estimated": true,
-     "why": "🦈 le favori marque plus souvent que prévu"
+     "why": "🦈 le favori marque plus souvent que prévu",
+     "status": "won",
+     "score": [
+      2,
+      1
+     ]
     },
     {
      "key": "P1|Sp Braga|Academico Viseu|2026-12-22",
@@ -1262,7 +1279,9 @@
    "estimated": true,
    "ev": -0.128,
    "stake": 1000,
-   "status": "pending"
+   "status": "lost",
+   "settledAt": 1797907327297,
+   "profit": -1000
   },
   {
    "id": "Qmxwj9v6j",
@@ -1447,6 +1466,10 @@
   },
   {
    "t": 1797887149219,
+   "msg": "Aucun pari : pas de gros favori avec un avantage, pas assez de petites cotes sûres pour un coupon Requin dans les 48 heures. Je garde l'argent."
+  },
+  {
+   "t": 1797907327297,
    "msg": "Aucun pari : pas de gros favori avec un avantage, pas assez de petites cotes sûres pour un coupon Requin dans les 48 heures. Je garde l'argent."
   }
  ],
