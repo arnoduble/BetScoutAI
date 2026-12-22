@@ -667,5 +667,41 @@
   "p": 0.7521025379465336,
   "status": "lost",
   "formula": "cote ~1,35, matchs sans surprise, championnats fiables"
+ },
+ {
+  "day": "2026-12-22",
+  "createdAt": "2026-12-22T10:18:40.113Z",
+  "legs": [
+   {
+    "key": "E2|Mansfield|Leyton Orient|2026-12-22",
+    "league": "E2",
+    "home": "Mansfield",
+    "away": "Leyton Orient",
+    "date": 1797968700000,
+    "marketId": "O1.5",
+    "label": "Plus de 1.5 buts",
+    "p": 0.8213864479985721,
+    "odds": 1.21,
+    "estimated": false,
+    "why": "🦈 plus de 1,5 but sous-estimé"
+   },
+   {
+    "key": "P1|Sp Lisbon|Estoril|2026-12-22",
+    "league": "P1",
+    "home": "Sp Lisbon",
+    "away": "Estoril",
+    "date": 1797972300000,
+    "marketId": "1",
+    "label": "Victoire Sp Lisbon",
+    "p": 0.8312593944517388,
+    "odds": 1.18,
+    "estimated": false,
+    "why": "📈 gros favori sous-coté par les bookmakers"
+   }
+  ],
+  "odds": 1.43,
+  "p": 0.6827852013741577,
+  "status": "pending",
+  "formula": "cote ~1,35, matchs sans surprise, championnats fiables"
  }
 ]
