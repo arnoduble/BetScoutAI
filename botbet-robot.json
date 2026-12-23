@@ -1271,7 +1271,12 @@
      "label": "Sp Braga ou nul",
      "p": 0.887,
      "odds": 1.1,
-     "why": "🦈 double chance du favori sous-estimée"
+     "why": "🦈 double chance du favori sous-estimée",
+     "status": "won",
+     "score": [
+      3,
+      2
+     ]
     }
    ],
    "odds": 1.38,
@@ -1316,7 +1321,12 @@
      "p": 0.829,
      "odds": 1.14,
      "estimated": true,
-     "why": "🦈 le favori marque plus souvent que prévu"
+     "why": "🦈 le favori marque plus souvent que prévu",
+     "status": "won",
+     "score": [
+      1,
+      1
+     ]
     },
     {
      "key": "P1|Sp Lisbon|Estoril|2026-12-22",
@@ -1328,7 +1338,12 @@
      "label": "Plus de 1.5 buts",
      "p": 0.888,
      "odds": 1.11,
-     "why": "🔓 match ouvert : buts attendus · 🦈 plus de 1,5 but sous-estimé"
+     "why": "🔓 match ouvert : buts attendus · 🦈 plus de 1,5 but sous-estimé",
+     "status": "won",
+     "score": [
+      3,
+      1
+     ]
     }
    ],
    "odds": 1.42,
@@ -1336,7 +1351,9 @@
    "estimated": true,
    "ev": -0.091,
    "stake": 1000,
-   "status": "pending"
+   "status": "won",
+   "settledAt": 1797989175365,
+   "profit": 417
   }
  ],
  "log": [
@@ -1482,6 +1499,10 @@
   },
   {
    "t": 1797967342878,
+   "msg": "Aucun pari : pas de gros favori avec un avantage, pas assez de petites cotes sûres pour un coupon Requin dans les 48 heures. Je garde l'argent."
+  },
+  {
+   "t": 1797989175365,
    "msg": "Aucun pari : pas de gros favori avec un avantage, pas assez de petites cotes sûres pour un coupon Requin dans les 48 heures. Je garde l'argent."
   }
  ],

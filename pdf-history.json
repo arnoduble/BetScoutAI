@@ -614,7 +614,12 @@
     "label": "Sp Braga ou Academico Viseu (pas de nul)",
     "p": 0.8022066551244543,
     "odds": 1.18,
-    "estimated": false
+    "estimated": false,
+    "status": "won",
+    "score": [
+     3,
+     2
+    ]
    },
    {
     "key": "P1|Sp Lisbon|Estoril|2026-12-22",
@@ -626,12 +631,17 @@
     "label": "Victoire Sp Lisbon",
     "p": 0.8001633001788095,
     "odds": 1.17,
-    "estimated": false
+    "estimated": false,
+    "status": "won",
+    "score": [
+     3,
+     1
+    ]
    }
   ],
   "odds": 1.38,
   "p": 0.6418963245897875,
-  "status": "pending",
+  "status": "won",
   "formula": "cote ~1,40, matchs sans surprise"
  }
 ]
