@@ -1354,6 +1354,78 @@
    "status": "won",
    "settledAt": 1797989175365,
    "profit": 417
+  },
+  {
+   "id": "Qmy1qv5kh",
+   "t": 1798127799281,
+   "mode": "requin",
+   "legs": [
+    {
+     "key": "B1|Club Brugge|Charleroi|2026-12-26",
+     "league": "B1",
+     "home": "Club Brugge",
+     "away": "Charleroi",
+     "date": 1798288200000,
+     "marketId": "O1.5",
+     "label": "Plus de 1.5 buts",
+     "p": 0.884,
+     "odds": 1.13,
+     "why": "🔓 match ouvert : buts attendus · 🦈 plus de 1,5 but sous-estimé"
+    },
+    {
+     "key": "SC0|Celtic|Motherwell|2026-12-26",
+     "league": "SC0",
+     "home": "Celtic",
+     "away": "Motherwell",
+     "date": 1798297200000,
+     "marketId": "O1.5",
+     "label": "Plus de 1.5 buts",
+     "p": 0.902,
+     "odds": 1.1,
+     "why": "🔓 match ouvert : buts attendus · 🦈 plus de 1,5 but sous-estimé"
+    },
+    {
+     "key": "E0|Everton|Sunderland|2026-12-26",
+     "league": "E0",
+     "home": "Everton",
+     "away": "Sunderland",
+     "date": 1798297200000,
+     "marketId": "U4.5",
+     "label": "Moins de 4.5 buts",
+     "p": 0.895,
+     "odds": 1.1
+    },
+    {
+     "key": "E2|Huddersfield|Blackpool|2026-12-26",
+     "league": "E2",
+     "home": "Huddersfield",
+     "away": "Blackpool",
+     "date": 1798297200000,
+     "marketId": "1X",
+     "label": "Huddersfield ou nul",
+     "p": 0.895,
+     "odds": 1.11,
+     "why": "🦈 double chance du favori sous-estimée"
+    },
+    {
+     "key": "E2|Luton|Bromley|2026-12-26",
+     "league": "E2",
+     "home": "Luton",
+     "away": "Bromley",
+     "date": 1798297200000,
+     "marketId": "O1.5",
+     "label": "Plus de 1.5 buts",
+     "p": 0.882,
+     "odds": 1.14,
+     "why": "🔓 match ouvert : buts attendus · 🦈 plus de 1,5 but sous-estimé"
+    }
+   ],
+   "odds": 1.73,
+   "p": 0.563,
+   "estimated": false,
+   "ev": -0.026,
+   "stake": 950,
+   "status": "pending"
   }
  ],
  "log": [
@@ -1524,6 +1596,10 @@
   {
    "t": 1798108072462,
    "msg": "Aucun pari : pas de gros favori avec un avantage, pas assez de petites cotes sûres pour un coupon Requin dans les 48 heures. Je garde l'argent."
+  },
+  {
+   "t": 1798127799281,
+   "msg": "1 coupon : 🦈 Requin de 5 @1.73, mise 950 F"
   }
  ],
  "start": 100000
