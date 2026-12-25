@@ -1639,6 +1639,76 @@
    "ev": -0.119,
    "stake": 950,
    "status": "pending"
+  },
+  {
+   "id": "Qmy36do1s",
+   "t": 1798214323456,
+   "mode": "requin",
+   "legs": [
+    {
+     "key": "E3|Fleetwood Town|Crewe|2026-12-26",
+     "league": "E3",
+     "home": "Fleetwood Town",
+     "away": "Crewe",
+     "date": 1798297200000,
+     "marketId": "U4.5",
+     "label": "Moins de 4.5 buts",
+     "p": 0.849,
+     "odds": 1.15
+    },
+    {
+     "key": "E0|Fulham|Brighton|2026-12-26",
+     "league": "E0",
+     "home": "Fulham",
+     "away": "Brighton",
+     "date": 1798297200000,
+     "marketId": "U4.5",
+     "label": "Moins de 4.5 buts",
+     "p": 0.848,
+     "odds": 1.15
+    },
+    {
+     "key": "E0|Coventry|Chelsea|2026-12-27",
+     "league": "E0",
+     "home": "Coventry",
+     "away": "Chelsea",
+     "date": 1798380000000,
+     "marketId": "O1.5",
+     "label": "Plus de 1.5 buts",
+     "p": 0.857,
+     "odds": 1.19,
+     "why": "🔓 match ouvert : buts attendus · 🦈 plus de 1,5 but sous-estimé"
+    },
+    {
+     "key": "B1|Genk|Lommel SK|2026-12-27",
+     "league": "B1",
+     "home": "Genk",
+     "away": "Lommel SK",
+     "date": 1798383600000,
+     "marketId": "1X",
+     "label": "Genk ou nul",
+     "p": 0.881,
+     "odds": 1.11,
+     "why": "🦈 double chance du favori sous-estimée"
+    },
+    {
+     "key": "P1|Santa Clara|Estrela|2026-12-27",
+     "league": "P1",
+     "home": "Santa Clara",
+     "away": "Estrela",
+     "date": 1798385400000,
+     "marketId": "U4.5",
+     "label": "Moins de 4.5 buts",
+     "p": 0.884,
+     "odds": 1.11
+    }
+   ],
+   "odds": 1.94,
+   "p": 0.481,
+   "estimated": false,
+   "ev": -0.067,
+   "stake": 950,
+   "status": "pending"
   }
  ],
  "log": [
@@ -1825,6 +1895,10 @@
   {
    "t": 1798195214829,
    "msg": "1 coupon : 🦈 Requin de 5 @1.98, mise 950 F"
+  },
+  {
+   "t": 1798214323456,
+   "msg": "1 coupon : 🦈 Requin de 5 @1.94, mise 950 F"
   }
  ],
  "start": 100000
