@@ -607,5 +607,250 @@
   "good": 8,
   "goodSec": 9,
   "status": "done"
+ },
+ {
+  "weekend": "2026-12-26",
+  "createdAt": "2026-12-25T18:45:02.620Z",
+  "legs": [
+   {
+    "key": "E1|Stoke|Wrexham|2026-12-26",
+    "league": "E1",
+    "home": "Stoke",
+    "away": "Wrexham",
+    "date": 1798297200000,
+    "pick": "X",
+    "p": 0.297,
+    "q": [
+     0.425,
+     0.297,
+     0.278
+    ],
+    "o": [
+     2.23,
+     3.04,
+     3.43
+    ],
+    "dbl": "1X",
+    "pd": 0.722
+   },
+   {
+    "key": "SC0|Celtic|Motherwell|2026-12-26",
+    "league": "SC0",
+    "home": "Celtic",
+    "away": "Motherwell",
+    "date": 1798297200000,
+    "pick": "1",
+    "p": 0.782,
+    "q": [
+     0.782,
+     0.133,
+     0.085
+    ],
+    "o": [
+     1.19,
+     7.15,
+     10.8
+    ]
+   },
+   {
+    "key": "E2|Luton|Bromley|2026-12-26",
+    "league": "E2",
+    "home": "Luton",
+    "away": "Bromley",
+    "date": 1798297200000,
+    "pick": "1",
+    "p": 0.753,
+    "q": [
+     0.753,
+     0.155,
+     0.093
+    ],
+    "o": [
+     1.23,
+     6.25,
+     9.73
+    ]
+   },
+   {
+    "key": "SC1|Partick|Queens Park|2026-12-26",
+    "league": "SC1",
+    "home": "Partick",
+    "away": "Queens Park",
+    "date": 1798297200000,
+    "pick": "1",
+    "p": 0.728,
+    "q": [
+     0.728,
+     0.18,
+     0.093
+    ],
+    "o": [
+     1.24,
+     5.42,
+     9.22
+    ]
+   },
+   {
+    "key": "E2|Leicester|AFC Wimbledon|2026-12-26",
+    "league": "E2",
+    "home": "Leicester",
+    "away": "AFC Wimbledon",
+    "date": 1798297200000,
+    "pick": "1",
+    "p": 0.725,
+    "q": [
+     0.725,
+     0.169,
+     0.107
+    ],
+    "o": [
+     1.28,
+     5.61,
+     8.59
+    ]
+   },
+   {
+    "key": "SC1|Livingston|Stenhousemuir|2026-12-26",
+    "league": "SC1",
+    "home": "Livingston",
+    "away": "Stenhousemuir",
+    "date": 1798297200000,
+    "pick": "1",
+    "p": 0.691,
+    "q": [
+     0.691,
+     0.203,
+     0.106
+    ],
+    "o": [
+     1.3,
+     4.8,
+     8.05
+    ]
+   },
+   {
+    "key": "E2|Huddersfield|Blackpool|2026-12-26",
+    "league": "E2",
+    "home": "Huddersfield",
+    "away": "Blackpool",
+    "date": 1798297200000,
+    "pick": "1",
+    "p": 0.689,
+    "q": [
+     0.689,
+     0.186,
+     0.125
+    ],
+    "o": [
+     1.34,
+     5.09,
+     7.31
+    ]
+   },
+   {
+    "key": "SC0|Kilmarnock|Rangers|2026-12-26",
+    "league": "SC0",
+    "home": "Kilmarnock",
+    "away": "Rangers",
+    "date": 1798307100000,
+    "pick": "2",
+    "p": 0.722,
+    "q": [
+     0.116,
+     0.163,
+     0.722
+    ],
+    "o": [
+     8.11,
+     5.64,
+     1.29
+    ]
+   },
+   {
+    "key": "I2|Sudtirol|Carrarese|2026-12-27",
+    "league": "I2",
+    "home": "Sudtirol",
+    "away": "Carrarese",
+    "date": 1798380000000,
+    "pick": "X",
+    "p": 0.309,
+    "q": [
+     0.341,
+     0.309,
+     0.351
+    ],
+    "o": [
+     2.73,
+     2.87,
+     2.65
+    ]
+   },
+   {
+    "key": "I2|Arezzo|Vicenza|2026-12-27",
+    "league": "I2",
+    "home": "Arezzo",
+    "away": "Vicenza",
+    "date": 1798380000000,
+    "pick": "X",
+    "p": 0.303,
+    "q": [
+     0.418,
+     0.303,
+     0.279
+    ],
+    "o": [
+     2.16,
+     3.1,
+     3.26
+    ]
+   },
+   {
+    "key": "I2|Virtus Entella|Benevento|2026-12-27",
+    "league": "I2",
+    "home": "Virtus Entella",
+    "away": "Benevento",
+    "date": 1798380000000,
+    "pick": "X",
+    "p": 0.299,
+    "q": [
+     0.271,
+     0.299,
+     0.43
+    ],
+    "o": [
+     3.36,
+     3.16,
+     2.1
+    ],
+    "dbl": "X2",
+    "pd": 0.729
+   },
+   {
+    "key": "I2|Sampdoria|Verona|2026-12-27",
+    "league": "I2",
+    "home": "Sampdoria",
+    "away": "Verona",
+    "date": 1798396200000,
+    "pick": "X",
+    "p": 0.301,
+    "q": [
+     0.329,
+     0.301,
+     0.37
+    ],
+    "o": [
+     2.78,
+     3.06,
+     2.46
+    ],
+    "dbl": "X2",
+    "pd": 0.671
+   }
+  ],
+  "pAll": 0.0002673627029568621,
+  "pSec": 0.0035325957001511718,
+  "exp": 6.599,
+  "draws": 5,
+  "wins": 7
  }
 ]
