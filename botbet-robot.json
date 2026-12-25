@@ -1568,6 +1568,77 @@
    "ev": -0.087,
    "stake": 950,
    "status": "pending"
+  },
+  {
+   "id": "Qmy2v03ql",
+   "t": 1798195214829,
+   "mode": "requin",
+   "legs": [
+    {
+     "key": "E2|Mansfield|Barnsley|2026-12-26",
+     "league": "E2",
+     "home": "Mansfield",
+     "away": "Barnsley",
+     "date": 1798297200000,
+     "marketId": "H_O0.5",
+     "label": "Mansfield plus de 0.5 buts",
+     "p": 0.852,
+     "odds": 1.11,
+     "estimated": true,
+     "why": "🦈 le favori marque plus souvent que prévu"
+    },
+    {
+     "key": "E3|Cheltenham|Port Vale|2026-12-26",
+     "league": "E3",
+     "home": "Cheltenham",
+     "away": "Port Vale",
+     "date": 1798297200000,
+     "marketId": "U4.5",
+     "label": "Moins de 4.5 buts",
+     "p": 0.85,
+     "odds": 1.15
+    },
+    {
+     "key": "E3|Tranmere|Accrington|2026-12-26",
+     "league": "E3",
+     "home": "Tranmere",
+     "away": "Accrington",
+     "date": 1798297200000,
+     "marketId": "U4.5",
+     "label": "Moins de 4.5 buts",
+     "p": 0.85,
+     "odds": 1.16
+    },
+    {
+     "key": "E2|Doncaster|Wigan|2026-12-26",
+     "league": "E2",
+     "home": "Doncaster",
+     "away": "Wigan",
+     "date": 1798297200000,
+     "marketId": "U4.5",
+     "label": "Moins de 4.5 buts",
+     "p": 0.849,
+     "odds": 1.15
+    },
+    {
+     "key": "B1|Standard|St. Gilloise|2026-12-26",
+     "league": "B1",
+     "home": "Standard",
+     "away": "St. Gilloise",
+     "date": 1798314300000,
+     "marketId": "X2",
+     "label": "St. Gilloise ou nul",
+     "p": 0.851,
+     "odds": 1.16,
+     "why": "🦈 double chance du favori sous-estimée"
+    }
+   ],
+   "odds": 1.98,
+   "p": 0.445,
+   "estimated": true,
+   "ev": -0.119,
+   "stake": 950,
+   "status": "pending"
   }
  ],
  "log": [
@@ -1750,6 +1821,10 @@
   {
    "t": 1798161750590,
    "msg": "1 coupon : 🦈 Requin de 5 @1.99, mise 950 F"
+  },
+  {
+   "t": 1798195214829,
+   "msg": "1 coupon : 🦈 Requin de 5 @1.98, mise 950 F"
   }
  ],
  "start": 100000
