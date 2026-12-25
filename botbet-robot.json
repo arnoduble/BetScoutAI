@@ -1496,6 +1496,78 @@
    "ev": -0.076,
    "stake": 950,
    "status": "pending"
+  },
+  {
+   "id": "Qmy2b2uke",
+   "t": 1798161750590,
+   "mode": "requin",
+   "legs": [
+    {
+     "key": "E2|Stevenage|Reading|2026-12-26",
+     "league": "E2",
+     "home": "Stevenage",
+     "away": "Reading",
+     "date": 1798297200000,
+     "marketId": "U4.5",
+     "label": "Moins de 4.5 buts",
+     "p": 0.858,
+     "odds": 1.14
+    },
+    {
+     "key": "E3|Shrewsbury|Swindon|2026-12-26",
+     "league": "E3",
+     "home": "Shrewsbury",
+     "away": "Swindon",
+     "date": 1798297200000,
+     "marketId": "U4.5",
+     "label": "Moins de 4.5 buts",
+     "p": 0.854,
+     "odds": 1.14
+    },
+    {
+     "key": "B1|Oud-Heverlee Leuven|Westerlo|2026-12-26",
+     "league": "B1",
+     "home": "Oud-Heverlee Leuven",
+     "away": "Westerlo",
+     "date": 1798305300000,
+     "marketId": "H_O0.5",
+     "label": "Oud-Heverlee Leuven plus de 0.5 buts",
+     "p": 0.855,
+     "odds": 1.11,
+     "estimated": true,
+     "why": "🦈 le favori marque plus souvent que prévu"
+    },
+    {
+     "key": "E0|Hull|Liverpool|2026-12-26",
+     "league": "E0",
+     "home": "Hull",
+     "away": "Liverpool",
+     "date": 1798306200000,
+     "marketId": "X2",
+     "label": "Liverpool ou nul",
+     "p": 0.855,
+     "odds": 1.17,
+     "why": "🦈 double chance du favori sous-estimée"
+    },
+    {
+     "key": "E0|Newcastle|Man City|2026-12-26",
+     "league": "E0",
+     "home": "Newcastle",
+     "away": "Man City",
+     "date": 1798315200000,
+     "marketId": "O1.5",
+     "label": "Plus de 1.5 buts",
+     "p": 0.857,
+     "odds": 1.18,
+     "why": "🔓 match ouvert : buts attendus · 🦈 plus de 1,5 but sous-estimé"
+    }
+   ],
+   "odds": 1.99,
+   "p": 0.459,
+   "estimated": true,
+   "ev": -0.087,
+   "stake": 950,
+   "status": "pending"
   }
  ],
  "log": [
@@ -1674,6 +1746,10 @@
   {
    "t": 1798137972422,
    "msg": "1 coupon : 🦈 Requin de 5 @1.93, mise 950 F"
+  },
+  {
+   "t": 1798161750590,
+   "msg": "1 coupon : 🦈 Requin de 5 @1.99, mise 950 F"
   }
  ],
  "start": 100000
