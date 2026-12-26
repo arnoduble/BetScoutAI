@@ -1534,7 +1534,12 @@
      "label": "Plus de 1.5 buts",
      "p": 0.871,
      "odds": 1.14,
-     "why": "🔓 match ouvert : buts attendus · 🦈 plus de 1,5 but sous-estimé"
+     "why": "🔓 match ouvert : buts attendus · 🦈 plus de 1,5 but sous-estimé",
+     "status": "won",
+     "score": [
+      1,
+      4
+     ]
     }
    ],
    "odds": 1.93,
@@ -1542,7 +1547,9 @@
    "estimated": false,
    "ev": -0.076,
    "stake": 950,
-   "status": "pending"
+   "status": "won",
+   "settledAt": 1798321982352,
+   "profit": 879
   },
   {
    "id": "Qmy2b2uke",
@@ -1592,7 +1599,12 @@
      "p": 0.855,
      "odds": 1.11,
      "estimated": true,
-     "why": "🦈 le favori marque plus souvent que prévu"
+     "why": "🦈 le favori marque plus souvent que prévu",
+     "status": "lost",
+     "score": [
+      0,
+      0
+     ]
     },
     {
      "key": "E0|Hull|Liverpool|2026-12-26",
@@ -1604,7 +1616,12 @@
      "label": "Liverpool ou nul",
      "p": 0.855,
      "odds": 1.17,
-     "why": "🦈 double chance du favori sous-estimée"
+     "why": "🦈 double chance du favori sous-estimée",
+     "status": "won",
+     "score": [
+      1,
+      1
+     ]
     },
     {
      "key": "E0|Newcastle|Man City|2026-12-26",
@@ -1624,7 +1641,9 @@
    "estimated": true,
    "ev": -0.087,
    "stake": 950,
-   "status": "pending"
+   "status": "lost",
+   "settledAt": 1798321982352,
+   "profit": -950
   },
   {
    "id": "Qmy2v03ql",
@@ -1707,7 +1726,12 @@
      "label": "St. Gilloise ou nul",
      "p": 0.851,
      "odds": 1.16,
-     "why": "🦈 double chance du favori sous-estimée"
+     "why": "🦈 double chance du favori sous-estimée",
+     "status": "won",
+     "score": [
+      0,
+      3
+     ]
     }
    ],
    "odds": 1.98,
@@ -1715,7 +1739,9 @@
    "estimated": true,
    "ev": -0.119,
    "stake": 950,
-   "status": "pending"
+   "status": "won",
+   "settledAt": 1798321982352,
+   "profit": 927
   },
   {
    "id": "Qmy36do1s",
@@ -1844,7 +1870,12 @@
      "marketId": "U4.5",
      "label": "Moins de 4.5 buts",
      "p": 0.848,
-     "odds": 1.16
+     "odds": 1.16,
+     "status": "won",
+     "score": [
+      0,
+      1
+     ]
     },
     {
      "key": "B1|Gent|Antwerp|2026-12-27",
@@ -1877,6 +1908,78 @@
    "estimated": true,
    "ev": -0.089,
    "stake": 200,
+   "status": "pending"
+  },
+  {
+   "id": "Qmy4yh66o",
+   "t": 1798321982352,
+   "mode": "requin",
+   "legs": [
+    {
+     "key": "B1|Anderlecht|St Truiden|2026-12-27",
+     "league": "B1",
+     "home": "Anderlecht",
+     "away": "St Truiden",
+     "date": 1798374600000,
+     "marketId": "O1.5",
+     "label": "Plus de 1.5 buts",
+     "p": 0.842,
+     "odds": 1.18,
+     "why": "🔓 match ouvert : buts attendus · 🦈 plus de 1,5 but sous-estimé"
+    },
+    {
+     "key": "E0|Man United|Nott'm Forest|2026-12-27",
+     "league": "E0",
+     "home": "Man United",
+     "away": "Nott'm Forest",
+     "date": 1798389000000,
+     "marketId": "H_O0.5",
+     "label": "Man United plus de 0.5 buts",
+     "p": 0.837,
+     "odds": 1.13,
+     "estimated": true,
+     "why": "🦈 le favori marque plus souvent que prévu"
+    },
+    {
+     "key": "B1|Mechelen|Waregem|2026-12-27",
+     "league": "B1",
+     "home": "Mechelen",
+     "away": "Waregem",
+     "date": 1798395300000,
+     "marketId": "U4.5",
+     "label": "Moins de 4.5 buts",
+     "p": 0.84,
+     "odds": 1.17
+    },
+    {
+     "key": "P1|Gil Vicente|Arouca|2026-12-28",
+     "league": "P1",
+     "home": "Gil Vicente",
+     "away": "Arouca",
+     "date": 1798483500000,
+     "marketId": "U4.5",
+     "label": "Moins de 4.5 buts",
+     "p": 0.892,
+     "odds": 1.1
+    },
+    {
+     "key": "P1|Porto|Nacional|2026-12-28",
+     "league": "P1",
+     "home": "Porto",
+     "away": "Nacional",
+     "date": 1798490700000,
+     "marketId": "O1.5",
+     "label": "Plus de 1.5 buts",
+     "p": 0.893,
+     "odds": 1.12,
+     "why": "🔓 match ouvert : buts attendus · 🦈 plus de 1,5 but sous-estimé"
+    }
+   ],
+   "odds": 1.92,
+   "p": 0.472,
+   "estimated": true,
+   "ev": -0.094,
+   "stake": 1000,
    "status": "pending"
   }
  ],
@@ -2084,6 +2187,10 @@
   {
    "t": 1798298159596,
    "msg": "Aucun pari : pas de gros favori avec un avantage, trop d'argent déjà en jeu pour le mode Requin dans les 48 heures. Je garde l'argent."
+  },
+  {
+   "t": 1798321982352,
+   "msg": "1 coupon : 🦈 Requin de 5 @1.92, mise 1000 F"
   }
  ],
  "start": 100000

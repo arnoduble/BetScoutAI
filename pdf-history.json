@@ -679,7 +679,12 @@
     "label": "Liverpool ou nul",
     "p": 0.8351511268997844,
     "odds": 1.13,
-    "estimated": false
+    "estimated": false,
+    "status": "won",
+    "score": [
+     1,
+     1
+    ]
    },
    {
     "key": "B1|Standard|St. Gilloise|2026-12-26",
@@ -691,12 +696,17 @@
     "label": "Standard ou St. Gilloise (pas de nul)",
     "p": 0.7932591271509095,
     "odds": 1.18,
-    "estimated": false
+    "estimated": false,
+    "status": "won",
+    "score": [
+     0,
+     3
+    ]
    }
   ],
   "odds": 1.33,
   "p": 0.6624912539636215,
-  "status": "pending",
+  "status": "won",
   "formula": "cote ~1,40, matchs sans surprise"
  }
 ]

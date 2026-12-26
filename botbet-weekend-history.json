@@ -1162,12 +1162,17 @@
       "p": 0.8550984807451036,
       "odds": 1.17,
       "estimated": false,
-      "why": "🦈 double chance du favori sous-estimée"
+      "why": "🦈 double chance du favori sous-estimée",
+      "status": "won",
+      "score": [
+       1,
+       1
+      ]
      }
     ],
     "odds": 1.35,
     "p": 0.7430660846389238,
-    "status": "pending"
+    "status": "won"
    },
    {
     "profile": "safe",
@@ -1201,7 +1206,12 @@
       "p": 0.8509748683121697,
       "odds": 1.15,
       "estimated": false,
-      "why": "🦈 double chance du favori sous-estimée"
+      "why": "🦈 double chance du favori sous-estimée",
+      "status": "won",
+      "score": [
+       0,
+       3
+      ]
      },
      {
       "key": "E0|Coventry|Chelsea|2026-12-27",
@@ -1287,12 +1297,17 @@
       "label": "Moins de 3.5 buts",
       "p": 0.6903389818680674,
       "odds": 1.44,
-      "estimated": false
+      "estimated": false,
+      "status": "lost",
+      "score": [
+       6,
+       0
+      ]
      }
     ],
     "odds": 4.45,
     "p": 0.22509889447613352,
-    "status": "pending"
+    "status": "lost"
    },
    {
     "profile": "ambitieux",
