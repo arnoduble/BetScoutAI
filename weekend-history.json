@@ -1266,7 +1266,12 @@
       "label": "Bolton plus de 0.5 buts",
       "p": 0.8067064133106006,
       "odds": 1.15,
-      "estimated": true
+      "estimated": true,
+      "status": "won",
+      "score": [
+       2,
+       1
+      ]
      },
      {
       "key": "E0|Ipswich|Brentford|2026-12-26",
@@ -1322,7 +1327,12 @@
       "label": "Bolton ou nul",
       "p": 0.6801647482172832,
       "odds": 1.38,
-      "estimated": false
+      "estimated": false,
+      "status": "won",
+      "score": [
+       2,
+       1
+      ]
      },
      {
       "key": "E2|Luton|Bromley|2026-12-26",
@@ -1390,7 +1400,12 @@
       "label": "Leeds ou nul",
       "p": 0.5676963661116698,
       "odds": 1.66,
-      "estimated": false
+      "estimated": false,
+      "status": "lost",
+      "score": [
+       2,
+       0
+      ]
      },
      {
       "key": "E1|Bolton|Burnley|2026-12-26",
@@ -1402,7 +1417,12 @@
       "label": "Plus de 2.5 buts",
       "p": 0.5836151477580142,
       "odds": 1.63,
-      "estimated": false
+      "estimated": false,
+      "status": "won",
+      "score": [
+       2,
+       1
+      ]
      },
      {
       "key": "E1|Charlton|Southampton|2026-12-26",
@@ -1443,7 +1463,7 @@
     ],
     "odds": 12.3,
     "p": 0.061154983508273995,
-    "status": "pending"
+    "status": "lost"
    },
    {
     "profile": "millionnaire",

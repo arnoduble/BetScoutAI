@@ -750,7 +750,12 @@
     "p": 0.8842506455748198,
     "odds": 1.12,
     "estimated": false,
-    "why": "🔓 match ouvert : buts attendus · 🦈 plus de 1,5 but sous-estimé"
+    "why": "🔓 match ouvert : buts attendus · 🦈 plus de 1,5 but sous-estimé",
+    "status": "won",
+    "score": [
+     2,
+     2
+    ]
    },
    {
     "key": "E2|Luton|Bromley|2026-12-26",

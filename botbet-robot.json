@@ -1370,7 +1370,12 @@
      "label": "Plus de 1.5 buts",
      "p": 0.884,
      "odds": 1.13,
-     "why": "🔓 match ouvert : buts attendus · 🦈 plus de 1,5 but sous-estimé"
+     "why": "🔓 match ouvert : buts attendus · 🦈 plus de 1,5 but sous-estimé",
+     "status": "won",
+     "score": [
+      2,
+      2
+     ]
     },
     {
      "key": "SC0|Celtic|Motherwell|2026-12-26",
@@ -1441,7 +1446,12 @@
      "marketId": "U4.5",
      "label": "Moins de 4.5 buts",
      "p": 0.859,
-     "odds": 1.14
+     "odds": 1.14,
+     "status": "won",
+     "score": [
+      2,
+      0
+     ]
     },
     {
      "key": "E2|Leicester|AFC Wimbledon|2026-12-26",
@@ -1983,6 +1993,10 @@
   {
    "t": 1798279634012,
    "msg": "1 coupon : 🦈 Requin de 5 @1.86, mise 200 F"
+  },
+  {
+   "t": 1798298159596,
+   "msg": "Aucun pari : pas de gros favori avec un avantage, trop d'argent déjà en jeu pour le mode Requin dans les 48 heures. Je garde l'argent."
   }
  ],
  "start": 100000

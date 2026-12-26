@@ -1282,7 +1282,12 @@
       "label": "Leeds ou nul",
       "p": 0.5704879347706093,
       "odds": 1.74,
-      "estimated": false
+      "estimated": false,
+      "status": "lost",
+      "score": [
+       2,
+       0
+      ]
      },
      {
       "key": "E1|Bolton|Burnley|2026-12-26",
@@ -1295,7 +1300,12 @@
       "p": 0.6685205867070473,
       "odds": 1.55,
       "estimated": false,
-      "why": "⚽ Championship : moins de buts que prévu"
+      "why": "⚽ Championship : moins de buts que prévu",
+      "status": "won",
+      "score": [
+       2,
+       1
+      ]
      },
      {
       "key": "E1|Cardiff|Millwall|2026-12-26",
@@ -1338,7 +1348,7 @@
     ],
     "odds": 14.11,
     "p": 0.0764970137193453,
-    "status": "pending"
+    "status": "lost"
    },
    {
     "profile": "millionnaire",
