@@ -1709,6 +1709,78 @@
    "ev": -0.067,
    "stake": 950,
    "status": "pending"
+  },
+  {
+   "id": "Qmy499hzw",
+   "t": 1798279634012,
+   "mode": "requin",
+   "legs": [
+    {
+     "key": "E3|Exeter|Newport County|2026-12-26",
+     "league": "E3",
+     "home": "Exeter",
+     "away": "Newport County",
+     "date": 1798297200000,
+     "marketId": "U4.5",
+     "label": "Moins de 4.5 buts",
+     "p": 0.904,
+     "odds": 1.11
+    },
+    {
+     "key": "E3|Barnet|Colchester|2026-12-26",
+     "league": "E3",
+     "home": "Barnet",
+     "away": "Colchester",
+     "date": 1798297200000,
+     "marketId": "1X",
+     "label": "Barnet ou nul",
+     "p": 0.847,
+     "odds": 1.16,
+     "why": "🦈 double chance du favori sous-estimée"
+    },
+    {
+     "key": "B1|RAAL La Louviere|Beveren|2026-12-26",
+     "league": "B1",
+     "home": "RAAL La Louviere",
+     "away": "Beveren",
+     "date": 1798314300000,
+     "marketId": "U4.5",
+     "label": "Moins de 4.5 buts",
+     "p": 0.848,
+     "odds": 1.16
+    },
+    {
+     "key": "B1|Gent|Antwerp|2026-12-27",
+     "league": "B1",
+     "home": "Gent",
+     "away": "Antwerp",
+     "date": 1798392600000,
+     "marketId": "H_O0.5",
+     "label": "Gent plus de 0.5 buts",
+     "p": 0.849,
+     "odds": 1.12,
+     "estimated": true,
+     "why": "🦈 le favori marque plus souvent que prévu"
+    },
+    {
+     "key": "E0|Crystal Palace|Arsenal|2026-12-27",
+     "league": "E0",
+     "home": "Crystal Palace",
+     "away": "Arsenal",
+     "date": 1798398000000,
+     "marketId": "X2",
+     "label": "Arsenal ou nul",
+     "p": 0.888,
+     "odds": 1.11,
+     "why": "🦈 double chance du favori sous-estimée"
+    }
+   ],
+   "odds": 1.86,
+   "p": 0.49,
+   "estimated": true,
+   "ev": -0.089,
+   "stake": 200,
+   "status": "pending"
   }
  ],
  "log": [
@@ -1907,6 +1979,10 @@
   {
    "t": 1798238675234,
    "msg": "Aucun pari : pas de gros favori avec un avantage, déjà 3 coupons Requin aujourd'hui dans les 48 heures. Je garde l'argent."
+  },
+  {
+   "t": 1798279634012,
+   "msg": "1 coupon : 🦈 Requin de 5 @1.86, mise 200 F"
   }
  ],
  "start": 100000

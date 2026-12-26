@@ -734,5 +734,41 @@
   "none": true,
   "candidates": 0,
   "formula": "cote ~1,35, matchs sans surprise, championnats fiables"
+ },
+ {
+  "day": "2026-12-26",
+  "createdAt": "2026-12-26T10:07:14.012Z",
+  "legs": [
+   {
+    "key": "B1|Club Brugge|Charleroi|2026-12-26",
+    "league": "B1",
+    "home": "Club Brugge",
+    "away": "Charleroi",
+    "date": 1798288200000,
+    "marketId": "O1.5",
+    "label": "Plus de 1.5 buts",
+    "p": 0.8842506455748198,
+    "odds": 1.12,
+    "estimated": false,
+    "why": "🔓 match ouvert : buts attendus · 🦈 plus de 1,5 but sous-estimé"
+   },
+   {
+    "key": "E2|Luton|Bromley|2026-12-26",
+    "league": "E2",
+    "home": "Luton",
+    "away": "Bromley",
+    "date": 1798297200000,
+    "marketId": "O1.5",
+    "label": "Plus de 1.5 buts",
+    "p": 0.8820765248410259,
+    "odds": 1.14,
+    "estimated": false,
+    "why": "🔓 match ouvert : buts attendus · 🦈 plus de 1,5 but sous-estimé"
+   }
+  ],
+  "odds": 1.28,
+  "p": 0.7799767365370708,
+  "status": "pending",
+  "formula": "cote ~1,35, matchs sans surprise, championnats fiables"
  }
 ]

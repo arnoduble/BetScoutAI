@@ -664,5 +664,39 @@
   "none": true,
   "candidates": 0,
   "formula": "cote ~1,40, matchs sans surprise"
+ },
+ {
+  "day": "2026-12-26",
+  "createdAt": "2026-12-26T10:07:35.616Z",
+  "legs": [
+   {
+    "key": "E0|Hull|Liverpool|2026-12-26",
+    "league": "E0",
+    "home": "Hull",
+    "away": "Liverpool",
+    "date": 1798306200000,
+    "marketId": "X2",
+    "label": "Liverpool ou nul",
+    "p": 0.8351511268997844,
+    "odds": 1.13,
+    "estimated": false
+   },
+   {
+    "key": "B1|Standard|St. Gilloise|2026-12-26",
+    "league": "B1",
+    "home": "Standard",
+    "away": "St. Gilloise",
+    "date": 1798314300000,
+    "marketId": "12",
+    "label": "Standard ou St. Gilloise (pas de nul)",
+    "p": 0.7932591271509095,
+    "odds": 1.18,
+    "estimated": false
+   }
+  ],
+  "odds": 1.33,
+  "p": 0.6624912539636215,
+  "status": "pending",
+  "formula": "cote ~1,40, matchs sans surprise"
  }
 ]
