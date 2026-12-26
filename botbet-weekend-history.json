@@ -1144,7 +1144,12 @@
       "p": 0.8689830485857504,
       "odds": 1.15,
       "estimated": false,
-      "why": "🔓 match ouvert : buts attendus · 🦈 plus de 1,5 but sous-estimé"
+      "why": "🔓 match ouvert : buts attendus · 🦈 plus de 1,5 but sous-estimé",
+      "status": "won",
+      "score": [
+       4,
+       1
+      ]
      },
      {
       "key": "E0|Hull|Liverpool|2026-12-26",
@@ -1178,7 +1183,12 @@
       "p": 0.8689830485857504,
       "odds": 1.15,
       "estimated": false,
-      "why": "🔓 match ouvert : buts attendus · 🦈 plus de 1,5 but sous-estimé"
+      "why": "🔓 match ouvert : buts attendus · 🦈 plus de 1,5 but sous-estimé",
+      "status": "won",
+      "score": [
+       4,
+       1
+      ]
      },
      {
       "key": "B1|Standard|St. Gilloise|2026-12-26",
@@ -1225,7 +1235,12 @@
       "p": 0.6833213075222475,
       "odds": 1.5,
       "estimated": false,
-      "why": "⚽ Championship : moins de buts que prévu"
+      "why": "⚽ Championship : moins de buts que prévu",
+      "status": "won",
+      "score": [
+       2,
+       1
+      ]
      },
      {
       "key": "E1|QPR|Bristol City|2026-12-26",
@@ -1238,7 +1253,12 @@
       "p": 0.6881566356505028,
       "odds": 1.47,
       "estimated": false,
-      "why": "⚽ Championship : moins de buts que prévu"
+      "why": "⚽ Championship : moins de buts que prévu",
+      "status": "won",
+      "score": [
+       1,
+       1
+      ]
      },
      {
       "key": "E0|Tottenham|Bournemouth|2026-12-26",
@@ -1250,7 +1270,12 @@
       "label": "Tottenham ou nul",
       "p": 0.6934237289956844,
       "odds": 1.4,
-      "estimated": false
+      "estimated": false,
+      "status": "won",
+      "score": [
+       1,
+       0
+      ]
      },
      {
       "key": "I2|Avellino|Juve Stabia|2026-12-26",
@@ -1318,7 +1343,12 @@
       "p": 0.5875863430166708,
       "odds": 1.79,
       "estimated": false,
-      "why": "⚽ Championship : moins de buts que prévu"
+      "why": "⚽ Championship : moins de buts que prévu",
+      "status": "won",
+      "score": [
+       0,
+       1
+      ]
      },
      {
       "key": "E0|Newcastle|Man City|2026-12-26",
@@ -1363,7 +1393,12 @@
       "label": "Raith Rvs ou nul",
       "p": 0.45036181676879056,
       "odds": 2.25,
-      "estimated": false
+      "estimated": false,
+      "status": "lost",
+      "score": [
+       1,
+       0
+      ]
      },
      {
       "key": "E2|Notts County|Cambridge|2026-12-26",
@@ -1375,7 +1410,12 @@
       "label": "Les deux équipes marquent : Non",
       "p": 0.5144546588080826,
       "odds": 2,
-      "estimated": false
+      "estimated": false,
+      "status": "won",
+      "score": [
+       2,
+       0
+      ]
      },
      {
       "key": "E1|Cardiff|Millwall|2026-12-26",
@@ -1388,7 +1428,12 @@
       "p": 0.5875863430166708,
       "odds": 1.79,
       "estimated": false,
-      "why": "⚽ Championship : moins de buts que prévu"
+      "why": "⚽ Championship : moins de buts que prévu",
+      "status": "won",
+      "score": [
+       0,
+       1
+      ]
      },
      {
       "key": "E1|Preston|Derby|2026-12-26",
@@ -1400,7 +1445,12 @@
       "label": "Les deux équipes marquent : Non",
       "p": 0.4683182982064389,
       "odds": 2.15,
-      "estimated": false
+      "estimated": false,
+      "status": "lost",
+      "score": [
+       1,
+       1
+      ]
      },
      {
       "key": "E3|Exeter|Newport County|2026-12-26",
@@ -1412,7 +1462,12 @@
       "label": "Les deux équipes marquent : Non",
       "p": 0.5057309589719169,
       "odds": 2,
-      "estimated": false
+      "estimated": false,
+      "status": "won",
+      "score": [
+       0,
+       2
+      ]
      },
      {
       "key": "E1|QPR|Bristol City|2026-12-26",
@@ -1424,12 +1479,17 @@
       "label": "Les deux équipes marquent : Non",
       "p": 0.45015537128575656,
       "odds": 2.2,
-      "estimated": false
+      "estimated": false,
+      "status": "lost",
+      "score": [
+       1,
+       1
+      ]
      }
     ],
     "odds": 76.2,
     "p": 0.01451454625903206,
-    "status": "pending"
+    "status": "lost"
    }
   ]
  }
