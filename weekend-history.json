@@ -1251,12 +1251,17 @@
       "label": "Chelsea ou nul",
       "p": 0.8018909900592693,
       "odds": 1.18,
-      "estimated": false
+      "estimated": false,
+      "status": "won",
+      "score": [
+       1,
+       3
+      ]
      }
     ],
     "odds": 1.38,
     "p": 0.6417530781120432,
-    "status": "pending"
+    "status": "won"
    },
    {
     "profile": "safe",
@@ -1415,12 +1420,17 @@
       "label": "Sudtirol ou Carrarese (pas de nul)",
       "p": 0.7081803445298969,
       "odds": 1.34,
-      "estimated": false
+      "estimated": false,
+      "status": "won",
+      "score": [
+       0,
+       3
+      ]
      }
     ],
     "odds": 4.65,
     "p": 0.16118843532185886,
-    "status": "pending"
+    "status": "won"
    },
    {
     "profile": "ambitieux",

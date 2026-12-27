@@ -1224,12 +1224,17 @@
       "p": 0.857153438179434,
       "odds": 1.19,
       "estimated": false,
-      "why": "🔓 match ouvert : buts attendus · 🦈 plus de 1,5 but sous-estimé"
+      "why": "🔓 match ouvert : buts attendus · 🦈 plus de 1,5 but sous-estimé",
+      "status": "won",
+      "score": [
+       1,
+       3
+      ]
      }
     ],
     "odds": 1.57,
     "p": 0.6338501690673849,
-    "status": "pending"
+    "status": "won"
    },
    {
     "profile": "standard",
@@ -1393,7 +1398,12 @@
       "p": 0.5680168642396289,
       "odds": 1.73,
       "estimated": false,
-      "why": "⚠️ Serie B : plus de nuls que prévu"
+      "why": "⚠️ Serie B : plus de nuls que prévu",
+      "status": "won",
+      "score": [
+       1,
+       0
+      ]
      }
     ],
     "odds": 14.11,
