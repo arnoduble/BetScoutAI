@@ -1633,7 +1633,12 @@
      "label": "Plus de 1.5 buts",
      "p": 0.857,
      "odds": 1.18,
-     "why": "🔓 match ouvert : buts attendus · 🦈 plus de 1,5 but sous-estimé"
+     "why": "🔓 match ouvert : buts attendus · 🦈 plus de 1,5 but sous-estimé",
+     "status": "won",
+     "score": [
+      1,
+      2
+     ]
     }
    ],
    "odds": 1.99,
@@ -2191,6 +2196,10 @@
   {
    "t": 1798321982352,
    "msg": "1 coupon : 🦈 Requin de 5 @1.92, mise 1000 F"
+  },
+  {
+   "t": 1798350562272,
+   "msg": "Aucun pari : pas de gros favori avec un avantage, pas assez de petites cotes sûres pour un coupon Requin dans les 48 heures. Je garde l'argent."
   }
  ],
  "start": 100000

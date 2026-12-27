@@ -1375,7 +1375,12 @@
       "label": "Moins de 3.5 buts",
       "p": 0.6009665626207313,
       "odds": 1.69,
-      "estimated": false
+      "estimated": false,
+      "status": "won",
+      "score": [
+       1,
+       2
+      ]
      },
      {
       "key": "I2|Virtus Entella|Benevento|2026-12-27",
