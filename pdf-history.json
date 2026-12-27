@@ -740,12 +740,17 @@
     "label": "Genk ou Lommel SK (pas de nul)",
     "p": 0.8228004869077025,
     "odds": 1.13,
-    "estimated": false
+    "estimated": false,
+    "status": "won",
+    "score": [
+     0,
+     1
+    ]
    }
   ],
   "odds": 1.33,
   "p": 0.6597886789827712,
-  "status": "pending",
+  "status": "won",
   "formula": "cote ~1,40, matchs sans surprise"
  }
 ]

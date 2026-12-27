@@ -1812,7 +1812,12 @@
      "label": "Genk ou nul",
      "p": 0.881,
      "odds": 1.11,
-     "why": "🦈 double chance du favori sous-estimée"
+     "why": "🦈 double chance du favori sous-estimée",
+     "status": "lost",
+     "score": [
+      0,
+      1
+     ]
     },
     {
      "key": "P1|Santa Clara|Estrela|2026-12-27",
@@ -1823,7 +1828,12 @@
      "marketId": "U4.5",
      "label": "Moins de 4.5 buts",
      "p": 0.884,
-     "odds": 1.11
+     "odds": 1.11,
+     "status": "won",
+     "score": [
+      4,
+      0
+     ]
     }
    ],
    "odds": 1.94,
@@ -1831,7 +1841,9 @@
    "estimated": false,
    "ev": -0.067,
    "stake": 950,
-   "status": "pending"
+   "status": "lost",
+   "settledAt": 1798401028753,
+   "profit": -950
   },
   {
    "id": "Qmy499hzw",
@@ -1898,7 +1910,12 @@
      "p": 0.849,
      "odds": 1.12,
      "estimated": true,
-     "why": "🦈 le favori marque plus souvent que prévu"
+     "why": "🦈 le favori marque plus souvent que prévu",
+     "status": "won",
+     "score": [
+      3,
+      0
+     ]
     },
     {
      "key": "E0|Crystal Palace|Arsenal|2026-12-27",
@@ -1953,7 +1970,12 @@
      "p": 0.837,
      "odds": 1.13,
      "estimated": true,
-     "why": "🦈 le favori marque plus souvent que prévu"
+     "why": "🦈 le favori marque plus souvent que prévu",
+     "status": "won",
+     "score": [
+      2,
+      0
+     ]
     },
     {
      "key": "B1|Mechelen|Waregem|2026-12-27",
@@ -1994,6 +2016,74 @@
    "p": 0.472,
    "estimated": true,
    "ev": -0.094,
+   "stake": 1000,
+   "status": "pending"
+  },
+  {
+   "id": "Qmy69jes1",
+   "t": 1798401028753,
+   "mode": "requin",
+   "legs": [
+    {
+     "key": "P1|Casa Pia|Famalicao|2026-12-29",
+     "league": "P1",
+     "home": "Casa Pia",
+     "away": "Famalicao",
+     "date": 1798569900000,
+     "marketId": "U4.5",
+     "label": "Moins de 4.5 buts",
+     "p": 0.892,
+     "odds": 1.11
+    },
+    {
+     "key": "E0|Hull|Leeds|2026-12-29",
+     "league": "E0",
+     "home": "Hull",
+     "away": "Leeds",
+     "date": 1798572600000,
+     "marketId": "U4.5",
+     "label": "Moins de 4.5 buts",
+     "p": 0.894,
+     "odds": 1.11
+    },
+    {
+     "key": "E2|Wigan|Notts County|2026-12-29",
+     "league": "E2",
+     "home": "Wigan",
+     "away": "Notts County",
+     "date": 1798573500000,
+     "marketId": "U4.5",
+     "label": "Moins de 4.5 buts",
+     "p": 0.889,
+     "odds": 1.1
+    },
+    {
+     "key": "E3|Port Vale|Bristol Rvs|2026-12-29",
+     "league": "E3",
+     "home": "Port Vale",
+     "away": "Bristol Rvs",
+     "date": 1798573500000,
+     "marketId": "U4.5",
+     "label": "Moins de 4.5 buts",
+     "p": 0.889,
+     "odds": 1.1
+    },
+    {
+     "key": "E3|Newport County|Shrewsbury|2026-12-29",
+     "league": "E3",
+     "home": "Newport County",
+     "away": "Shrewsbury",
+     "date": 1798573500000,
+     "marketId": "U4.5",
+     "label": "Moins de 4.5 buts",
+     "p": 0.889,
+     "odds": 1.1
+    }
+   ],
+   "odds": 1.64,
+   "p": 0.56,
+   "estimated": false,
+   "ev": -0.082,
    "stake": 1000,
    "status": "pending"
   }
@@ -2218,6 +2308,10 @@
   {
    "t": 1798387356489,
    "msg": "Aucun pari : pas de gros favori avec un avantage, pas assez de petites cotes sûres pour un coupon Requin dans les 48 heures. Je garde l'argent."
+  },
+  {
+   "t": 1798401028753,
+   "msg": "1 coupon : 🦈 Requin de 5 @1.64, mise 1000 F"
   }
  ],
  "start": 100000
