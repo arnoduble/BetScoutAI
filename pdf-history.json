@@ -708,5 +708,39 @@
   "p": 0.6624912539636215,
   "status": "won",
   "formula": "cote ~1,40, matchs sans surprise"
+ },
+ {
+  "day": "2026-12-27",
+  "createdAt": "2026-12-27T13:24:26.872Z",
+  "legs": [
+   {
+    "key": "E0|Coventry|Chelsea|2026-12-27",
+    "league": "E0",
+    "home": "Coventry",
+    "away": "Chelsea",
+    "date": 1798380000000,
+    "marketId": "X2",
+    "label": "Chelsea ou nul",
+    "p": 0.8018817313324984,
+    "odds": 1.18,
+    "estimated": false
+   },
+   {
+    "key": "B1|Genk|Lommel SK|2026-12-27",
+    "league": "B1",
+    "home": "Genk",
+    "away": "Lommel SK",
+    "date": 1798383600000,
+    "marketId": "12",
+    "label": "Genk ou Lommel SK (pas de nul)",
+    "p": 0.8228004869077025,
+    "odds": 1.13,
+    "estimated": false
+   }
+  ],
+  "odds": 1.33,
+  "p": 0.6597886789827712,
+  "status": "pending",
+  "formula": "cote ~1,40, matchs sans surprise"
  }
 ]
