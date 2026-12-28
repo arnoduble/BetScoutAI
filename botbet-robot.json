@@ -2009,7 +2009,12 @@
      "marketId": "U4.5",
      "label": "Moins de 4.5 buts",
      "p": 0.892,
-     "odds": 1.1
+     "odds": 1.1,
+     "status": "won",
+     "score": [
+      1,
+      1
+     ]
     },
     {
      "key": "P1|Porto|Nacional|2026-12-28",
@@ -2553,6 +2558,10 @@
   {
    "t": 1798485967222,
    "msg": "1 coupon : 🦈 Requin de 5 @1.92, mise 1000 F"
+  },
+  {
+   "t": 1798497080533,
+   "msg": "Aucun pari : pas de gros favori avec un avantage, déjà 3 coupons Requin aujourd'hui dans les 48 heures. Je garde l'argent."
   }
  ],
  "start": 100000
