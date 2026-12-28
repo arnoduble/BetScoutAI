@@ -814,7 +814,12 @@
     "p": 0.8875264315998396,
     "odds": 1.14,
     "estimated": false,
-    "why": "🦈 double chance du favori sous-estimée"
+    "why": "🦈 double chance du favori sous-estimée",
+    "status": "won",
+    "score": [
+     1,
+     1
+    ]
    }
   ],
   "odds": 1.3,

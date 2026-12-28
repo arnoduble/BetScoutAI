@@ -1927,7 +1927,12 @@
      "label": "Arsenal ou nul",
      "p": 0.888,
      "odds": 1.11,
-     "why": "🦈 double chance du favori sous-estimée"
+     "why": "🦈 double chance du favori sous-estimée",
+     "status": "won",
+     "score": [
+      1,
+      1
+     ]
     }
    ],
    "odds": 1.86,
@@ -1935,7 +1940,9 @@
    "estimated": true,
    "ev": -0.089,
    "stake": 200,
-   "status": "pending"
+   "status": "won",
+   "settledAt": 1798420140086,
+   "profit": 171
   },
   {
    "id": "Qmy4yh66o",
@@ -1986,7 +1993,12 @@
      "marketId": "U4.5",
      "label": "Moins de 4.5 buts",
      "p": 0.84,
-     "odds": 1.17
+     "odds": 1.17,
+     "status": "won",
+     "score": [
+      2,
+      1
+     ]
     },
     {
      "key": "P1|Gil Vicente|Arouca|2026-12-28",
@@ -2084,6 +2096,74 @@
    "p": 0.56,
    "estimated": false,
    "ev": -0.082,
+   "stake": 1000,
+   "status": "pending"
+  },
+  {
+   "id": "Qmy6kx16e",
+   "t": 1798420140086,
+   "mode": "requin",
+   "legs": [
+    {
+     "key": "P1|Maritimo|Sp Braga|2026-12-28",
+     "league": "P1",
+     "home": "Maritimo",
+     "away": "Sp Braga",
+     "date": 1798480800000,
+     "marketId": "U4.5",
+     "label": "Moins de 4.5 buts",
+     "p": 0.869,
+     "odds": 1.14
+    },
+    {
+     "key": "E2|Cambridge|Doncaster|2026-12-29",
+     "league": "E2",
+     "home": "Cambridge",
+     "away": "Doncaster",
+     "date": 1798573500000,
+     "marketId": "U4.5",
+     "label": "Moins de 4.5 buts",
+     "p": 0.882,
+     "odds": 1.12
+    },
+    {
+     "key": "E3|Swindon|Exeter|2026-12-29",
+     "league": "E3",
+     "home": "Swindon",
+     "away": "Exeter",
+     "date": 1798573500000,
+     "marketId": "U4.5",
+     "label": "Moins de 4.5 buts",
+     "p": 0.874,
+     "odds": 1.12
+    },
+    {
+     "key": "E3|Accrington|Rotherham|2026-12-29",
+     "league": "E3",
+     "home": "Accrington",
+     "away": "Rotherham",
+     "date": 1798573500000,
+     "marketId": "U4.5",
+     "label": "Moins de 4.5 buts",
+     "p": 0.874,
+     "odds": 1.12
+    },
+    {
+     "key": "E2|Blackpool|Bradford|2026-12-29",
+     "league": "E2",
+     "home": "Blackpool",
+     "away": "Bradford",
+     "date": 1798573500000,
+     "marketId": "U4.5",
+     "label": "Moins de 4.5 buts",
+     "p": 0.867,
+     "odds": 1.13
+    }
+   ],
+   "odds": 1.81,
+   "p": 0.508,
+   "estimated": false,
+   "ev": -0.081,
    "stake": 1000,
    "status": "pending"
   }
@@ -2312,6 +2392,10 @@
   {
    "t": 1798401028753,
    "msg": "1 coupon : 🦈 Requin de 5 @1.64, mise 1000 F"
+  },
+  {
+   "t": 1798420140086,
+   "msg": "1 coupon : 🦈 Requin de 5 @1.81, mise 1000 F"
   }
  ],
  "start": 100000
