@@ -2026,7 +2026,12 @@
      "label": "Plus de 1.5 buts",
      "p": 0.893,
      "odds": 1.12,
-     "why": "🔓 match ouvert : buts attendus · 🦈 plus de 1,5 but sous-estimé"
+     "why": "🔓 match ouvert : buts attendus · 🦈 plus de 1,5 but sous-estimé",
+     "status": "won",
+     "score": [
+      3,
+      1
+     ]
     }
    ],
    "odds": 1.92,
@@ -2034,7 +2039,9 @@
    "estimated": true,
    "ev": -0.094,
    "stake": 1000,
-   "status": "pending"
+   "status": "won",
+   "settledAt": 1798528344499,
+   "profit": 922
   },
   {
    "id": "Qmy69jes1",
@@ -2320,13 +2327,82 @@
    "ev": -0.153,
    "stake": 1000,
    "status": "pending"
+  },
+  {
+   "id": "Qmy8dc88j",
+   "t": 1798528344499,
+   "mode": "requin",
+   "legs": [
+    {
+     "key": "E2|AFC Wimbledon|Luton|2026-12-29",
+     "league": "E2",
+     "home": "AFC Wimbledon",
+     "away": "Luton",
+     "date": 1798573500000,
+     "marketId": "X2",
+     "label": "Luton ou nul",
+     "p": 0.866,
+     "odds": 1.17,
+     "why": "🦈 double chance du favori sous-estimée"
+    },
+    {
+     "key": "E0|Fulham|Arsenal|2026-12-30",
+     "league": "E0",
+     "home": "Fulham",
+     "away": "Arsenal",
+     "date": 1798659000000,
+     "marketId": "X2",
+     "label": "Arsenal ou nul",
+     "p": 0.881,
+     "odds": 1.14,
+     "why": "🦈 double chance du favori sous-estimée"
+    },
+    {
+     "key": "SC0|Rangers|Dundee|2026-12-30",
+     "league": "SC0",
+     "home": "Rangers",
+     "away": "Dundee",
+     "date": 1798659900000,
+     "marketId": "O1.5",
+     "label": "Plus de 1.5 buts",
+     "p": 0.907,
+     "odds": 1.1,
+     "why": "🔓 match ouvert : buts attendus · 🦈 plus de 1,5 but sous-estimé"
+    },
+    {
+     "key": "SC0|Dundee|Celtic|2026-12-30",
+     "league": "SC0",
+     "home": "Dundee",
+     "away": "Celtic",
+     "date": 1798659900000,
+     "marketId": "O1.5",
+     "label": "Plus de 1.5 buts",
+     "p": 0.892,
+     "odds": 1.11,
+     "why": "🔓 match ouvert : buts attendus · 🦈 plus de 1,5 but sous-estimé"
+    },
+    {
+     "key": "E0|Aston Villa|Liverpool|2026-12-30",
+     "league": "E0",
+     "home": "Aston Villa",
+     "away": "Liverpool",
+     "date": 1798661700000,
+     "marketId": "O1.5",
+     "label": "Plus de 1.5 buts",
+     "p": 0.878,
+     "odds": 1.14,
+     "why": "🔓 match ouvert : buts attendus · 🦈 plus de 1,5 but sous-estimé"
+    }
+   ],
+   "odds": 1.86,
+   "p": 0.542,
+   "estimated": false,
+   "ev": 0.008,
+   "stake": 1000,
+   "status": "pending"
   }
  ],
  "log": [
-  {
-   "t": 1797231131913,
-   "msg": "Aucun pari : pas de gros favori avec un avantage dans les 48 heures. Je garde l'argent."
-  },
   {
    "t": 1797245596755,
    "msg": "1 coupon : 🦈 Requin de 5 @1.06, mise 1000 F"
@@ -2562,6 +2638,10 @@
   {
    "t": 1798497080533,
    "msg": "Aucun pari : pas de gros favori avec un avantage, déjà 3 coupons Requin aujourd'hui dans les 48 heures. Je garde l'argent."
+  },
+  {
+   "t": 1798528344499,
+   "msg": "1 coupon : 🦈 Requin de 5 @1.86, mise 1000 F"
   }
  ],
  "start": 100000
