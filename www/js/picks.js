@@ -11,7 +11,12 @@ const COUPON_MARKETS = ['1', '2', '1X', 'X2', '12', 'O1.5', 'O2.5', 'U2.5', 'U3.
   // basket et tennis
   'BK_ML1', 'BK_ML2', 'TN_W1', 'TN_W2', 'TN_1S1', 'TN_1S2', 'TN_H1+1.5', 'TN_H2+1.5', 'TN_TU2.5', 'TN_TO2.5', 'TN_TU4.5', 'TN_FS1', 'TN_FS2'];
 // lignes variables du basket (handicap, total) : BK_SP_-4.5, BK_O_221.5...
-const isCouponMarket = (id) => COUPON_MARKETS.includes(id) || /^BK_(SP|SA|O|U)_/.test(id);
+// Bilan au 29/12 (coupons du week-end) : « Moins de X buts » 14 sur 29 passés (annoncé 66 %), « BTTS Non » 5 sur 10.
+// Retirés des coupons tant que la Santé de l'IA ne les a pas revalidés.
+export const BANNED_COUPON_MARKETS = new Set(['U2.5', 'U3.5', 'U4.5', 'BTTS_N']);
+const isCouponMarket = (id) => (COUPON_MARKETS.includes(id) || /^BK_(SP|SA|O|U)_/.test(id)) && !BANNED_COUPON_MARKETS.has(id);
+// Profils proposés (bilan au 29/12) : Sûr 70 % et Safe gagnent ; Standard 0/4, Ambitieux 0/8, Millionnaire 1/8 : retirés.
+export const SHOWN_PROFILES = ['sur70', 'safe'];
 const EST_MARGIN = 0.93; // cote estimée = cote juste x 0.93 (marge bookmaker moyenne)
 
 /** Cote utilisable : reelle si dispo, sinon estimee. */
@@ -166,6 +171,7 @@ export function tipsterCheck(c) {
 export function tipsterPicks(cands, limit = 8) {
   const best = new Map();
   for (const c of cands) {
+    if (BANNED_COUPON_MARKETS.has(c.market.id)) continue;
     const t = tipsterCheck(c);
     if (!t) continue;
     const cur = best.get(c.key);

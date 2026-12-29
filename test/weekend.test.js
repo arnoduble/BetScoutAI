@@ -11,7 +11,7 @@ test('week-end : fenêtre de publication du vendredi 18 h au samedi midi', () =>
   assert.equal(weekendWindow(Date.parse('2026-12-09T20:00:00Z')), null);
 });
 
-test('week-end : 5 coupons, uniquement des matchs du samedi et du dimanche', () => {
+test('week-end : 2 coupons (Sûr 70 % et Safe), uniquement des matchs du samedi et du dimanche', () => {
   const now = Date.parse('2026-12-11T18:10:00Z'), H = 3600000;
   const teams = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
   const entries = [];
@@ -22,7 +22,7 @@ test('week-end : 5 coupons, uniquement des matchs du samedi et du dimanche', () 
   entries.push({ league: 'E0', key: 'vendredi', fixture: { home: 'X', away: 'Y', date: now + 2 * H, odds: {} }, pred: { lh: 2.5, la: 0.3, matrix: scoreMatrix(2.5, 0.3) } });
   const w = buildWeekendCoupons(entries, now);
   assert.equal(w.weekend, '2026-12-12');
-  assert.deepEqual(w.coupons.map(c => c.profile), ['sur70', 'safe', 'standard', 'ambitieux', 'millionnaire']);
+  assert.deepEqual(w.coupons.map(c => c.profile), ['sur70', 'safe']);
   for (const c of w.coupons.filter(c => !c.none)) for (const l of c.legs) {
     assert.ok(l.date >= Date.parse('2026-12-12T00:00:00Z') && l.date < Date.parse('2026-12-14T00:00:00Z'));
     assert.notEqual(l.home, 'X');

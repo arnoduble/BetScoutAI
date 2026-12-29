@@ -17,7 +17,9 @@ export const PDF_MIN_ODDS = 1.12;      // cote minimum par pari
 export const PDF_MIN_P = 0.80;         // chance minimum par pari (test : 2 paris a 80 %+ -> coupon gagne ~76 %)
 export const PDF_TARGET = [1.25, 1.50]; // cote totale visee
 export const PDF_MAX_GAP = 0.06;       // ecart maximum IA / bookmaker sur le pari
-export const PDF_MARKETS = [...RECOUPON_MARKETS, '1', '2']; // + victoire seche du gros favori
+// Bilan au 29/12 : le pere de famille de BetBot (resultats seulement) 7 coupons sur 8, celui de BotBet avec des
+// « Plus de 1,5 buts » 6 sur 9 (2 coupons perdus a cause des buts). On ne garde que les resultats.
+export const PDF_MARKETS = ['1X', 'X2', '12', '1', '2'];
 export const PDF_HOUR_UTC = 9;           // 9 h à Abidjan (UTC+0)
 export const PDF_LEAD = 30 * 60000;      // pas de match qui commence dans moins de 30 min
 export const PDF_STAKE = 1000;           // mise fictive de l'historique (F CFA)

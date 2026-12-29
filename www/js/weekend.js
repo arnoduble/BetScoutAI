@@ -1,7 +1,7 @@
 // Coupons du week-end (Safe, Standard, Ambitieux, Millionnaire) : les mêmes pour tous les utilisateurs.
 // Calculés le vendredi à partir de 18 h (Abidjan = UTC) par la tâche automatique du site, pour les matchs
 // du samedi et du dimanche, enregistrés dans l'historique public et réglés avec les scores officiels.
-import { candidates, buildCoupon, PROFILES } from './picks.js';
+import { candidates, buildCoupon, PROFILES, SHOWN_PROFILES } from './picks.js';
 import { couponStatus, paidOdds } from './pdf.js';
 
 export const WE_HOUR_UTC = 18;     // vendredi 18 h
@@ -34,7 +34,7 @@ export function buildWeekendCoupons(entries, now = Date.now(), force = false) {
   const cands = candidates(ents);
   // variete : un meme match dans 2 coupons au plus (avant, un match rate faisait tomber les 5 coupons)
   const used = new Map();
-  const coupons = PROFILES.map(pr => {
+  const coupons = PROFILES.filter(pr => SHOWN_PROFILES.includes(pr.id)).map(pr => {
     const cp = buildCoupon(cands.filter(c => (used.get(c.key) || 0) < WE_MAX_USE), pr);
     if (!cp) return { profile: pr.id, none: true };
     cp.picks.forEach(c => used.set(c.key, (used.get(c.key) || 0) + 1));

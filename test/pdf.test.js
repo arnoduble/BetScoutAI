@@ -60,3 +60,8 @@ test('père de famille : « pas de nul » seulement sur un match ouvert, 1 seul 
   const c = buildPdfCoupon(open, NOW);
   if (!c.none) assert.ok(c.legs.filter(l => l.marketId === '12').length <= 1);
 });
+
+test('père de famille : seulement des paris sur le résultat, jamais sur les buts', async () => {
+  const { PDF_MARKETS } = await import('../www/js/pdf.js');
+  assert.deepEqual([...PDF_MARKETS].sort(), ['1', '12', '1X', '2', 'X2']);
+});

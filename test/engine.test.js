@@ -116,3 +116,9 @@ test('coupons automatiques', () => {
   entries.forEach(e => { e.league = 'ROU'; });
   assert.equal(buildCoupon(candidates(entries), PROFILES.find(p => p.id === 'safe')), null);
 });
+
+test('coupons : moins de buts et BTTS Non retirés, profils gardés', async () => {
+  const { BANNED_COUPON_MARKETS, SHOWN_PROFILES } = await import('../www/js/picks.js');
+  for (const m of ['U2.5', 'U3.5', 'U4.5', 'BTTS_N']) assert.ok(BANNED_COUPON_MARKETS.has(m));
+  assert.deepEqual(SHOWN_PROFILES, ['sur70', 'safe']);
+});
