@@ -10,7 +10,7 @@ const entry = (home, away, lh, la, date) => ({ league: 'E0', key: home + away, f
 test('père de famille (cote ~1,35) : 2 à 3 paris sûrs, vraies cotes, IA d accord avec le bookmaker', () => {
   const real = (home, away, lh, la, date) => { const e = entry(home, away, lh, la, date); const m = e.pred.matrix; let h = 0, d = 0, a = 0;
     m.forEach((r, i) => r.forEach((v, j) => { if (i > j) h += v; else if (i === j) d += v; else a += v; }));
-    e.fixture.odds = { h: 1 / (h * 1.05), d: 1 / (d * 1.05), a: 1 / (a * 1.05) }; return e; };
+    e.fixture.odds = { h: 1 / (h * 1.05), d: 1 / (d * 1.05), a: 1 / (a * 1.05) }; e.pred.final = { h, d, a }; return e; };
   const entries = [real('A', 'B', 2.6, 0.5, NOW + 3 * H), real('C', 'D', 2.4, 0.6, NOW + 5 * H), real('E', 'F', 2.2, 0.6, NOW + 8 * H),
     real('G', 'H', 2.5, 0.5, NOW + 10 * H), real('I', 'J', 2.5, 0.5, NOW + 20 * H), entry('K', 'L', 2.6, 0.4, NOW + 4 * H), real('M', 'N', 2.8, 0.4, NOW + 6 * H)];
   ['E0', 'SP1', 'I1', 'D1', 'F1', 'P1', 'ROU'].forEach((lg, i) => { entries[i].league = lg; });
@@ -20,7 +20,8 @@ test('père de famille (cote ~1,35) : 2 à 3 paris sûrs, vraies cotes, IA d acc
   assert.ok(c.odds >= 1.25 && c.odds <= 1.5);
   for (const l of c.legs) { assert.ok(l.p >= 0.8); assert.ok(l.odds >= 1.12); assert.equal(l.estimated, false); assert.ok(!['I', 'K', 'M'].includes(l.home)); }
   assert.equal(new Set(c.legs.map(l => l.league)).size, c.legs.length);
-  assert.equal(c.formula, 'cote ~1,35, matchs sans surprise, championnats fiables');
+  assert.equal(c.formula, 'cote ~1,35, vrais favoris, championnats fiables');
+  for (const l of c.legs) { const e = entries.find(x => x.fixture.home === l.home); assert.ok(Math.max(e.pred.final.h, e.pred.final.a) >= 0.6); }
 });
 
 test('père de famille : pas de coupon sans 3 matchs assez sûrs', () => {

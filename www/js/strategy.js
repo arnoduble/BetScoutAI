@@ -28,6 +28,14 @@ export const TESTED_LEAGUES = new Set([...SAFE_LEAGUES, 'E1', 'SP2', 'F2', 'I2',
 /** 'sur' (coupons sûrs autorisés), 'teste' (vérifié mais plus de surprises), 'non' (jamais testé). */
 export const leagueTrust = (c) => SAFE_LEAGUES.has(c) ? 'sur' : TESTED_LEAGUES.has(c) ? 'teste' : 'non';
 
+// Match lisible (29/12) : dans les coupons publiés, sélections perdues surtout dans les matchs serrés
+// (favori < 45 % : 62 % réussis ; favori 65 %+ : 87 %). Test 2019-2026 (12 891 sélections à 80 %+, championnats
+// fiables) : coupons de 2 gagnés 78 % sans règle, 81 % avec un favori à 60 %+ (64 % des jours restent jouables) ;
+// à 65 %+ les cotes deviennent trop basses (~1,08 par pari) pour un coupon jouable.
+export const LISIBLE_MIN = 0.60;
+/** Le match a-t-il un vrai favori (60 %+ de chances de gagner) ? */
+export const lisible = (pred) => !pred?.sport && Math.max(pred?.final?.h ?? 0, pred?.final?.a ?? 0) >= LISIBLE_MIN;
+
 export const ANTI_DRAW_LIMIT = 0.25;
 let antiDraw = true;
 export function setAntiDraw(on) { antiDraw = on !== false; }

@@ -4,13 +4,13 @@
 import { computeMarkets } from './markets.js';
 import { bookOdds, disagreement } from './picks.js';
 import { isClosed } from './ouverture.js';
-import { stratAdjust, SAFE_LEAGUES } from './strategy.js';
+import { stratAdjust, SAFE_LEAGUES, lisible } from './strategy.js';
 import { RECOUPON_MARKETS, favSideOk } from './recoupon.js';
 
 // Formule 2 (depuis le 7/12/2026, choix de Dublé) : cote totale ~1,40 avec des matchs « sans surprise ».
 // 2 paris de preference (moins de marge du bookmaker), 3 au plus ; chaque pari >= 78 % et cote reelle du bookmaker ;
 // l'IA et le bookmaker doivent etre d'accord (ecart <= 6 points) : pas de match ou l'un des deux voit autre chose.
-export const PDF_FORMULA = 'cote ~1,35, matchs sans surprise, championnats fiables';
+export const PDF_FORMULA = 'cote ~1,35, vrais favoris, championnats fiables';
 export const PDF_LEGS = 2;             // nombre de paris vise (3 au plus si 2 ne suffisent pas)
 export const PDF_MAX_LEGS = 3;
 export const PDF_MIN_ODDS = 1.12;      // cote minimum par pari
@@ -52,7 +52,7 @@ export const bestLeg = (e) => legOptions(e)[0] || null;
 export function buildPdfCoupon(entries, now = Date.now()) {
   const day = dayKey(now), end = Date.parse(day + 'T23:59:59Z');
   const best = entries
-    .filter(e => !e.pred?.sport && SAFE_LEAGUES.has(e.league) && e.fixture.date > now + PDF_LEAD && e.fixture.date <= end)
+    .filter(e => !e.pred?.sport && SAFE_LEAGUES.has(e.league) && lisible(e.pred) && e.fixture.date > now + PDF_LEAD && e.fixture.date <= end)
     .map(e => legOptions(e)[0]).filter(Boolean)
     .sort((a, b) => b.p - a.p).slice(0, 14);
   const createdAt = new Date(now).toISOString();

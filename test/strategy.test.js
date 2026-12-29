@@ -30,3 +30,11 @@ test('mode anti-nul', () => {
   setAntiDraw(false); assert.ok(stratAdjust({ id: '1', p: 0.47 }, pred, {})); setAntiDraw(true);
   assert.ok(stratAdjust({ id: '12', p: 0.71 }, pred, {}, 'I2').p < 0.71);
 });
+
+test('match lisible : vrai favori à 60 % ou plus', async () => {
+  const { lisible } = await import('../www/js/strategy.js');
+  assert.equal(lisible({ final: { h: 0.62, d: 0.22, a: 0.16 } }), true);
+  assert.equal(lisible({ final: { h: 0.16, d: 0.22, a: 0.62 } }), true);
+  assert.equal(lisible({ final: { h: 0.45, d: 0.27, a: 0.28 } }), false);
+  assert.equal(lisible({ sport: 'basket', final: { h: 0.9, d: 0, a: 0.1 } }), false);
+});

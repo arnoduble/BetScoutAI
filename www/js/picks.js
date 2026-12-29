@@ -2,7 +2,7 @@
 import { computeMarkets, expectedValue, confidence } from './markets.js';
 import { healthAdjust, marketFam } from './health.js';
 import { isClosed } from './ouverture.js';
-import { stratAdjust, SAFE_LEAGUES, TESTED_LEAGUES } from './strategy.js';
+import { stratAdjust, SAFE_LEAGUES, TESTED_LEAGUES, lisible } from './strategy.js';
 
 // marchés retenus pour les coupons (les plus lisibles / disponibles partout)
 const COUPON_MARKETS = ['1', '2', '1X', 'X2', '12', 'O1.5', 'O2.5', 'U2.5', 'U3.5', 'U4.5', 'BTTS_Y', 'BTTS_N', 'H_O0.5', 'A_O0.5', 'DNB1', 'DNB2', 'HT_O0.5', 'WH_H', 'WH_A',
@@ -81,7 +81,7 @@ export const PROFILES = [
   // safeOnly : seulement les championnats fiables ; maxUntested : sélections permises hors des 20 championnats testés
   { id: 'sur70', name: 'Sûr 70 %', icon: '🎯', minP: 0.78, target: 9, max: 2, safeOnly: true, desc: '2 sélections à 78 %+ · gagne ~7 fois sur 10 · cote ~1,35' },
   // test : 2 sélections à 80 %+ de championnats différents -> coupon gagné 76 % ; 3 -> 67 % ; 4 -> ~55 %
-  { id: 'safe', name: 'Safe', icon: '🛡️', minP: 0.82, target: 1.6, max: 3, safeOnly: true, desc: '2 à 3 sélections à 82 %+ dans les championnats fiables · cote ~1,5' },
+  { id: 'safe', name: 'Safe', icon: '🛡️', minP: 0.82, target: 1.6, max: 3, safeOnly: true, desc: '2 à 3 sélections à 82 %+, vrais favoris, championnats fiables · cote ~1,5' },
   { id: 'standard', name: 'Standard', icon: '⚖️', minP: 0.68, target: 4, max: 5, maxUntested: 1, desc: 'Équilibre fiabilité / cote ~4' },
   { id: 'ambitieux', name: 'Ambitieux', icon: '🚀', minP: 0.56, target: 12, max: 7, maxUntested: 2, desc: 'Cote ~12 avec des paris solides' },
   { id: 'millionnaire', name: 'Millionnaire', icon: '💎', minP: 0.45, target: 60, max: 10, maxUntested: 3, desc: 'Gros coup - cote 60+' },
@@ -92,7 +92,7 @@ const isGoals = (id) => /^(O|U)\d|^BTTS_/.test(id);
 export function buildCoupon(cands, profile) {
   const foot = (c) => !c.pred?.sport;
   const pool = cands.filter(c => isCouponMarket(c.market.id) && c.market.p >= profile.minP && c.odds >= 1.15
-    && !(profile.safeOnly && foot(c) && (!SAFE_LEAGUES.has(c.league) || c.estimated)));
+    && !(profile.safeOnly && foot(c) && (!SAFE_LEAGUES.has(c.league) || c.estimated || !lisible(c.pred))));
   // meilleure option par match selon le profil
   const perMatch = new Map();
   for (const c of pool) {
