@@ -759,5 +759,39 @@
   "none": true,
   "candidates": 1,
   "formula": "cote ~1,40, matchs sans surprise"
+ },
+ {
+  "day": "2026-12-29",
+  "createdAt": "2026-12-29T16:48:47.194Z",
+  "legs": [
+   {
+    "key": "E1|Middlesbrough|Bolton|2026-12-29",
+    "league": "E1",
+    "home": "Middlesbrough",
+    "away": "Bolton",
+    "date": 1798573500000,
+    "marketId": "12",
+    "label": "Middlesbrough ou Bolton (pas de nul)",
+    "p": 0.8134020038081247,
+    "odds": 1.15,
+    "estimated": false
+   },
+   {
+    "key": "E0|Everton|Man City|2026-12-29",
+    "league": "E0",
+    "home": "Everton",
+    "away": "Man City",
+    "date": 1798575300000,
+    "marketId": "X2",
+    "label": "Man City ou nul",
+    "p": 0.8244773506382913,
+    "odds": 1.16,
+    "estimated": false
+   }
+  ],
+  "odds": 1.33,
+  "p": 0.6706315291035999,
+  "status": "pending",
+  "formula": "cote ~1,40, matchs sans surprise"
  }
 ]
