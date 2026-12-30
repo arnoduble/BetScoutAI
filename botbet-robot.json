@@ -2641,13 +2641,78 @@
    "ev": -0.105,
    "stake": 950,
    "status": "pending"
+  },
+  {
+   "id": "Qmyagd7eq",
+   "t": 1798654361282,
+   "mode": "requin",
+   "legs": [
+    {
+     "key": "E0|Ipswich|Chelsea|2026-12-30",
+     "league": "E0",
+     "home": "Ipswich",
+     "away": "Chelsea",
+     "date": 1798661700000,
+     "marketId": "X2",
+     "label": "Chelsea ou nul",
+     "p": 0.837,
+     "odds": 1.21,
+     "why": "🦈 double chance du favori sous-estimée"
+    },
+    {
+     "key": "E2|Wigan|Bradford|2027-01-01",
+     "league": "E2",
+     "home": "Wigan",
+     "away": "Bradford",
+     "date": 1798815600000,
+     "marketId": "U4.5",
+     "label": "Moins de 4.5 buts",
+     "p": 0.901,
+     "odds": 1.1
+    },
+    {
+     "key": "E2|Bromley|Stevenage|2027-01-01",
+     "league": "E2",
+     "home": "Bromley",
+     "away": "Stevenage",
+     "date": 1798815600000,
+     "marketId": "U4.5",
+     "label": "Moins de 4.5 buts",
+     "p": 0.892,
+     "odds": 1.1
+    },
+    {
+     "key": "E3|Accrington|Shrewsbury|2027-01-01",
+     "league": "E3",
+     "home": "Accrington",
+     "away": "Shrewsbury",
+     "date": 1798815600000,
+     "marketId": "U4.5",
+     "label": "Moins de 4.5 buts",
+     "p": 0.882,
+     "odds": 1.11
+    },
+    {
+     "key": "E3|Colchester|Rotherham|2027-01-01",
+     "league": "E3",
+     "home": "Colchester",
+     "away": "Rotherham",
+     "date": 1798815600000,
+     "marketId": "U4.5",
+     "label": "Moins de 4.5 buts",
+     "p": 0.882,
+     "odds": 1.1
+    }
+   ],
+   "odds": 1.79,
+   "p": 0.523,
+   "estimated": false,
+   "ev": -0.064,
+   "stake": 950,
+   "status": "pending"
   }
  ],
  "log": [
-  {
-   "t": 1797347627473,
-   "msg": "Aucun pari : pas de gros favori avec un avantage, pas assez de petites cotes sûres pour un coupon Requin dans les 48 heures. Je garde l'argent."
-  },
   {
    "t": 1797376341813,
    "msg": "Aucun pari : pas de gros favori avec un avantage, pas assez de petites cotes sûres pour un coupon Requin dans les 48 heures. Je garde l'argent."
@@ -2883,6 +2948,10 @@
   {
    "t": 1798612448718,
    "msg": "1 coupon : 🦈 Requin de 4 @1.86, mise 950 F"
+  },
+  {
+   "t": 1798654361282,
+   "msg": "1 coupon : 🦈 Requin de 5 @1.79, mise 950 F"
   }
  ],
  "start": 100000

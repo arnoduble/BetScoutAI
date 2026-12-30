@@ -877,5 +877,12 @@
   "p": 0.7533250956086182,
   "status": "lost",
   "formula": "cote ~1,35, matchs sans surprise, championnats fiables"
+ },
+ {
+  "day": "2026-12-30",
+  "createdAt": "2026-12-30T18:12:41.282Z",
+  "none": true,
+  "candidates": 1,
+  "formula": "cote ~1,35, vrais favoris, championnats fiables"
  }
 ]

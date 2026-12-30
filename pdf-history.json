@@ -803,5 +803,39 @@
   "p": 0.6706315291035999,
   "status": "won",
   "formula": "cote ~1,40, matchs sans surprise"
+ },
+ {
+  "day": "2026-12-30",
+  "createdAt": "2026-12-30T18:12:53.191Z",
+  "legs": [
+   {
+    "key": "SC0|St Johnstone|Hearts|2026-12-30",
+    "league": "SC0",
+    "home": "St Johnstone",
+    "away": "Hearts",
+    "date": 1798659900000,
+    "marketId": "X2",
+    "label": "Hearts ou nul",
+    "p": 0.8078608244132766,
+    "odds": 1.15,
+    "estimated": false
+   },
+   {
+    "key": "E0|Ipswich|Chelsea|2026-12-30",
+    "league": "E0",
+    "home": "Ipswich",
+    "away": "Chelsea",
+    "date": 1798661700000,
+    "marketId": "X2",
+    "label": "Chelsea ou nul",
+    "p": 0.8164755878680051,
+    "odds": 1.16,
+    "estimated": false
+   }
+  ],
+  "odds": 1.33,
+  "p": 0.6595986415283612,
+  "status": "pending",
+  "formula": "cote ~1,40, matchs sans surprise"
  }
 ]
