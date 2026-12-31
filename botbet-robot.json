@@ -2851,13 +2851,68 @@
    "ev": -0.125,
    "stake": 1000,
    "status": "pending"
+  },
+  {
+   "id": "Qmyb6ktfd",
+   "t": 1798698386425,
+   "mode": "requin",
+   "legs": [
+    {
+     "key": "E3|Walsall|Cheltenham|2027-01-01",
+     "league": "E3",
+     "home": "Walsall",
+     "away": "Cheltenham",
+     "date": 1798815600000,
+     "marketId": "1X",
+     "label": "Walsall ou nul",
+     "p": 0.848,
+     "odds": 1.17,
+     "why": "🦈 double chance du favori sous-estimée"
+    },
+    {
+     "key": "E3|Swindon|Crawley Town|2027-01-01",
+     "league": "E3",
+     "home": "Swindon",
+     "away": "Crawley Town",
+     "date": 1798815600000,
+     "marketId": "U4.5",
+     "label": "Moins de 4.5 buts",
+     "p": 0.842,
+     "odds": 1.16
+    },
+    {
+     "key": "E2|Wycombe|Leicester|2027-01-01",
+     "league": "E2",
+     "home": "Wycombe",
+     "away": "Leicester",
+     "date": 1798815600000,
+     "marketId": "H_U2.5",
+     "label": "Wycombe moins de 2.5 buts",
+     "p": 0.834,
+     "odds": 1.12,
+     "estimated": true
+    },
+    {
+     "key": "E2|Sheffield Weds|Huddersfield|2027-01-01",
+     "league": "E2",
+     "home": "Sheffield Weds",
+     "away": "Huddersfield",
+     "date": 1798815600000,
+     "marketId": "U4.5",
+     "label": "Moins de 4.5 buts",
+     "p": 0.833,
+     "odds": 1.17
+    }
+   ],
+   "odds": 1.78,
+   "p": 0.496,
+   "estimated": true,
+   "ev": -0.117,
+   "stake": 1000,
+   "status": "pending"
   }
  ],
  "log": [
-  {
-   "t": 1797393421558,
-   "msg": "Aucun pari : pas de gros favori avec un avantage, pas assez de petites cotes sûres pour un coupon Requin dans les 48 heures. Je garde l'argent."
-  },
   {
    "t": 1797421609297,
    "msg": "Aucun pari : pas de gros favori avec un avantage, pas assez de petites cotes sûres pour un coupon Requin dans les 48 heures. Je garde l'argent."
@@ -3093,6 +3148,10 @@
   {
    "t": 1798674004973,
    "msg": "1 coupon : 🦈 Requin de 5 @1.87, mise 1000 F"
+  },
+  {
+   "t": 1798698386425,
+   "msg": "1 coupon : 🦈 Requin de 4 @1.78, mise 1000 F"
   }
  ],
  "start": 100000
