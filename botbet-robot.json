@@ -2985,13 +2985,80 @@
    "ev": -0.03,
    "stake": 1000,
    "status": "pending"
+  },
+  {
+   "id": "Qmyc7i9et",
+   "t": 1798760412965,
+   "mode": "requin",
+   "legs": [
+    {
+     "key": "E0|Arsenal|Ipswich|2027-01-02",
+     "league": "E0",
+     "home": "Arsenal",
+     "away": "Ipswich",
+     "date": 1798902000000,
+     "marketId": "O1.5",
+     "label": "Plus de 1.5 buts",
+     "p": 0.879,
+     "odds": 1.14,
+     "why": "🔓 match ouvert : buts attendus · 🦈 plus de 1,5 but sous-estimé"
+    },
+    {
+     "key": "E2|Stockport|Burton|2027-01-02",
+     "league": "E2",
+     "home": "Stockport",
+     "away": "Burton",
+     "date": 1798902000000,
+     "marketId": "O1.5",
+     "label": "Plus de 1.5 buts",
+     "p": 0.863,
+     "odds": 1.15,
+     "why": "🔓 match ouvert : buts attendus · 🦈 plus de 1,5 but sous-estimé"
+    },
+    {
+     "key": "SP1|Levante|Valencia|2027-01-02",
+     "league": "SP1",
+     "home": "Levante",
+     "away": "Valencia",
+     "date": 1798902900000,
+     "marketId": "U4.5",
+     "label": "Moins de 4.5 buts",
+     "p": 0.878,
+     "odds": 1.13
+    },
+    {
+     "key": "F1|Lorient|Auxerre|2027-01-02",
+     "league": "F1",
+     "home": "Lorient",
+     "away": "Auxerre",
+     "date": 1798920000000,
+     "marketId": "U4.5",
+     "label": "Moins de 4.5 buts",
+     "p": 0.886,
+     "odds": 1.11
+    },
+    {
+     "key": "F1|Toulouse|Angers|2027-01-02",
+     "league": "F1",
+     "home": "Toulouse",
+     "away": "Angers",
+     "date": 1798920000000,
+     "marketId": "1X",
+     "label": "Toulouse ou nul",
+     "p": 0.864,
+     "odds": 1.15,
+     "why": "🦈 double chance du favori sous-estimée"
+    }
+   ],
+   "odds": 1.89,
+   "p": 0.51,
+   "estimated": false,
+   "ev": -0.036,
+   "stake": 1000,
+   "status": "pending"
   }
  ],
  "log": [
-  {
-   "t": 1797448093961,
-   "msg": "1 coupon : 🦈 Requin de 5 @1.82, mise 1000 F"
-  },
   {
    "t": 1797472112172,
    "msg": "1 coupon : 🦈 Requin de 5 @1.74, mise 1000 F"
@@ -3227,6 +3294,10 @@
   {
    "t": 1798735584017,
    "msg": "1 coupon : 🦈 Requin de 5 @1.72, mise 1000 F"
+  },
+  {
+   "t": 1798760412965,
+   "msg": "1 coupon : 🦈 Requin de 5 @1.89, mise 1000 F"
   }
  ],
  "start": 100000
