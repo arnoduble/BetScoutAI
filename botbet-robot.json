@@ -2579,7 +2579,12 @@
      "label": "Plus de 1.5 buts",
      "p": 0.889,
      "odds": 1.13,
-     "why": "🔓 match ouvert : buts attendus · 🦈 plus de 1,5 but sous-estimé"
+     "why": "🔓 match ouvert : buts attendus · 🦈 plus de 1,5 but sous-estimé",
+     "status": "won",
+     "score": [
+      1,
+      2
+     ]
     },
     {
      "key": "SC0|St Johnstone|Hearts|2026-12-30",
@@ -2910,13 +2915,79 @@
    "ev": -0.117,
    "stake": 1000,
    "status": "pending"
+  },
+  {
+   "id": "Qmybsq39t",
+   "t": 1798735584017,
+   "mode": "requin",
+   "legs": [
+    {
+     "key": "I1|Torino|Venezia|2027-01-02",
+     "league": "I1",
+     "home": "Torino",
+     "away": "Venezia",
+     "date": 1798898400000,
+     "marketId": "U4.5",
+     "label": "Moins de 4.5 buts",
+     "p": 0.882,
+     "odds": 1.12
+    },
+    {
+     "key": "E0|Liverpool|Coventry|2027-01-02",
+     "league": "E0",
+     "home": "Liverpool",
+     "away": "Coventry",
+     "date": 1798902000000,
+     "marketId": "O1.5",
+     "label": "Plus de 1.5 buts",
+     "p": 0.91,
+     "odds": 1.12,
+     "why": "🔓 match ouvert : buts attendus · 🦈 plus de 1,5 but sous-estimé"
+    },
+    {
+     "key": "SC0|Hearts|Kilmarnock|2027-01-02",
+     "league": "SC0",
+     "home": "Hearts",
+     "away": "Kilmarnock",
+     "date": 1798902000000,
+     "marketId": "1X",
+     "label": "Hearts ou nul",
+     "p": 0.896,
+     "odds": 1.11,
+     "why": "🦈 double chance du favori sous-estimée"
+    },
+    {
+     "key": "E3|Gillingham|Exeter|2027-01-02",
+     "league": "E3",
+     "home": "Gillingham",
+     "away": "Exeter",
+     "date": 1798902000000,
+     "marketId": "U4.5",
+     "label": "Moins de 4.5 buts",
+     "p": 0.889,
+     "odds": 1.1
+    },
+    {
+     "key": "E0|Nott'm Forest|Fulham|2027-01-02",
+     "league": "E0",
+     "home": "Nott'm Forest",
+     "away": "Fulham",
+     "date": 1798902000000,
+     "marketId": "U4.5",
+     "label": "Moins de 4.5 buts",
+     "p": 0.882,
+     "odds": 1.12
+    }
+   ],
+   "odds": 1.72,
+   "p": 0.564,
+   "estimated": false,
+   "ev": -0.03,
+   "stake": 1000,
+   "status": "pending"
   }
  ],
  "log": [
-  {
-   "t": 1797421609297,
-   "msg": "Aucun pari : pas de gros favori avec un avantage, pas assez de petites cotes sûres pour un coupon Requin dans les 48 heures. Je garde l'argent."
-  },
   {
    "t": 1797448093961,
    "msg": "1 coupon : 🦈 Requin de 5 @1.82, mise 1000 F"
@@ -3152,6 +3223,10 @@
   {
    "t": 1798698386425,
    "msg": "1 coupon : 🦈 Requin de 4 @1.78, mise 1000 F"
+  },
+  {
+   "t": 1798735584017,
+   "msg": "1 coupon : 🦈 Requin de 5 @1.72, mise 1000 F"
   }
  ],
  "start": 100000
