@@ -891,5 +891,12 @@
   "none": true,
   "candidates": 0,
   "formula": "cote ~1,35, vrais favoris, championnats fiables"
+ },
+ {
+  "day": "2027-01-01",
+  "createdAt": "2027-01-01T16:57:52.371Z",
+  "none": true,
+  "candidates": 0,
+  "formula": "cote ~1,35, vrais favoris, championnats fiables"
  }
 ]

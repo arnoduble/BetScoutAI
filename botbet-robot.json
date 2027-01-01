@@ -2744,7 +2744,12 @@
      "marketId": "U4.5",
      "label": "Moins de 4.5 buts",
      "p": 0.901,
-     "odds": 1.1
+     "odds": 1.1,
+     "status": "won",
+     "score": [
+      1,
+      1
+     ]
     },
     {
      "key": "E2|Bromley|Stevenage|2027-01-01",
@@ -2766,7 +2771,12 @@
      "marketId": "U4.5",
      "label": "Moins de 4.5 buts",
      "p": 0.882,
-     "odds": 1.11
+     "odds": 1.11,
+     "status": "won",
+     "score": [
+      1,
+      0
+     ]
     },
     {
      "key": "E3|Colchester|Rotherham|2027-01-01",
@@ -2801,7 +2811,12 @@
      "marketId": "U4.5",
      "label": "Moins de 4.5 buts",
      "p": 0.859,
-     "odds": 1.14
+     "odds": 1.14,
+     "status": "won",
+     "score": [
+      1,
+      2
+     ]
     },
     {
      "key": "E3|Newport County|Barnet|2027-01-01",
@@ -2812,7 +2827,12 @@
      "marketId": "U4.5",
      "label": "Moins de 4.5 buts",
      "p": 0.859,
-     "odds": 1.14
+     "odds": 1.14,
+     "status": "won",
+     "score": [
+      2,
+      0
+     ]
     },
     {
      "key": "E2|Reading|Milton Keynes Dons|2027-01-01",
@@ -2825,7 +2845,12 @@
      "p": 0.847,
      "odds": 1.12,
      "estimated": true,
-     "why": "🦈 le favori marque plus souvent que prévu"
+     "why": "🦈 le favori marque plus souvent que prévu",
+     "status": "lost",
+     "score": [
+      0,
+      1
+     ]
     },
     {
      "key": "E2|Leyton Orient|Oxford|2027-01-01",
@@ -2836,7 +2861,12 @@
      "marketId": "U4.5",
      "label": "Moins de 4.5 buts",
      "p": 0.837,
-     "odds": 1.16
+     "odds": 1.16,
+     "status": "won",
+     "score": [
+      1,
+      0
+     ]
     },
     {
      "key": "E0|Leeds|Everton|2027-01-01",
@@ -2855,7 +2885,9 @@
    "estimated": true,
    "ev": -0.125,
    "stake": 1000,
-   "status": "pending"
+   "status": "lost",
+   "settledAt": 1798822672371,
+   "profit": -1000
   },
   {
    "id": "Qmyb6ktfd",
@@ -2872,7 +2904,12 @@
      "label": "Walsall ou nul",
      "p": 0.848,
      "odds": 1.17,
-     "why": "🦈 double chance du favori sous-estimée"
+     "why": "🦈 double chance du favori sous-estimée",
+     "status": "won",
+     "score": [
+      3,
+      2
+     ]
     },
     {
      "key": "E3|Swindon|Crawley Town|2027-01-01",
@@ -2895,7 +2932,12 @@
      "label": "Wycombe moins de 2.5 buts",
      "p": 0.834,
      "odds": 1.12,
-     "estimated": true
+     "estimated": true,
+     "status": "won",
+     "score": [
+      0,
+      2
+     ]
     },
     {
      "key": "E2|Sheffield Weds|Huddersfield|2027-01-01",
@@ -2906,7 +2948,12 @@
      "marketId": "U4.5",
      "label": "Moins de 4.5 buts",
      "p": 0.833,
-     "odds": 1.17
+     "odds": 1.17,
+     "status": "won",
+     "score": [
+      1,
+      1
+     ]
     }
    ],
    "odds": 1.78,
@@ -3056,13 +3103,34 @@
    "ev": -0.036,
    "stake": 1000,
    "status": "pending"
+  },
+  {
+   "id": "Rmyd8kp2r0",
+   "t": 1798822672371,
+   "legs": [
+    {
+     "key": "I1|Como|Lecce|2027-01-03",
+     "league": "I1",
+     "home": "Como",
+     "away": "Lecce",
+     "date": 1798984800000,
+     "marketId": "1",
+     "label": "Victoire Como",
+     "p": 0.7874,
+     "fair": 0.752,
+     "odds": 1.29,
+     "ev": 0.016,
+     "why": "📈 gros favori sous-coté par les bookmakers"
+    }
+   ],
+   "odds": 1.29,
+   "p": 0.787,
+   "ev": 0.016,
+   "stake": 1000,
+   "status": "pending"
   }
  ],
  "log": [
-  {
-   "t": 1797501336816,
-   "msg": "Aucun pari : pas de gros favori avec un avantage, pas assez de petites cotes sûres pour un coupon Requin dans les 48 heures. Je garde l'argent."
-  },
   {
    "t": 1797520942124,
    "msg": "1 coupon : 🦈 Requin de 5 @1.65, mise 1000 F"
@@ -3298,6 +3366,10 @@
   {
    "t": 1798786726873,
    "msg": "Aucun pari : pas de gros favori avec un avantage, trop d'argent déjà en jeu pour le mode Requin dans les 48 heures. Je garde l'argent."
+  },
+  {
+   "t": 1798822672371,
+   "msg": "1 coupon : simple @1.29, mise 1000 F"
   }
  ],
  "start": 100000
