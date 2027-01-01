@@ -2882,7 +2882,12 @@
      "marketId": "U4.5",
      "label": "Moins de 4.5 buts",
      "p": 0.894,
-     "odds": 1.11
+     "odds": 1.11,
+     "status": "won",
+     "score": [
+      3,
+      1
+     ]
     }
    ],
    "odds": 1.87,
@@ -3137,10 +3142,6 @@
  ],
  "log": [
   {
-   "t": 1797520942124,
-   "msg": "1 coupon : 🦈 Requin de 5 @1.65, mise 1000 F"
-  },
-  {
    "t": 1797530233024,
    "msg": "1 coupon : 🦈 Requin de 5 @1.71, mise 1000 F"
   },
@@ -3375,6 +3376,10 @@
   {
    "t": 1798822672371,
    "msg": "1 coupon : simple @1.29, mise 1000 F"
+  },
+  {
+   "t": 1798846130703,
+   "msg": "Aucun pari : avantage trop petit (1.7 %), trop d'argent déjà en jeu pour le mode Requin dans les 48 heures. Je garde l'argent."
   }
  ],
  "start": 100000

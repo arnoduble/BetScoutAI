@@ -1522,5 +1522,92 @@
     "status": "lost"
    }
   ]
+ },
+ {
+  "weekend": "2027-01-02",
+  "createdAt": "2027-01-01T23:28:50.703Z",
+  "coupons": [
+   {
+    "profile": "sur70",
+    "legs": [
+     {
+      "key": "E2|Stockport|Burton|2027-01-02",
+      "league": "E2",
+      "home": "Stockport",
+      "away": "Burton",
+      "date": 1798902000000,
+      "marketId": "O1.5",
+      "label": "Plus de 1.5 buts",
+      "p": 0.8629320401291322,
+      "odds": 1.15,
+      "estimated": false,
+      "why": "🔓 match ouvert : buts attendus · 🦈 plus de 1,5 but sous-estimé"
+     },
+     {
+      "key": "SP1|Espanol|Barcelona|2027-01-02",
+      "league": "SP1",
+      "home": "Espanol",
+      "away": "Barcelona",
+      "date": 1798920000000,
+      "marketId": "2",
+      "label": "Victoire Barcelona",
+      "p": 0.8371426251982577,
+      "odds": 1.19,
+      "estimated": false,
+      "why": "📈 gros favori sous-coté par les bookmakers"
+     }
+    ],
+    "odds": 1.37,
+    "p": 0.72239719344139,
+    "status": "pending"
+   },
+   {
+    "profile": "safe",
+    "legs": [
+     {
+      "key": "E2|Stockport|Burton|2027-01-02",
+      "league": "E2",
+      "home": "Stockport",
+      "away": "Burton",
+      "date": 1798902000000,
+      "marketId": "O1.5",
+      "label": "Plus de 1.5 buts",
+      "p": 0.8629320401291322,
+      "odds": 1.15,
+      "estimated": false,
+      "why": "🔓 match ouvert : buts attendus · 🦈 plus de 1,5 but sous-estimé"
+     },
+     {
+      "key": "I1|Como|Lecce|2027-01-03",
+      "league": "I1",
+      "home": "Como",
+      "away": "Lecce",
+      "date": 1798984800000,
+      "marketId": "O1.5",
+      "label": "Plus de 1.5 buts",
+      "p": 0.8568183074339002,
+      "odds": 1.16,
+      "estimated": false,
+      "why": "🔓 match ouvert : buts attendus · 🦈 plus de 1,5 but sous-estimé"
+     },
+     {
+      "key": "P1|Guimaraes|Rio Ave|2027-01-03",
+      "league": "P1",
+      "home": "Guimaraes",
+      "away": "Rio Ave",
+      "date": 1799008200000,
+      "marketId": "1X",
+      "label": "Guimaraes ou nul",
+      "p": 0.8441892611108827,
+      "odds": 1.17,
+      "estimated": false,
+      "why": "🦈 double chance du favori sous-estimée"
+     }
+    ],
+    "odds": 1.56,
+    "p": 0.6241732538429654,
+    "status": "pending"
+   }
+  ]
  }
 ]

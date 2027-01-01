@@ -918,5 +918,250 @@
   "good": 6,
   "goodSec": 7,
   "status": "done"
+ },
+ {
+  "weekend": "2027-01-02",
+  "createdAt": "2027-01-01T23:28:50.703Z",
+  "legs": [
+   {
+    "key": "I1|Cagliari|Genoa|2027-01-02",
+    "league": "I1",
+    "home": "Cagliari",
+    "away": "Genoa",
+    "date": 1798889400000,
+    "pick": "X",
+    "p": 0.291,
+    "q": [
+     0.364,
+     0.291,
+     0.345
+    ],
+    "o": [
+     2.68,
+     2.95,
+     2.83
+    ],
+    "dbl": "1X",
+    "pd": 0.655
+   },
+   {
+    "key": "E0|Sunderland|Hull|2027-01-02",
+    "league": "E0",
+    "home": "Sunderland",
+    "away": "Hull",
+    "date": 1798902000000,
+    "pick": "X",
+    "p": 0.305,
+    "q": [
+     0.461,
+     0.305,
+     0.234
+    ],
+    "o": [
+     1.99,
+     3.28,
+     3.84
+    ]
+   },
+   {
+    "key": "E3|Northampton|Bristol Rvs|2027-01-02",
+    "league": "E3",
+    "home": "Northampton",
+    "away": "Bristol Rvs",
+    "date": 1798902000000,
+    "pick": "X",
+    "p": 0.292,
+    "q": [
+     0.356,
+     0.292,
+     0.352
+    ],
+    "o": [
+     2.6,
+     3.14,
+     2.63
+    ]
+   },
+   {
+    "key": "E0|Nott'm Forest|Fulham|2027-01-02",
+    "league": "E0",
+    "home": "Nott'm Forest",
+    "away": "Fulham",
+    "date": 1798902000000,
+    "pick": "X",
+    "p": 0.287,
+    "q": [
+     0.49,
+     0.287,
+     0.222
+    ],
+    "o": [
+     1.88,
+     3.49,
+     4.06
+    ],
+    "dbl": "1X",
+    "pd": 0.777
+   },
+   {
+    "key": "E0|Arsenal|Ipswich|2027-01-02",
+    "league": "E0",
+    "home": "Arsenal",
+    "away": "Ipswich",
+    "date": 1798902000000,
+    "pick": "1",
+    "p": 0.8,
+    "q": [
+     0.8,
+     0.145,
+     0.056
+    ],
+    "o": [
+     1.16,
+     7.61,
+     14.19
+    ]
+   },
+   {
+    "key": "E0|Liverpool|Coventry|2027-01-02",
+    "league": "E0",
+    "home": "Liverpool",
+    "away": "Coventry",
+    "date": 1798902000000,
+    "pick": "1",
+    "p": 0.758,
+    "q": [
+     0.758,
+     0.159,
+     0.083
+    ],
+    "o": [
+     1.22,
+     6.6,
+     10.23
+    ]
+   },
+   {
+    "key": "E2|Stockport|Burton|2027-01-02",
+    "league": "E2",
+    "home": "Stockport",
+    "away": "Burton",
+    "date": 1798902000000,
+    "pick": "1",
+    "p": 0.738,
+    "q": [
+     0.738,
+     0.167,
+     0.094
+    ],
+    "o": [
+     1.25,
+     5.88,
+     9.39
+    ]
+   },
+   {
+    "key": "SP1|Levante|Valencia|2027-01-02",
+    "league": "SP1",
+    "home": "Levante",
+    "away": "Valencia",
+    "date": 1798902900000,
+    "pick": "X",
+    "p": 0.287,
+    "q": [
+     0.365,
+     0.287,
+     0.349
+    ],
+    "o": [
+     2.57,
+     3.28,
+     2.69
+    ],
+    "dbl": "1X",
+    "pd": 0.652
+   },
+   {
+    "key": "SP1|Espanol|Barcelona|2027-01-02",
+    "league": "SP1",
+    "home": "Espanol",
+    "away": "Barcelona",
+    "date": 1798920000000,
+    "pick": "2",
+    "p": 0.802,
+    "q": [
+     0.069,
+     0.129,
+     0.802
+    ],
+    "o": [
+     12.63,
+     7.93,
+     1.16
+    ]
+   },
+   {
+    "key": "I1|Inter|Sassuolo|2027-01-03",
+    "league": "I1",
+    "home": "Inter",
+    "away": "Sassuolo",
+    "date": 1798975800000,
+    "pick": "1",
+    "p": 0.772,
+    "q": [
+     0.772,
+     0.137,
+     0.091
+    ],
+    "o": [
+     1.22,
+     6.79,
+     10.45
+    ]
+   },
+   {
+    "key": "I1|Como|Lecce|2027-01-03",
+    "league": "I1",
+    "home": "Como",
+    "away": "Lecce",
+    "date": 1798984800000,
+    "pick": "1",
+    "p": 0.752,
+    "q": [
+     0.752,
+     0.154,
+     0.094
+    ],
+    "o": [
+     1.25,
+     6.1,
+     10.03
+    ]
+   },
+   {
+    "key": "SP1|Real Madrid|Getafe|2027-01-03",
+    "league": "SP1",
+    "home": "Real Madrid",
+    "away": "Getafe",
+    "date": 1798989300000,
+    "pick": "1",
+    "p": 0.861,
+    "q": [
+     0.861,
+     0.102,
+     0.037
+    ],
+    "o": [
+     1.08,
+     11.25,
+     20.44
+    ]
+   }
+  ],
+  "pAll": 0.0003829725868920581,
+  "pSec": 0.0053017692318378835,
+  "exp": 6.945,
+  "draws": 5,
+  "wins": 7
  }
 ]
