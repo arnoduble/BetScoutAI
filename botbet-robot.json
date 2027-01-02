@@ -3142,10 +3142,6 @@
  ],
  "log": [
   {
-   "t": 1797545315967,
-   "msg": "Aucun pari : pas de gros favori avec un avantage, déjà 3 coupons Requin aujourd'hui dans les 48 heures. Je garde l'argent."
-  },
-  {
    "t": 1797571661690,
    "msg": "1 coupon : 🦈 Requin de 5 @1.82, mise 1000 F"
   },
@@ -3380,6 +3376,10 @@
   {
    "t": 1798870990182,
    "msg": "Aucun pari : avantage trop petit (1.7 %), trop d'argent déjà en jeu pour le mode Requin dans les 48 heures. Je garde l'argent."
+  },
+  {
+   "t": 1798905089925,
+   "msg": "Aucun pari : avantage trop petit (2.7 %), trop d'argent déjà en jeu pour le mode Requin dans les 48 heures. Je garde l'argent."
   }
  ],
  "start": 100000

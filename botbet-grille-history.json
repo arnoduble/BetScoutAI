@@ -942,7 +942,13 @@
      2.83
     ],
     "dbl": "1X",
-    "pd": 0.655
+    "pd": 0.655,
+    "s": [
+     2,
+     1
+    ],
+    "ok": false,
+    "okd": true
    },
    {
     "key": "E0|Sunderland|Hull|2027-01-02",

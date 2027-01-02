@@ -898,5 +898,41 @@
   "none": true,
   "candidates": 0,
   "formula": "cote ~1,35, vrais favoris, championnats fiables"
+ },
+ {
+  "day": "2027-01-02",
+  "createdAt": "2027-01-02T15:51:29.925Z",
+  "legs": [
+   {
+    "key": "I1|Roma|Frosinone|2027-01-02",
+    "league": "I1",
+    "home": "Roma",
+    "away": "Frosinone",
+    "date": 1798909200000,
+    "marketId": "1X",
+    "label": "Roma ou nul",
+    "p": 0.8468570011956468,
+    "odds": 1.15,
+    "estimated": false,
+    "why": "🦈 double chance du favori sous-estimée"
+   },
+   {
+    "key": "F1|Toulouse|Angers|2027-01-02",
+    "league": "F1",
+    "home": "Toulouse",
+    "away": "Angers",
+    "date": 1798920000000,
+    "marketId": "1X",
+    "label": "Toulouse ou nul",
+    "p": 0.8641012578374497,
+    "odds": 1.14,
+    "estimated": false,
+    "why": "🦈 double chance du favori sous-estimée"
+   }
+  ],
+  "odds": 1.31,
+  "p": 0.7317701999416091,
+  "status": "pending",
+  "formula": "cote ~1,35, vrais favoris, championnats fiables"
  }
 ]

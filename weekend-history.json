@@ -1742,7 +1742,12 @@
       "label": "Cagliari ou Genoa (pas de nul)",
       "p": 0.7097447833805922,
       "odds": 1.38,
-      "estimated": false
+      "estimated": false,
+      "status": "won",
+      "score": [
+       2,
+       1
+      ]
      },
      {
       "key": "I1|Torino|Venezia|2027-01-02",
@@ -1810,7 +1815,12 @@
       "label": "Plus de 2.5 buts",
       "p": 0.5605116952663627,
       "odds": 1.68,
-      "estimated": false
+      "estimated": false,
+      "status": "won",
+      "score": [
+       1,
+       2
+      ]
      },
      {
       "key": "SP2|Girona|Sabadell|2027-01-02",
