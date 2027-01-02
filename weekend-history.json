@@ -1759,7 +1759,12 @@
       "label": "Torino ou Venezia (pas de nul)",
       "p": 0.7372963317596471,
       "odds": 1.32,
-      "estimated": false
+      "estimated": false,
+      "status": "won",
+      "score": [
+       2,
+       1
+      ]
      },
      {
       "key": "SC0|Hearts|Kilmarnock|2027-01-02",
